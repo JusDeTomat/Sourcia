@@ -26,7 +26,43 @@ tirée **uniquement** des documents internes de l'entreprise, avec la source de 
 | F12 | Mention visible « réponses générées par une IA » | ✅ |
 | F13 | Export CSV des questions et des questions sans réponse | ✅ |
 
-## Démarrage en local
+## Logiciel de bureau
+
+DocPME existe aussi en **logiciel à installer** (macOS, Windows, Linux) : une fenêtre native, sans
+navigateur ni serveur à administrer. Tout reste sur l'ordinateur — documents, index et historique — dans :
+
+| Système | Dossier des données |
+|---|---|
+| macOS | `~/Library/Application Support/DocPME` |
+| Windows | `%APPDATA%\DocPME` |
+| Linux | `~/.local/share/DocPME` |
+
+Différences avec la version web : pas de compte ni de mot de passe (un seul utilisateur, l'ordinateur
+fait foi), import par les boîtes de dialogue du système, documents ouverts dans Aperçu, Word ou Excel,
+et page **Réglages** pour choisir le service d'IA (Mistral, Scaleway, Ollama en local…) sans fichier de
+configuration. La clé API y est stockée chiffrée.
+
+Lancer depuis les sources :
+
+```bash
+backend/.venv/bin/pip install pywebview
+backend/.venv/bin/python desktop/docpme_desktop.py
+```
+
+Construire l'application à distribuer (Python 3.12 et Node requis) :
+
+```bash
+./desktop/build.sh          # macOS → dist/DocPME.app, Linux → dist/DocPME/
+```
+
+Sous Windows : `powershell desktop\build.ps1` → `dist\DocPME\DocPME.exe`. Chaque système se construit
+sur lui-même. L'application n'est pas signée : au premier lancement sur macOS, faites clic droit → Ouvrir.
+
+Sécurité : le serveur interne n'écoute que sur `127.0.0.1`, sur un port tiré au hasard ; la fenêtre
+s'authentifie par un jeton généré à chaque lancement, et toute requête adressée à un autre nom d'hôte
+est refusée.
+
+## Démarrage en local (version web)
 
 Prérequis : Python 3.12, Node 20+.
 
@@ -96,8 +132,9 @@ backend/app
 ├── search.py          recherche hybride : BM25 + similarité vectorielle, fusion RRF, reclassement
 ├── rag.py             reformulation des questions de suivi, recherche, génération sourcée, refus
 ├── llm.py             client pour API compatible OpenAI (flux, embeddings)
-└── routers/           auth, users, documents, chat, stats
-frontend/src           React + Tailwind
+└── routers/           auth, users, documents, chat, stats, settings, desktop
+frontend/src           React + Tailwind (partagé par la version web et le logiciel)
+desktop/               lanceur du logiciel (pywebview) et empaquetage (PyInstaller)
 ```
 
 Choix pour le MVP, à revoir si le volume l'exige :

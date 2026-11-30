@@ -17,8 +17,10 @@ export async function pickPaths(folder) {
 
 /** Enregistre un fichier (export CSV) via la boîte de dialogue native. */
 export async function saveExport(url, filename) {
-  const api = await bridge()
-  return api.save_export(url, filename)
+  const res = await fetch(url, { credentials: 'same-origin' })
+  const text = await res.text()
+  const native = await bridge()
+  return native.save_text(filename, text)
 }
 
 /** Lien vers un document : dans le navigateur, ouvre un onglet ; dans le logiciel, l'application du système. */

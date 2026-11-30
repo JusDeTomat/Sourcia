@@ -80,6 +80,9 @@ export default function SettingsPage({ onSaved }) {
   }
 
   const save = async () => {
+    if (preset !== 'none' && p.key !== false && !apiKey && !form.has_api_key) {
+      throw new Error('Saisissez la clé API fournie par le service.')
+    }
     const r = await api.put('/api/settings', {
       company_name: form.company_name,
       llm_base_url: preset === 'none' ? '' : form.llm_base_url,

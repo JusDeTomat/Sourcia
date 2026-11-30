@@ -1,0 +1,125 @@
+"""DocPME — logiciel de bureau.
+
+Lance le serveur DocPME sur 127.0.0.1 (port libre) et l'affiche dans une fenêtre native
+(WebKit sur macOS, WebView2 sur Windows, GTK/Qt sur Linux). Les données restent sur l'ordinateur :
+
+    macOS    ~/Library/Application Support/DocPME
+    Windows  %APPDATA%\\DocPME
+    Linux    ~/.local/share/DocPME
+"""
+
+import logging
+import os
+import secrets
+import socket
+import sys
+import threading
+import time
+from pathlib import Path
+
+APP_NAME = "DocPME"
+
+
+def data_dir() -> Path:
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    elif os.name == "nt":
+        base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / APP_NAME
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Bridge:
+    """Fonctions natives appelables depuis l'interface (window.pywebview.api.*)."""
+
+    def __init__(self) -> None:
+        self._window = None
+
+    def pick(self, folder: bool) -> list[str]:
+        import webview
+
+        if folder:
+            result = self._window.create_file_dialog(webview.FileDialog.FOLDER, allow_multiple=True)
+        else:
+            result = self._window.create_file_dialog(
+                webview.FileDialog.OPEN,
+                allow_multiple=True,
+                file_types=("Documents (*.pdf;*.docx;*.xlsx;*.txt;*.md)", "Tous les fichiers (*.*)"),
+            )
+        return list(result or [])
+
+    def save_text(self, filename: str, content: str) -> bool:
+        import webview
+
+        result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=filename)
+        if not result:
+            return False
+        path = result if isinstance(result, str) else result[0]
+        Path(path).write_text(content, encoding="utf-8")
+        return True
+
+
+def main() -> None:
+    folder = data_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+
+    # Application packagée sans console : les journaux vont dans un fichier.
+    if sys.stdout is None or sys.stderr is None or getattr(sys, "frozen", False):
+        log = open(folder / "docpme.log", "a", buffering=1, encoding="utf-8")  # noqa: SIM115
+        sys.stdout = sys.stderr = log
+
+    if not getattr(sys, "frozen", False):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
+
+    token = secrets.token_urlsafe(32)
+    port = free_port()
+    os.environ.update(
+        DOCPME_DESKTOP="1",
+        DOCPME_DESKTOP_TOKEN=token,
+        DOCPME_DATA_DIR=str(folder),
+        DOCPME_PUBLIC_URL=f"http://127.0.0.1:{port}",
+        DOCPME_SESSION_HOURS=str(24 * 365),
+    )
+    import uvicorn
+    import webview  # avant chdir : pywebview résout ses chemins par rapport au dossier courant
+
+    os.chdir(folder)  # un éventuel fichier .env est lu dans le dossier de données
+    from app.main import app
+
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None, log_level="warning"))
+    threading.Thread(target=server.run, name="docpme-server", daemon=True).start()
+    for _ in range(300):
+        if server.started:
+            break
+        time.sleep(0.05)
+    else:
+        logging.getLogger("docpme").error("Le serveur n'a pas démarré")
+        sys.exit(1)
+
+    print(f"DocPME démarré sur http://127.0.0.1:{port} — données : {folder}", flush=True)
+
+    bridge = Bridge()
+    window = webview.create_window(
+        APP_NAME,
+        f"http://127.0.0.1:{port}/api/desktop/login?token={token}",
+        js_api=bridge,
+        width=1240,
+        height=820,
+        min_size=(900, 600),
+        text_select=True,
+    )
+    bridge._window = window
+    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+    webview.start(private_mode=False, storage_path=str(folder / "webview"))
+    server.should_exit = True
+
+
+if __name__ == "__main__":
+    main()

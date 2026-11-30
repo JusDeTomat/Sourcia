@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Construction : desktop/build.sh (macOS / Linux) ou desktop\build.ps1 (Windows).
+# Build with desktop/build.sh (macOS / Linux) or desktop\build.ps1 (Windows).
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ ASSETS = ROOT / "desktop" / "assets"
 if sys.platform == "darwin":
     icon = str(ASSETS / "DocPME.icns")
 elif sys.platform == "win32":
-    icon = str(ASSETS / "icon.png")  # converti en .ico par PyInstaller (Pillow requis)
+    icon = str(ASSETS / "icon.png")  # converted to .ico by PyInstaller (needs Pillow)
 else:
     icon = None
 

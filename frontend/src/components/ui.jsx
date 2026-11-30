@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
+import { locale, t } from '../i18n'
 
 export function cx(...classes) {
   return classes.filter(Boolean).join(' ')
@@ -69,7 +70,7 @@ export function ErrorText({ children }) {
 }
 
 export function Spinner({ className }) {
-  return <Loader2 className={cx('size-5 animate-spin text-zinc-400', className)} aria-label="Chargement" />
+  return <Loader2 className={cx('size-5 animate-spin text-zinc-400', className)} aria-label={t('ui.loading')} />
 }
 
 export function PageHeader({ title, subtitle, children }) {
@@ -104,23 +105,23 @@ export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([])
   const push = useCallback((message, tone = 'default') => {
     const id = Math.random()
-    setToasts((t) => [...t, { id, message, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4500)
+    setToasts((list) => [...list, { id, message, tone }])
+    setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), 4500)
   }, [])
   return (
     <ToastContext.Provider value={push}>
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
-        {toasts.map((t) => (
+        {toasts.map((toast) => (
           <div
-            key={t.id}
+            key={toast.id}
             className={cx(
               'pointer-events-auto flex max-w-md items-center gap-3 rounded-lg px-4 py-2.5 text-sm shadow-lg',
-              t.tone === 'error' ? 'bg-red-700 text-white' : 'bg-zinc-900 text-white',
+              toast.tone === 'error' ? 'bg-red-700 text-white' : 'bg-zinc-900 text-white',
             )}
           >
-            {t.message}
-            <button aria-label="Fermer" onClick={() => setToasts((all) => all.filter((x) => x.id !== t.id))}>
+            {toast.message}
+            <button aria-label={t('ui.close')} onClick={() => setToasts((all) => all.filter((x) => x.id !== toast.id))}>
               <X className="size-4 opacity-70" />
             </button>
           </div>
@@ -132,7 +133,7 @@ export function ToastProvider({ children }) {
 
 export const useToast = () => useContext(ToastContext)
 
-/* --- Fenêtre de confirmation -------------------------------------------------- */
+/* --- Confirmation dialog ---------------------------------------------------------- */
 
 export function Modal({ title, children, onClose }) {
   return (
@@ -155,13 +156,14 @@ export function Modal({ title, children, onClose }) {
 export function formatDate(value, withTime = false) {
   if (!value) return '—'
   const d = new Date(String(value).endsWith('Z') || String(value).includes('+') ? value : value + 'Z')
-  return d.toLocaleString('fr-FR', withTime ? { dateStyle: 'short', timeStyle: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
+  return d.toLocaleString(locale(), withTime ? { dateStyle: 'short', timeStyle: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} o`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`
-  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`
+  const n = (v, digits = 0) => v.toLocaleString(locale(), { maximumFractionDigits: digits })
+  if (bytes < 1024) return t('ui.bytes', { n: n(bytes) })
+  if (bytes < 1024 * 1024) return t('ui.kb', { n: n(bytes / 1024) })
+  return t('ui.mb', { n: n(bytes / 1024 / 1024, 1) })
 }
 
 export function Page({ children, narrow }) {

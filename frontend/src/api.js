@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 const HEADERS = { 'X-Requested-With': 'docpme' }
 
 export class ApiError extends Error {
@@ -12,13 +14,13 @@ async function handle(res) {
     const type = res.headers.get('content-type') || ''
     return type.includes('application/json') ? res.json() : res
   }
-  let message = 'Une erreur est survenue.'
+  let message = t('api.error')
   try {
     const body = await res.json()
     if (typeof body.detail === 'string') message = body.detail
-    else if (Array.isArray(body.detail)) message = 'Vérifiez les informations saisies.'
+    else if (Array.isArray(body.detail)) message = t('api.check_input')
   } catch {}
-  if (res.status === 413) message = message || 'Fichier trop volumineux.'
+  if (res.status === 413) message = message || t('api.too_large')
   if (res.status === 401 && api.onUnauthorized) api.onUnauthorized()
   throw new ApiError(res.status, message)
 }
@@ -52,7 +54,7 @@ export const api = {
     fetch(url, { method, credentials: 'same-origin', headers: HEADERS, body: form }).then(handle),
 }
 
-/** Envoie une question et lit la réponse en flux (Server-Sent Events sur POST). */
+/** Sends a question and reads the streamed answer (Server-Sent Events over POST). */
 export async function streamChat({ question, conversationId, scope, signal, onEvent }) {
   const res = await fetch('/api/chat', {
     method: 'POST',

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Construit le logiciel de bureau : dist/DocPME.app (macOS) ou dist/DocPME/ (Linux).
+# Builds the desktop app: dist/DocPME.app (macOS) or dist/DocPME/ (Linux).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "→ Interface"
 (cd frontend && npm ci --no-audit --no-fund ${NPM_CACHE:+--cache "$NPM_CACHE"} && npm run build)
 
-echo "→ Environnement Python"
+echo "→ Python environment"
 PY=desktop/.venv/bin/python
 if [ ! -x "$PY" ]; then
   if command -v uv >/dev/null; then uv venv -q --python 3.12 desktop/.venv; else python3.12 -m venv desktop/.venv; fi
@@ -18,7 +18,7 @@ else
 fi
 
 if [ "$(uname)" = "Darwin" ]; then
-  echo "→ Icône"
+  echo "→ Icon"
   ICONSET=$(mktemp -d)/DocPME.iconset
   mkdir -p "$ICONSET"
   for s in 16 32 64 128 256 512; do
@@ -28,7 +28,7 @@ if [ "$(uname)" = "Darwin" ]; then
   iconutil -c icns "$ICONSET" -o desktop/assets/DocPME.icns
 fi
 
-echo "→ Empaquetage"
+echo "→ Packaging"
 "$PY" -m PyInstaller --noconfirm --clean --distpath dist --workpath build desktop/DocPME.spec
 
 if [ "$(uname)" = "Darwin" ]; then

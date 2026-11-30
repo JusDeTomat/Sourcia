@@ -1,4 +1,4 @@
-/** Commandes globales : raccourcis clavier, palette ⌘K et menu natif du logiciel. */
+/** Global commands: keyboard shortcuts, the ⌘K palette and the native app menu. */
 const EVENT = 'docpme:command'
 
 export function runCommand(name, detail) {
@@ -14,7 +14,7 @@ export function onCommand(handler) {
 export const isMac = /Mac/.test(navigator.platform)
 export const MOD = isMac ? '⌘' : 'Ctrl+'
 
-/** Raccourcis : touche → commande (avec ⌘ sur Mac, Ctrl ailleurs). */
+/** Shortcuts: key → command (with ⌘ on Mac, Ctrl elsewhere). */
 export const SHORTCUTS = {
   k: 'palette',
   n: 'new',
@@ -34,5 +34,5 @@ export function installShortcuts() {
   })
 }
 
-/** Actions à exécuter par la page qui s'ouvre (ex. poser une question tapée dans la palette). */
+/** Work for the page that opens next (e.g. ask a question typed in the palette). */
 export const pending = { question: null, searchQuery: null, documentsAction: null }

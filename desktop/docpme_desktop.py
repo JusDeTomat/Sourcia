@@ -1,7 +1,7 @@
-"""DocPME — logiciel de bureau.
+"""DocPME desktop app.
 
-Lance le serveur DocPME sur 127.0.0.1 (port libre) et l'affiche dans une fenêtre native
-(WebKit sur macOS, WebView2 sur Windows, GTK/Qt sur Linux). Les données restent sur l'ordinateur :
+Starts the DocPME server on 127.0.0.1 (free port) and shows it in a native window
+(WebKit on macOS, WebView2 on Windows, GTK/Qt on Linux). The data stays on the computer:
 
     macOS    ~/Library/Application Support/DocPME
     Windows  %APPDATA%\\DocPME
@@ -31,6 +31,22 @@ def data_dir() -> Path:
     return base / APP_NAME
 
 
+def system_language() -> str:
+    """"fr" when the computer is set to French, "en" otherwise."""
+    import locale
+
+    candidates = [os.environ.get("LANG", ""), (locale.getlocale()[0] or "")]
+    if sys.platform == "darwin":
+        try:
+            import subprocess
+
+            out = subprocess.run(["defaults", "read", "-g", "AppleLocale"], capture_output=True, text=True, timeout=2)
+            candidates.insert(0, out.stdout)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return "fr" if any(c.lower().startswith("fr") for c in candidates if c) else "en"
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -38,7 +54,7 @@ def free_port() -> int:
 
 
 class Bridge:
-    """Fonctions natives appelables depuis l'interface (window.pywebview.api.*)."""
+    """Native functions callable from the interface (window.pywebview.api.*)."""
 
     def __init__(self) -> None:
         self._window = None
@@ -46,13 +62,15 @@ class Bridge:
     def pick(self, folder: bool) -> list[str]:
         import webview
 
+        from app.i18n import t
+
         if folder:
             result = self._window.create_file_dialog(webview.FileDialog.FOLDER, allow_multiple=True)
         else:
             result = self._window.create_file_dialog(
                 webview.FileDialog.OPEN,
                 allow_multiple=True,
-                file_types=("Documents (*.pdf;*.docx;*.xlsx;*.txt;*.md)", "Tous les fichiers (*.*)"),
+                file_types=(f"{t('menu_documents')} (*.pdf;*.docx;*.xlsx;*.txt;*.md)", f"{t('menu_all_files')} (*.*)"),
             )
         return list(result or [])
 
@@ -80,7 +98,7 @@ class Bridge:
 
 
 def command(window, name: str):
-    """Action du menu natif : transmise à l'interface comme un raccourci clavier."""
+    """Native menu action: forwarded to the interface like a keyboard shortcut."""
     js = f"window.dispatchEvent(new CustomEvent('docpme:command', {{ detail: {{ name: {json.dumps(name)} }} }}))"
     return lambda: window.evaluate_js(js)
 
@@ -88,31 +106,33 @@ def command(window, name: str):
 def build_menu(window) -> list:
     from webview.menu import Menu, MenuAction, MenuSeparator
 
+    from app.i18n import t
+
     return [
         Menu(
-            "Fichier",
+            t("menu_file"),
             [
-                MenuAction("Nouvelle question", command(window, "new")),
+                MenuAction(t("menu_new_question"), command(window, "new")),
                 MenuSeparator(),
-                MenuAction("Suivre un dossier…", command(window, "add-folder")),
-                MenuAction("Importer des fichiers…", command(window, "import")),
+                MenuAction(t("menu_sync_folder"), command(window, "add-folder")),
+                MenuAction(t("menu_import"), command(window, "import")),
             ],
         ),
         Menu(
-            "Aller",
+            t("menu_go"),
             [
-                MenuAction("Aller à… (⌘K)", command(window, "palette")),
-                MenuAction("Recherche", command(window, "search")),
-                MenuAction("Documents", command(window, "documents")),
-                MenuAction("Statistiques", command(window, "stats")),
-                MenuAction("Réglages", command(window, "settings")),
+                MenuAction(t("menu_go_to"), command(window, "palette")),
+                MenuAction(t("menu_search"), command(window, "search")),
+                MenuAction(t("menu_documents"), command(window, "documents")),
+                MenuAction(t("menu_stats"), command(window, "stats")),
+                MenuAction(t("menu_settings"), command(window, "settings")),
             ],
         ),
     ]
 
 
 def load_geometry(folder: Path) -> dict:
-    """Taille et position de la fenêtre au dernier lancement."""
+    """Window size and position at the last launch."""
     default = {"width": 1240, "height": 820}
     try:
         g = json.loads((folder / "window.json").read_text())
@@ -130,16 +150,16 @@ def save_geometry(folder: Path, window) -> None:
     try:
         geometry = {"width": window.width, "height": window.height, "x": window.x, "y": window.y}
         (folder / "window.json").write_text(json.dumps(geometry))
-    except Exception:  # noqa: BLE001 — ne jamais empêcher la fermeture
+    except Exception:  # noqa: BLE001 - never prevent closing
         pass
 
 
 def main() -> None:
-    # Dossier imposé possible (tests automatisés, données sur un autre disque).
+    # A data folder can be imposed (automated tests, data on another drive).
     folder = Path(os.environ["DOCPME_DATA_DIR"]) if os.environ.get("DOCPME_DATA_DIR") else data_dir()
     folder.mkdir(parents=True, exist_ok=True)
 
-    # Application packagée sans console : les journaux vont dans un fichier.
+    # Packaged app without a console: logs go to a file.
     if sys.stdout is None or sys.stderr is None or getattr(sys, "frozen", False):
         log = open(folder / "docpme.log", "a", buffering=1, encoding="utf-8")  # noqa: SIM115
         sys.stdout = sys.stderr = log
@@ -147,12 +167,13 @@ def main() -> None:
     if not getattr(sys, "frozen", False):
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
-    # Jeton aléatoire à chaque lancement (une valeur imposée sert aux tests automatisés).
+    # Random token at every launch (an imposed value is used by automated tests).
     token = os.environ.get("DOCPME_DESKTOP_TOKEN") or secrets.token_urlsafe(32)
     port = free_port()
     os.environ.update(DOCPME_DESKTOP_TOKEN=token, DOCPME_DATA_DIR=str(folder))
+    os.environ.setdefault("DOCPME_LANGUAGE", system_language())  # until a language is chosen in Settings
     import uvicorn
-    import webview  # avant chdir : pywebview résout ses chemins par rapport au dossier courant
+    import webview  # before chdir: pywebview resolves its paths from the current folder
 
     os.chdir(folder)
     from app.main import app
@@ -164,10 +185,10 @@ def main() -> None:
             break
         time.sleep(0.05)
     else:
-        logging.getLogger("docpme").error("Le serveur n'a pas démarré")
+        logging.getLogger("docpme").error("The server did not start")
         sys.exit(1)
 
-    print(f"DocPME démarré sur http://127.0.0.1:{port} — données : {folder}", flush=True)
+    print(f"DocPME started on http://127.0.0.1:{port} - data: {folder}", flush=True)
 
     bridge = Bridge()
     geometry = load_geometry(folder)

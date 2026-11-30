@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Thème sombre piloté par la classe .dark sur <html> (réglage Clair / Sombre / Système). */
+/* Dark theme driven by the .dark class on <html> (Light / Dark / System setting). */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {

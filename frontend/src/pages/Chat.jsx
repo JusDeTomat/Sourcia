@@ -7,9 +7,10 @@ import Markdown from '../components/Markdown'
 import { usePreview } from '../components/Preview'
 import ScopePicker, { EMPTY_SCOPE } from '../components/ScopePicker'
 import { Button, cx, Spinner, useToast } from '../components/ui'
+import { t } from '../i18n'
 
 function location(src) {
-  if (src.page) return `p. ${src.page}`
+  if (src.page) return t('chat.page_short', { n: src.page })
   return src.section || ''
 }
 
@@ -17,14 +18,14 @@ function Sources({ sources, active, onOpen }) {
   if (!sources?.length) return null
   return (
     <div className="mt-4">
-      <h3 className="mb-2 text-xs font-medium text-zinc-500">Sources</h3>
+      <h3 className="mb-2 text-xs font-medium text-zinc-500">{t('chat.sources')}</h3>
       <ul className="flex flex-wrap gap-1.5">
         {sources.map((s) => (
           <li key={s.n}>
             <button
               type="button"
               onClick={() => onOpen(s)}
-              title={`Voir le passage dans « ${s.document} »`}
+              title={t('chat.see_passage', { name: s.document })}
               className={cx(
                 'flex max-w-72 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-colors',
                 active === s.chunk_id
@@ -46,7 +47,7 @@ function Sources({ sources, active, onOpen }) {
 
 function asPlainText(message) {
   const sources = (message.citations || []).map((c) => `[${c.n}] ${c.document}${location(c) ? ` — ${location(c)}` : ''}`)
-  return message.content.replace(/\*\*/g, '') + (sources.length ? `\n\nSources :\n${sources.join('\n')}` : '')
+  return message.content.replace(/\*\*/g, '') + (sources.length ? `\n\n${t('chat.sources')}:\n${sources.join('\n')}` : '')
 }
 
 function Actions({ message, onRated }) {
@@ -59,7 +60,7 @@ function Actions({ message, onRated }) {
     try {
       onRated(await api.post(`/api/messages/${message.id}/feedback`, { useful, comment: text || null }))
       setAsking(false)
-      if (!useful && text) toast('Merci, la remarque apparaîtra dans les statistiques.')
+      if (!useful && text) toast(t('chat.feedback_thanks'))
     } catch (e) {
       toast(e.message, 'error')
     }
@@ -75,15 +76,15 @@ function Actions({ message, onRated }) {
   return (
     <div className="mt-3">
       <div className="flex items-center gap-0.5 text-zinc-400">
-        <button aria-label="Copier la réponse" title="Copier la réponse" onClick={copy} className={cx(btn, 'hover:text-zinc-700 dark:hover:text-zinc-200')}>
+        <button aria-label={t('chat.copy')} title={t('chat.copy')} onClick={copy} className={cx(btn, 'hover:text-zinc-700 dark:hover:text-zinc-200')}>
           {copied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4" />}
         </button>
-        <button aria-label="Utile" title="Utile" aria-pressed={message.rating === 1} onClick={() => rate(true)} className={cx(btn, message.rating === 1 ? 'text-emerald-600' : 'hover:text-zinc-700 dark:hover:text-zinc-200')}>
+        <button aria-label={t('chat.useful')} title={t('chat.useful')} aria-pressed={message.rating === 1} onClick={() => rate(true)} className={cx(btn, message.rating === 1 ? 'text-emerald-600' : 'hover:text-zinc-700 dark:hover:text-zinc-200')}>
           <ThumbsUp className="size-4" />
         </button>
         <button
-          aria-label="Pas utile"
-          title="Pas utile"
+          aria-label={t('chat.not_useful')}
+          title={t('chat.not_useful')}
           aria-pressed={message.rating === -1}
           onClick={() => {
             setAsking(true)
@@ -106,11 +107,11 @@ function Actions({ message, onRated }) {
             autoFocus
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Qu’est-ce qui manquait ? (facultatif)"
-            aria-label="Commentaire"
+            placeholder={t('chat.what_was_missing')}
+            aria-label={t('chat.comment')}
             className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none dark:border-zinc-700"
           />
-          <Button variant="secondary" type="submit" className="py-1.5">Envoyer</Button>
+          <Button variant="secondary" type="submit" className="py-1.5">{t('chat.send')}</Button>
         </form>
       )}
     </div>
@@ -140,7 +141,7 @@ function AssistantMessage({ message, onRated }) {
       <div className="min-w-0 flex-1 text-[0.95rem] leading-relaxed text-zinc-800 dark:text-zinc-200" aria-busy={message.pending}>
         {message.pending && !message.content ? (
           <p className="flex items-center gap-2 text-sm text-zinc-500">
-            <Spinner className="size-4" /> Recherche dans vos documents…
+            <Spinner className="size-4" /> {t('chat.searching')}
           </p>
         ) : (
           <div className={message.pending ? 'caret' : undefined}>
@@ -184,12 +185,12 @@ function ExportMenu({ conversationId, title }) {
         aria-expanded={open}
         className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
       >
-        <Download className="size-3.5" /> Exporter
+        <Download className="size-3.5" /> {t('chat.export')}
       </button>
       {open && (
         <div className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900" onMouseLeave={() => setOpen(false)}>
-          <button className={item} onClick={() => exportAs('pdf')}>Document PDF</button>
-          <button className={item} onClick={() => exportAs('md')}>Texte Markdown</button>
+          <button className={item} onClick={() => exportAs('pdf')}>{t('chat.export_pdf')}</button>
+          <button className={item} onClick={() => exportAs('md')}>{t('chat.export_md')}</button>
         </div>
       )}
     </div>
@@ -223,7 +224,7 @@ function Composer({ onSend, onStop, streaming, large, scope, onScope }) {
       onClick={(e) => e.target === e.currentTarget && ref.current?.focus()}
       className="rounded-2xl border border-zinc-300 bg-white shadow-sm focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:ring-brand-700/30"
     >
-      <label htmlFor="question" className="sr-only">Votre question</label>
+      <label htmlFor="question" className="sr-only">{t('chat.your_question')}</label>
       <textarea
         id="question"
         ref={ref}
@@ -233,7 +234,7 @@ function Composer({ onSend, onStop, streaming, large, scope, onScope }) {
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
         }}
-        placeholder="Posez votre question…"
+        placeholder={t('chat.placeholder')}
         maxLength={2000}
         className={cx(
           'block w-full resize-none bg-transparent placeholder:text-zinc-400 focus:outline-none',
@@ -243,13 +244,13 @@ function Composer({ onSend, onStop, streaming, large, scope, onScope }) {
       <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
         <ScopePicker scope={scope} onChange={onScope} />
         {streaming ? (
-          <button type="button" onClick={onStop} aria-label="Arrêter" className="flex size-8 items-center justify-center rounded-lg bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">
+          <button type="button" onClick={onStop} aria-label={t('chat.stop')} className="flex size-8 items-center justify-center rounded-lg bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">
             <Square className="size-3 fill-current" />
           </button>
         ) : (
           <button
             type="submit"
-            aria-label="Envoyer"
+            aria-label={t('chat.send')}
             disabled={!value.trim()}
             className="flex size-8 items-center justify-center rounded-lg bg-brand-700 text-white hover:bg-brand-600 disabled:bg-zinc-200 disabled:text-zinc-400 dark:disabled:bg-zinc-800"
           >
@@ -265,8 +266,8 @@ function Disclaimer({ llm }) {
   return (
     <p className="mt-2 text-center text-xs text-zinc-400">
       {llm
-        ? 'Réponses générées par une IA à partir de vos documents. Vérifiez les sources.'
-        : 'Mode recherche : DocPME affiche les passages les plus pertinents de vos documents.'}
+        ? t('chat.disclaimer_ai')
+        : t('chat.disclaimer_search')}
     </p>
   )
 }
@@ -297,7 +298,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
 
   useEffect(() => () => abortRef.current?.abort(), [])
 
-  // Question tapée dans la palette de commandes.
+  // Question typed in the command palette.
   useEffect(() => {
     if (!pending.question || conversationId) return
     const q = pending.question
@@ -338,7 +339,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
       })
     } catch (e) {
       if (e.name === 'AbortError') {
-        updateLast((m) => ({ ...m, pending: false, content: m.content || '_Réponse interrompue._' }))
+        updateLast((m) => ({ ...m, pending: false, content: m.content || `_${t('chat.interrupted')}_` }))
       } else {
         updateLast((m) => ({ ...m, pending: false, error: e.message }))
         toast(e.message, 'error')
@@ -362,10 +363,10 @@ export default function ChatPage({ conversationId, config, onConversationChange,
       <div className="flex flex-1 flex-col items-center justify-center px-4 pb-24">
         <div className="w-full max-w-2xl">
           <h1 className="mb-2 text-center text-2xl font-semibold tracking-tight sm:text-3xl">
-            Que cherchez-vous ?
+            {t('chat.heading')}
           </h1>
           <p className="mb-8 text-center text-sm text-zinc-500">
-            Les réponses s’appuient uniquement sur les documents de {config.company_name}, avec leurs sources.
+            {t('chat.subheading', { company: config.company_name })}
           </p>
           <Composer onSend={send} streaming={streaming} large scope={scope} onScope={setScope} />
           <Disclaimer llm={config.llm_enabled} />

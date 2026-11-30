@@ -2,13 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react'
 import { api } from '../api'
 import { openDocument } from '../native'
+import { t } from '../i18n'
 import { cx, IconButton, Spinner } from './ui'
 
 const PreviewContext = createContext({ open: () => {}, close: () => {} })
 export const usePreview = () => useContext(PreviewContext)
 
 /**
- * Panneau latéral d'aperçu : le passage cité (ou les mots recherchés) est surligné dans le document.
+ * Side preview panel: the cited passage (or the searched words) is highlighted in the document.
  * target = { documentId, chunkId?, page?, query? }
  */
 export function PreviewProvider({ children }) {
@@ -59,29 +60,29 @@ function PreviewPanel({ target, onClose }) {
 
   return (
     <aside
-      aria-label="Aperçu du document"
+      aria-label={t('preview.title')}
       className="flex w-[46%] min-w-[380px] max-w-[720px] shrink-0 flex-col border-l border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900"
     >
       <header className="flex items-center gap-2 border-b border-zinc-200 bg-white px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">{doc?.name || target.name || 'Aperçu'}</div>
+          <div className="truncate text-sm font-medium">{doc?.name || target.name || t('preview.short')}</div>
           {doc?.folder && <div className="truncate text-xs text-zinc-400">{doc.folder}</div>}
         </div>
         {pdfPage && doc.pages > 1 && (
           <div className="flex items-center gap-1 text-xs text-zinc-500">
-            <IconButton label="Page précédente" disabled={page <= 1} onClick={() => { setImgLoading(true); setPage(page - 1) }} className="disabled:opacity-30">
+            <IconButton label={t('preview.previous')} disabled={page <= 1} onClick={() => { setImgLoading(true); setPage(page - 1) }} className="disabled:opacity-30">
               <ChevronLeft className="size-4" />
             </IconButton>
             <span className="tabular-nums">{page} / {doc.pages}</span>
-            <IconButton label="Page suivante" disabled={page >= doc.pages} onClick={() => { setImgLoading(true); setPage(page + 1) }} className="disabled:opacity-30">
+            <IconButton label={t('preview.next')} disabled={page >= doc.pages} onClick={() => { setImgLoading(true); setPage(page + 1) }} className="disabled:opacity-30">
               <ChevronRight className="size-4" />
             </IconButton>
           </div>
         )}
-        <IconButton label="Ouvrir dans l’application" onClick={() => openDocument(target.documentId)}>
+        <IconButton label={t('preview.open_app')} onClick={() => openDocument(target.documentId)}>
           <ExternalLink className="size-4" />
         </IconButton>
-        <IconButton label="Fermer l’aperçu (Échap)" onClick={onClose}>
+        <IconButton label={t('preview.close')} onClick={onClose}>
           <X className="size-4" />
         </IconButton>
       </header>
@@ -97,7 +98,7 @@ function PreviewPanel({ target, onClose }) {
             <img
               key={page}
               src={`/api/documents/${doc.id}/page/${page}.png?${params}`}
-              alt={`Page ${page} de ${doc.name}`}
+              alt={t('preview.page_of', { page, name: doc.name })}
               onLoad={() => setImgLoading(false)}
               onError={() => setImgLoading(false)}
               className={cx('w-full rounded-md bg-white shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700 dark:bg-zinc-950', imgLoading && 'opacity-40')}

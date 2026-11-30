@@ -1,7 +1,8 @@
 /**
- * Rendu Markdown minimal et sûr (aucun HTML injecté) : paragraphes, listes, titres, **gras**,
- * `code` et références de sources [n] rendues comme des pastilles cliquables.
+ * Minimal and safe Markdown rendering (no HTML injected): paragraphs, lists, headings, **bold**,
+ * `code`, and source references [n] rendered as clickable badges.
  */
+import { t } from '../i18n'
 
 function inline(text, onCite, keyBase) {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d{1,2}\])/g)
@@ -17,7 +18,7 @@ function inline(text, onCite, keyBase) {
           key={key}
           type="button"
           onClick={() => onCite?.(n)}
-          aria-label={`Voir la source ${n}`}
+          aria-label={t('chat.see_source', { n })}
           className="mx-0.5 inline-flex h-[1.15rem] min-w-[1.15rem] -translate-y-0.5 items-center justify-center rounded bg-brand-50 px-1 align-middle text-[0.7rem] font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-700/30 dark:text-brand-100"
         >
           {n}

@@ -3,6 +3,7 @@ import { FileText, FolderSync, Search as SearchIcon } from 'lucide-react'
 import { api } from '../api'
 import { pending } from '../commands'
 import { cx, Page, Spinner } from '../components/ui'
+import { t } from '../i18n'
 import { usePreview } from '../components/Preview'
 
 function Highlighted({ text, spans }) {
@@ -59,7 +60,7 @@ export default function SearchPage() {
 
   return (
     <Page>
-      <h1 className="sr-only">Recherche</h1>
+      <h1 className="sr-only">{t('nav.search')}</h1>
       <div className="sticky top-0 z-10 -mx-1 bg-white px-1 pb-4 pt-1 dark:bg-zinc-950">
         <div className="flex gap-2">
           <div className="relative flex-1">
@@ -68,19 +69,19 @@ export default function SearchPage() {
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher un mot, une référence, une phrase…"
-              aria-label="Rechercher dans les documents"
+              placeholder={t('search.placeholder')}
+              aria-label={t('palette.search_documents')}
               className="w-full rounded-xl border border-zinc-300 bg-white py-3 pl-12 pr-4 text-base focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-brand-700/30"
             />
           </div>
           {folders.length > 0 && (
             <select
-              aria-label="Dossier"
+              aria-label={t('search.folder')}
               value={folderId}
               onChange={(e) => setFolderId(e.target.value)}
               className="rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             >
-              <option value="">Tous les dossiers</option>
+              <option value="">{t('search.all_folders')}</option>
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>{f.name}</option>
               ))}
@@ -88,15 +89,15 @@ export default function SearchPage() {
           )}
         </div>
         <p className="mt-2 h-4 text-xs text-zinc-500" aria-live="polite">
-          {loading ? 'Recherche…' : result ? `${result.total} document${result.total > 1 ? 's' : ''} trouvé${result.total > 1 ? 's' : ''}` : ''}
+          {loading ? t('search.searching') : result ? t('search.found', { count: result.total }) : ''}
         </p>
       </div>
 
       {!result && !loading && (
         <div className="py-16 text-center text-sm text-zinc-500">
-          Recherche instantanée dans le texte de tous vos documents, sans IA.
+          {t('search.empty_1')}
           <br />
-          Les accents, majuscules et pluriels sont ignorés ; les références (ex. GX-4410) sont reconnues.
+          {t('search.empty_2')}
         </div>
       )}
 
@@ -117,7 +118,7 @@ export default function SearchPage() {
                     onClick={() => preview.open({ documentId: g.document_id, chunkId: m.chunk_id, page: m.page, name: g.document, query })}
                     className="block w-full px-4 py-3 text-left text-sm leading-relaxed text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
                   >
-                    <span className={cx('mb-1 block text-xs text-zinc-400')}>{m.page ? `Page ${m.page}` : m.section || 'Extrait'}</span>
+                    <span className={cx('mb-1 block text-xs text-zinc-400')}>{m.page ? t('search.page', { n: m.page }) : m.section || t('search.excerpt')}</span>
                     <Highlighted text={m.snippet} spans={m.highlights} />
                   </button>
                 </li>

@@ -4,7 +4,7 @@ __pycache__/
 .pytest_cache/
 backend/.venv/
 
-# Données locales (base, fichiers chiffrés, clés)
+# Local data (database, encrypted files, keys)
 backend/data/
 data/
 
@@ -18,7 +18,7 @@ backend/static/
 
 .DS_Store
 
-# Logiciel de bureau
+# Desktop app
 desktop/.venv/
 desktop/assets/DocPME.icns
 build/

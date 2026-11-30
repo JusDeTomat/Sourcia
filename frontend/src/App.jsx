@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { setLanguage, t } from './i18n'
 import { Spinner, ToastProvider } from './components/ui'
 import { PreviewProvider, usePreview } from './components/Preview'
 import CommandPalette from './components/CommandPalette'
@@ -45,8 +46,8 @@ function Root() {
   const [config, setConfig] = useState(null)
   const [expired, setExpired] = useState(false)
   const [conversations, setConversations] = useState([])
-  // Une nouvelle conversation reçoit son identifiant pendant la réponse : on garde la même instance
-  // de la page de chat (clé « alias ») pour ne pas interrompre le flux.
+  // A new conversation gets its id while the answer streams: keep the same chat page instance
+  // ("alias" key) so the stream is not interrupted.
   const [newCount, setNewCount] = useState(0)
   const aliases = useRef({})
   const [palette, setPalette] = useState(false)
@@ -57,7 +58,13 @@ function Root() {
 
   useEffect(() => {
     api.onUnauthorized = () => setExpired(true)
-    api.get('/api/app').then(setConfig).catch(() => {})
+    api
+      .get('/api/app')
+      .then((c) => {
+        setLanguage(c.language)
+        setConfig(c)
+      })
+      .catch(() => {})
     refreshConversations()
   }, [refreshConversations])
 
@@ -94,7 +101,7 @@ function Root() {
   if (expired) {
     return (
       <div className="flex h-full items-center justify-center p-8 text-center text-sm text-zinc-600 dark:text-zinc-400">
-        Session expirée. Fermez puis relancez DocPME.
+        {t('app.session_expired')}
       </div>
     )
   }
@@ -113,7 +120,14 @@ function Root() {
   else if (route === '/stats') page = <StatsPage />
   else if (route.startsWith('/search')) page = <SearchPage key={route} />
   else if (route === '/settings')
-    page = <SettingsPage onSaved={(r) => setConfig((c) => ({ ...c, company_name: r.company_name, llm_enabled: r.llm_enabled }))} />
+    page = (
+      <SettingsPage
+        onSaved={(r) => {
+          setLanguage(r.language)
+          setConfig((c) => ({ ...c, company_name: r.company_name, llm_enabled: r.llm_enabled, language: r.language }))
+        }}
+      />
+    )
   else
     page = (
       <ChatPage
@@ -129,7 +143,8 @@ function Root() {
     )
 
   return (
-    <div className="flex h-full">
+    // Re-mounted when the language changes so that every text is translated again.
+    <div className="flex h-full" key={config.language}>
       <Sidebar route={route} config={config} conversations={conversations} onChanged={refreshConversations} />
       <main className="min-w-0 flex-1 overflow-hidden">
         <PreviewProvider>

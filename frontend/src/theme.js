@@ -1,4 +1,4 @@
-/** Thème Clair / Sombre / Système, mémorisé sur l'ordinateur. */
+/** Light / Dark / System theme, remembered on the computer. */
 const KEY = 'docpme-theme'
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 

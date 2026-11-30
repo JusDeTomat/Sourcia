@@ -5,11 +5,12 @@ import {
 import { api } from '../api'
 import { MOD, runCommand } from '../commands'
 import { getTheme, setTheme } from '../theme'
+import { t } from '../i18n'
 import { cx } from './ui'
 
-const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-/** Palette de commandes (⌘K) : actions, conversations, documents, question ou recherche directe. */
+/** Command palette (⌘K): actions, conversations, documents, direct question or search. */
 export default function CommandPalette({ conversations, onClose }) {
   const [query, setQuery] = useState('')
   const [docs, setDocs] = useState([])
@@ -25,31 +26,31 @@ export default function CommandPalette({ conversations, onClose }) {
     const match = (label) => !q || norm(label).includes(q)
     const dark = getTheme() === 'dark' || (getTheme() === 'system' && document.documentElement.classList.contains('dark'))
     const actions = [
-      { icon: MessageSquarePlus, label: 'Nouvelle question', hint: `${MOD}N`, run: () => runCommand('new') },
-      { icon: Search, label: 'Rechercher dans les documents', hint: `${MOD}F`, run: () => runCommand('search') },
-      { icon: FileText, label: 'Documents', hint: `${MOD}D`, run: () => runCommand('documents') },
-      { icon: FolderSync, label: 'Suivre un dossier…', run: () => runCommand('add-folder') },
-      { icon: Upload, label: 'Importer des fichiers…', run: () => runCommand('import') },
-      { icon: BarChart3, label: 'Statistiques', run: () => runCommand('stats') },
-      { icon: Settings, label: 'Réglages', hint: `${MOD},`, run: () => runCommand('settings') },
-      { icon: dark ? Sun : Moon, label: dark ? 'Passer en thème clair' : 'Passer en thème sombre', run: () => setTheme(dark ? 'light' : 'dark') },
+      { icon: MessageSquarePlus, label: t('sidebar.new_question'), hint: `${MOD}N`, run: () => runCommand('new') },
+      { icon: Search, label: t('palette.search_documents'), hint: `${MOD}F`, run: () => runCommand('search') },
+      { icon: FileText, label: t('nav.documents'), hint: `${MOD}D`, run: () => runCommand('documents') },
+      { icon: FolderSync, label: t('documents.follow_folder_dots'), run: () => runCommand('add-folder') },
+      { icon: Upload, label: t('documents.import_files_dots'), run: () => runCommand('import') },
+      { icon: BarChart3, label: t('nav.stats'), run: () => runCommand('stats') },
+      { icon: Settings, label: t('nav.settings'), hint: `${MOD},`, run: () => runCommand('settings') },
+      { icon: dark ? Sun : Moon, label: dark ? t('palette.light_theme') : t('palette.dark_theme'), run: () => setTheme(dark ? 'light' : 'dark') },
     ].filter((a) => match(a.label))
 
     const out = []
     if (q) {
-      out.push({ group: 'Demander', icon: Sparkles, label: `Poser la question : « ${query.trim()} »`, run: () => runCommand('ask', { question: query.trim() }) })
-      out.push({ group: 'Demander', icon: Search, label: `Rechercher « ${query.trim()} » dans les documents`, run: () => runCommand('search', { query: query.trim() }) })
+      out.push({ group: t('palette.ask'), icon: Sparkles, label: t('palette.ask_question', { q: query.trim() }), run: () => runCommand('ask', { question: query.trim() }) })
+      out.push({ group: t('palette.ask'), icon: Search, label: t('palette.search_for', { q: query.trim() }), run: () => runCommand('search', { query: query.trim() }) })
     }
-    actions.forEach((a) => out.push({ group: 'Actions', ...a }))
+    actions.forEach((a) => out.push({ group: t('palette.actions'), ...a }))
     conversations
       .filter((c) => match(c.title))
       .slice(0, q ? 8 : 5)
-      .forEach((c) => out.push({ group: 'Conversations', icon: MessageSquare, label: c.title, run: () => runCommand('open-conversation', { id: c.id }) }))
+      .forEach((c) => out.push({ group: t('sidebar.conversations'), icon: MessageSquare, label: c.title, run: () => runCommand('open-conversation', { id: c.id }) }))
     if (q)
       docs
         .filter((d) => match(`${d.folder} ${d.name}`))
         .slice(0, 8)
-        .forEach((d) => out.push({ group: 'Documents', icon: FileText, label: d.name, hint: d.folder, run: () => runCommand('preview', { documentId: d.id, name: d.name }) }))
+        .forEach((d) => out.push({ group: t('nav.documents'), icon: FileText, label: d.name, hint: d.folder, run: () => runCommand('preview', { documentId: d.id, name: d.name }) }))
     return out
   }, [query, conversations, docs])
 
@@ -82,7 +83,7 @@ export default function CommandPalette({ conversations, onClose }) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Palette de commandes"
+        aria-label={t('palette.title')}
         className="w-full max-w-xl overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -93,12 +94,12 @@ export default function CommandPalette({ conversations, onClose }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKey}
-            placeholder="Une question, un document, une action…"
-            aria-label="Commande"
+            placeholder={t('palette.placeholder')}
+            aria-label={t('palette.command')}
             aria-activedescendant={`cmd-${active}`}
             className="h-12 flex-1 bg-transparent text-[0.95rem] focus:outline-none"
           />
-          <kbd className="rounded border border-zinc-200 px-1.5 text-[0.7rem] text-zinc-400 dark:border-zinc-700">Échap</kbd>
+          <kbd className="rounded border border-zinc-200 px-1.5 text-[0.7rem] text-zinc-400 dark:border-zinc-700">{t('palette.esc')}</kbd>
         </div>
         <ul ref={listRef} role="listbox" className="max-h-[52vh] overflow-y-auto p-1.5">
           {items.map((item, i) => {
@@ -128,7 +129,7 @@ export default function CommandPalette({ conversations, onClose }) {
               </li>
             )
           })}
-          {!items.length && <li className="px-3 py-6 text-center text-sm text-zinc-500">Aucun résultat.</li>}
+          {!items.length && <li className="px-3 py-6 text-center text-sm text-zinc-500">{t('palette.no_results')}</li>}
         </ul>
       </div>
     </div>

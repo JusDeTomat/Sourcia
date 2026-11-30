@@ -3,36 +3,39 @@ import { CheckCircle2, FolderOpen, Monitor, Moon, Plug, Sun } from 'lucide-react
 import { getTheme, setTheme } from '../theme'
 import { api } from '../api'
 import { Button, cx, ErrorText, Field, Input, inputClass, Page, PageHeader, Spinner, useToast } from '../components/ui'
+import { t } from '../i18n'
 
-// Services d'IA proposés : hébergés dans l'UE ou exécutés sur l'ordinateur.
+// AI services offered: hosted in the EU or running on the computer.
 const PRESETS = {
-  none: { label: 'Aucun — mode recherche', hint: 'L’assistant affiche les passages pertinents de vos documents, sans IA générative. Rien ne sort de l’ordinateur.' },
+  none: { label: 'settings.preset_none', hint: 'settings.hint_none' },
   mistral: {
-    label: 'Mistral AI (France)',
+    label: 'settings.preset_mistral',
     url: 'https://api.mistral.ai/v1',
     model: 'mistral-small-latest',
     embedding: 'mistral-embed',
     key: true,
-    hint: 'Créez une clé sur console.mistral.ai. Données traitées en Europe.',
+    hint: 'settings.hint_mistral',
   },
   scaleway: {
-    label: 'Scaleway Generative APIs (Paris)',
+    label: 'settings.preset_scaleway',
     url: 'https://api.scaleway.ai/v1',
     model: 'mistral-small-3.2-24b-instruct-2506',
     embedding: 'bge-multilingual-gemma2',
     key: true,
-    hint: 'Créez une clé dans la console Scaleway. Vérifiez les noms de modèles disponibles dans votre console.',
+    hint: 'settings.hint_scaleway',
   },
   ollama: {
-    label: 'Ollama (sur cet ordinateur)',
+    label: 'settings.preset_ollama',
     url: 'http://localhost:11434/v1',
     model: 'mistral-small3.2',
     embedding: 'bge-m3',
     key: false,
-    hint: 'Installez Ollama puis téléchargez les modèles (ollama pull mistral-small3.2 et ollama pull bge-m3). Aucune donnée ne quitte l’ordinateur.',
+    hint: 'settings.hint_ollama',
   },
-  custom: { label: 'Autre service compatible OpenAI', key: true, hint: 'Indiquez l’adresse de l’API, le modèle et la clé fournis par votre prestataire.' },
+  custom: { label: 'settings.preset_custom', key: true, hint: 'settings.hint_custom' },
 }
+
+const LANGUAGES = { en: 'English', fr: 'Français' }
 
 function detect(s) {
   if (!s.llm_base_url) return 'none'
@@ -43,14 +46,14 @@ function detect(s) {
 function Appearance() {
   const [theme, set] = useState(getTheme())
   const choices = [
-    ['light', 'Clair', Sun],
-    ['dark', 'Sombre', Moon],
-    ['system', 'Comme le système', Monitor],
+    ['light', t('settings.theme_light'), Sun],
+    ['dark', t('settings.theme_dark'), Moon],
+    ['system', t('settings.theme_system'), Monitor],
   ]
   return (
     <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-      <h2 className="mb-3 text-sm font-semibold">Apparence</h2>
-      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Thème">
+      <h2 className="mb-3 text-sm font-semibold">{t('settings.appearance')}</h2>
+      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('settings.theme')}>
         {choices.map(([id, label, Icon]) => (
           <button
             key={id}
@@ -78,11 +81,11 @@ function Appearance() {
 function About({ info }) {
   return (
     <section className="rounded-xl border border-zinc-200 p-5 text-sm dark:border-zinc-800">
-      <h2 className="mb-2 font-semibold">À propos</h2>
-      <p className="text-zinc-500">DocPME {info.version} — vos documents, l’index et l’historique restent sur cet ordinateur.</p>
+      <h2 className="mb-2 font-semibold">{t('settings.about')}</h2>
+      <p className="text-zinc-500">{t('settings.about_text', { version: info.version })}</p>
       <p className="mt-2 break-all font-mono text-xs text-zinc-500">{info.data_dir}</p>
       <Button variant="secondary" className="mt-3" onClick={() => api.post('/api/app/reveal-data')}>
-        <FolderOpen className="size-4" /> Afficher le dossier des données
+        <FolderOpen className="size-4" /> {t('settings.show_data')}
       </Button>
     </section>
   )
@@ -96,9 +99,9 @@ export default function SettingsPage({ onSaved }) {
   const [testing, setTesting] = useState(false)
   const [error, setError] = useState('')
   const [tested, setTested] = useState(false)
+  const [info, setInfo] = useState(null)
   const toast = useToast()
 
-  const [info, setInfo] = useState(null)
   useEffect(() => {
     api.get('/api/app').then(setInfo)
     api.get('/api/settings').then((s) => {
@@ -132,10 +135,11 @@ export default function SettingsPage({ onSaved }) {
 
   const save = async () => {
     if (preset !== 'none' && p.key !== false && !apiKey && !form.has_api_key) {
-      throw new Error('Saisissez la clé API fournie par le service.')
+      throw new Error(t('settings.key_required'))
     }
     const r = await api.put('/api/settings', {
       company_name: form.company_name,
+      language: form.language,
       llm_base_url: preset === 'none' ? '' : form.llm_base_url,
       llm_model: form.llm_model,
       embedding_model: preset === 'none' ? '' : form.embedding_model,
@@ -153,7 +157,7 @@ export default function SettingsPage({ onSaved }) {
     setError('')
     try {
       const r = await save()
-      toast(r.reindexing ? 'Réglages enregistrés. Vos documents sont en cours de réindexation.' : 'Réglages enregistrés.')
+      toast(r.reindexing ? t('settings.saved_reindexing') : t('settings.saved'))
     } catch (err) {
       setError(err.message)
     } finally {
@@ -177,22 +181,29 @@ export default function SettingsPage({ onSaved }) {
 
   return (
     <Page narrow>
-      <PageHeader title="Réglages" />
+      <PageHeader title={t('nav.settings')} />
       <form onSubmit={submit} className="space-y-4">
-        <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-          <Field label="Nom de l’entreprise">
+        <section className="grid gap-4 rounded-xl border border-zinc-200 p-5 sm:grid-cols-2 dark:border-zinc-800">
+          <Field label={t('settings.company')}>
             <Input value={form.company_name} onChange={set('company_name')} required maxLength={120} />
+          </Field>
+          <Field label={t('settings.language')} hint={t('settings.language_hint')}>
+            <select className={inputClass} value={form.language} onChange={set('language')}>
+              {Object.entries(LANGUAGES).map(([id, name]) => (
+                <option key={id} value={id}>{name}</option>
+              ))}
+            </select>
           </Field>
         </section>
 
         <section className="space-y-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
           <div>
-            <h2 className="text-sm font-semibold">Intelligence artificielle</h2>
-            <p className="mt-1 text-sm text-zinc-500">Le service qui rédige les réponses à partir des passages trouvés dans vos documents.</p>
+            <h2 className="text-sm font-semibold">{t('settings.ai')}</h2>
+            <p className="mt-1 text-sm text-zinc-500">{t('settings.ai_help')}</p>
           </div>
 
           <fieldset className="space-y-2">
-            <legend className="sr-only">Service d’IA</legend>
+            <legend className="sr-only">{t('settings.ai_service')}</legend>
             {Object.entries(PRESETS).map(([id, item]) => (
               <label
                 key={id}
@@ -202,22 +213,22 @@ export default function SettingsPage({ onSaved }) {
                 )}
               >
                 <input type="radio" name="preset" checked={preset === id} onChange={() => choose(id)} className="accent-brand-700" />
-                {item.label}
+                {t(item.label)}
               </label>
             ))}
           </fieldset>
 
-          <p className="text-sm text-zinc-500">{p.hint}</p>
+          <p className="text-sm text-zinc-500">{t(p.hint)}</p>
 
           {preset !== 'none' && (
             <div className="space-y-4">
               {preset === 'custom' && (
-                <Field label="Adresse de l’API" hint="Par exemple https://api.exemple.eu/v1">
+                <Field label={t('settings.api_url')} hint={t('settings.api_url_hint')}>
                   <Input value={form.llm_base_url} onChange={set('llm_base_url')} placeholder="https://" required />
                 </Field>
               )}
               {p.key !== false && (
-                <Field label="Clé API" hint={form.has_api_key ? 'Une clé est enregistrée. Laissez vide pour la conserver.' : 'Stockée chiffrée sur cet ordinateur.'}>
+                <Field label={t('settings.api_key')} hint={form.has_api_key ? t('settings.api_key_saved') : t('settings.api_key_hint')}>
                   <Input
                     type="password"
                     autoComplete="off"
@@ -231,12 +242,12 @@ export default function SettingsPage({ onSaved }) {
                 </Field>
               )}
               <details className="group" open={preset === 'custom'}>
-                <summary className="cursor-pointer text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">Modèles</summary>
+                <summary className="cursor-pointer text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">{t('settings.models')}</summary>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                  <Field label="Modèle de réponse">
+                  <Field label={t('settings.answer_model')}>
                     <input className={inputClass} value={form.llm_model} onChange={set('llm_model')} required />
                   </Field>
-                  <Field label="Modèle d’embeddings" hint="Facultatif : recherche par le sens.">
+                  <Field label={t('settings.embedding_model')} hint={t('settings.embedding_hint')}>
                     <input className={inputClass} value={form.embedding_model} onChange={set('embedding_model')} />
                   </Field>
                 </div>
@@ -248,14 +259,14 @@ export default function SettingsPage({ onSaved }) {
         <ErrorText>{error}</ErrorText>
         {tested && (
           <p role="status" className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-950">
-            <CheckCircle2 className="size-4" /> Connexion réussie, l’IA est prête.
+            <CheckCircle2 className="size-4" /> {t('settings.connection_ok')}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" loading={saving}>Enregistrer</Button>
+          <Button type="submit" loading={saving}>{t('settings.save')}</Button>
           {preset !== 'none' && (
             <Button type="button" variant="secondary" loading={testing} onClick={test}>
-              <Plug className="size-4" /> Tester la connexion
+              <Plug className="size-4" /> {t('settings.test')}
             </Button>
           )}
         </div>

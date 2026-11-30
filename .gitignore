@@ -17,3 +17,9 @@ backend/static/
 *.env.local
 
 .DS_Store
+
+# Logiciel de bureau
+desktop/.venv/
+desktop/assets/DocPME.icns
+build/
+dist/

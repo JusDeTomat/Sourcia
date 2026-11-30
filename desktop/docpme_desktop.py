@@ -78,7 +78,8 @@ def main() -> None:
     if not getattr(sys, "frozen", False):
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
-    token = secrets.token_urlsafe(32)
+    # Jeton aléatoire à chaque lancement (une valeur imposée sert aux tests automatisés).
+    token = os.environ.get("DOCPME_DESKTOP_TOKEN") or secrets.token_urlsafe(32)
     port = free_port()
     os.environ.update(
         DOCPME_DESKTOP="1",

@@ -67,7 +67,7 @@ def process(doc_id: int) -> None:
             doc.pages, doc.chunk_count = pages, len(chunks)
             doc.status, doc.error, doc.updated_at = "ready", None, now()
             db.commit()
-            index.add_document(chunks)
+            index.add_document(chunks, doc.name)
             log.info("Indexed %s (%d passages)", doc.path, len(chunks))
         except (ExtractionError, storage.MissingFile) as exc:
             doc.status, doc.error, doc.updated_at = "error", str(exc), now()

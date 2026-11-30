@@ -1,6 +1,7 @@
 """Answer pipeline: optional follow-up rewriting → hybrid search → grounded, cited generation."""
 
 import re
+from collections import Counter
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
@@ -10,7 +11,19 @@ from . import llm
 from .config import get_settings
 from .i18n import all_translations, t
 from .models import Chunk, Document
-from .search import index, tokenize
+from .search import index, normalize, query_terms, tokenize
+
+
+# Questions whose answer is a number, a date or a duration.
+NUMBER_QUESTION = re.compile(
+    r"\b(how (much|many|long|often|fast|soon)|when|what time|which date|price|cost|rate|delay|deadline|"
+    r"combien|quand|quelle heure|quelle date|prix|tarif|cout|delai|duree)\b"
+)
+
+# Minimum weighted share of the question's topic words that the best passage must contain (see SearchIndex.coverage).
+# Calibrated on the evaluation set (backend/eval): below it, the documents most likely do not answer the question.
+MIN_COVERAGE = 0.33
+MIN_COVERAGE_LLM = 0.2  # with an LLM, borderline passages are sent and the model refuses if they do not answer
 
 
 @dataclass
@@ -93,9 +106,9 @@ async def retrieve(db: Session, query: str, allowed: set[int] | None = None) -> 
     best_sim = max((h.similarity or 0 for h in hits), default=0)
     if s.llm_enabled:
         # The LLM decides; refuse upfront only when nothing resembles the question.
-        result.relevant = best_cov >= 0.25 or best_sim >= s.min_similarity
+        result.relevant = best_cov >= MIN_COVERAGE_LLM or best_sim >= s.min_similarity
     else:
-        result.relevant = best_cov >= 0.3 or best_sim >= max(s.min_similarity, 0.6)
+        result.relevant = best_cov >= MIN_COVERAGE or best_sim >= max(s.min_similarity, 0.6)
     return result
 
 
@@ -113,34 +126,69 @@ def build_messages(question: str, history: list[dict], sources: list[Source]) ->
     return messages
 
 
-def _best_lines(text: str, query: str, limit: int = 2) -> tuple[list[str], int]:
-    """Lines (or sentences) of the passage that contain the most query terms."""
-    terms = set(tokenize(query))
-    units = []
-    for line in text.split("\n"):
-        units.extend(re.split(r"(?<=[.!?])\s+(?=[A-Z\u00c0-\u00dd0-9])", line) if len(line) > 300 else [line])
-    scored = [(len(terms & set(tokenize(u))), i, u.strip()) for i, u in enumerate(units) if u.strip()]
-    best = sorted(scored, key=lambda x: (-x[0], x[1]))[:limit]
-    top = best[0][0] if best else 0
-    return [u for _, _, u in sorted((x for x in best if x[0] > 0), key=lambda x: x[1])], top
+def _units(text: str) -> list[str]:
+    """Answer candidates: each line, or for long lines every pair of consecutive sentences.
+    Table rows ("Header : value | ...") are kept whole."""
+    out = []
+    for line in (ln.strip() for ln in text.split("\n")):
+        if not line:
+            continue
+        if " | " in line or len(line) < 220:
+            out.append(line)
+            continue
+        sentences = [p for p in re.split(r"(?<=[a-z0-9)%][.!?;])\s+(?=[A-Z\u00c0-\u00dd0-9])", line) if p.strip()]
+        if len(sentences) == 1:
+            out.append(line)
+        out.extend(" ".join(sentences[i : i + 2]) for i in range(len(sentences) - 1))
+    return out
+
+
+def best_sentences(sources: list[Source], query: str, limit: int = 2) -> list[tuple[Source, str]]:
+    """The lines or sentences of the retrieved passages that answer the question best."""
+    qterms = index.expand(query_terms(query))
+    wants_number = bool(NUMBER_QUESTION.search(normalize(query)))
+    candidates = []
+    for rank, src in enumerate(sources):
+        # Words of the document title and section heading are context shared by all its sentences
+        # ("company car" in "Company vehicle policy"): the best sentence is the one answering the rest.
+        context = Counter(tokenize(f"{src.document.rsplit('.', 1)[0]} {src.section or ''}"))
+        units = _units(src.text)
+        for pos, unit in enumerate(units):
+            score = index.coverage(qterms, Counter(tokenize(unit)) + context)
+            if len(unit.split()) <= 5 and not re.search(r"\d", unit):
+                # A heading alone does not answer: what follows it does.
+                if pos + 1 < len(units):
+                    unit = f"{unit}: {units[pos + 1]}" if not unit.endswith(":") else f"{unit} {units[pos + 1]}"
+                else:
+                    score *= 0.5
+            if wants_number and re.search(r"\d", unit):
+                score *= 1.3
+            candidates.append((score * (1 - 0.04 * rank), rank, pos, unit, src))
+    if not candidates:
+        return []
+    best = max(c[0] for c in candidates)
+    if best <= 0:
+        return []
+    chosen = []
+    for c in sorted(candidates, key=lambda c: (-c[0], c[1], c[2])):
+        if c[0] < 0.75 * best or len(chosen) == limit:
+            break
+        if any(c[3] in d[3] or d[3] in c[3] for d in chosen):
+            continue  # overlapping sentence pairs
+        chosen.append(c)
+    return [(c[4], c[3]) for c in sorted(chosen, key=lambda c: (c[1], c[2]))]
 
 
 def extractive_answer(sources: list[Source], query: str = "") -> str:
-    """Answer without an LLM: the most relevant lines of the best passages."""
-    lines = [t("extractive_intro"), ""]
-    shown = 0
-    for src in sources:
-        best, score = _best_lines(src.text, query)
-        if not best or (shown and score < 2):
-            continue
-        for line in best:
-            excerpt = line if len(line) < 350 else line[:350].rsplit(" ", 1)[0] + "…"
-            lines.append(f"- {excerpt} [{src.n}]")
-        shown += 1
-        if shown == 2:
-            break
-    if not shown:
+    """Answer without an LLM: the sentences of the retrieved passages that best match the question."""
+    chosen = best_sentences(sources, query)
+    if not chosen:
         return t("not_found")
+    lines = [t("extractive_intro"), ""]
+    for src, sentence in chosen:
+        sentence = re.sub(r"^\s*[-*\u2022]\s+", "", sentence)  # the answer already lists it as a bullet
+        excerpt = sentence if len(sentence) < 400 else sentence[:400].rsplit(" ", 1)[0] + "…"
+        lines.append(f"- {excerpt} [{src.n}]")
     return "\n".join(lines)
 
 

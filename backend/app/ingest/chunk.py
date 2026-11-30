@@ -1,13 +1,16 @@
-"""Splitting into passages of roughly 300 to 800 tokens, with overlap."""
+"""Splitting into passages of roughly 100 to 400 tokens, with overlap.
+
+Small passages make retrieval precise and keep the cited excerpt short; a passage never spans two sections.
+"""
 
 import re
 from dataclasses import dataclass
 
 from .extract import Block
 
-TARGET_TOKENS = 450
-MAX_TOKENS = 800
-OVERLAP_TOKENS = 60
+TARGET_TOKENS = 200
+MAX_TOKENS = 380
+OVERLAP_TOKENS = 40
 
 
 @dataclass
@@ -75,7 +78,7 @@ def chunk(blocks: list[Block]) -> list[Passage]:
         last = cur[-1] if cur else None
         page_change = bool(last and b.page is not None and last.page is not None and b.page != last.page)
         section_change = bool(last and b.section != last.section)
-        boundary = (page_change and size >= 40) or (section_change and size >= 150)
+        boundary = (page_change and size >= 40) or (section_change and size >= 25)
         if cur and fresh and (size + t > MAX_TOKENS or size >= TARGET_TOKENS or boundary):
             flush(keep_overlap=not boundary)
         elif cur and not fresh and (page_change or section_change):

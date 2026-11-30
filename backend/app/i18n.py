@@ -205,8 +205,8 @@ def all_translations(key: str) -> list[str]:
 # Common words ignored by keyword search, for every supported language.
 STOPWORDS = set(
     # English
-    """a an and are as at be by can do does for from has have how i in is it its of on or our should that the their
-    there this to was we what when where which who why will with you your""".split()
+    """a an and are as at be by can do does for from has have he her hers him his how i in is it its of on or our she
+    should that the their them there they this to us was we what when where which who why will with you your""".split()
     # French
     + """a ai au aux avec c ce ces cet cette d dans de des du elle en est et etre il ils j je l la le les leur leurs
     lui m ma mais me mes moi mon n ne nos notre nous on ou par pas pour qu que quel quelle quelles quels qui s sa sans
@@ -216,5 +216,93 @@ STOPWORDS = set(
 
 # Plural / derivational endings stripped by the light stemmer (longest first), for every supported language.
 SUFFIXES = (
-    "ements", "ations", "ement", "ation", "euses", "ings", "euse", "eurs", "ies", "ing", "eur", "ees", "es", "ed", "s", "x", "e",
+    "ements", "ations", "ement", "ation", "euses", "ings", "euse", "eurs", "ies", "ing", "eur", "ees", "ee", "es", "ed", "s", "x", "e",
+)
+
+# Words that only shape a question ("how long", "what should I do") and say nothing about its topic.
+QUESTION_WORDS = set(
+    # English
+    """what which who whom whose when where why how much many long often soon can could may might must shall should
+    would need needs get gets got do does did done make happen happens tell know want allowed allow any anything
+    there here my me i am im is are be been being have has had still yet ok please""".split()
+    # French
+    + """quel quelle quels quelles qui quoi quand ou comment combien pourquoi dois doit devons faut peut peux puis
+    pouvons veux voudrais sais savoir est-ce y-a-t-il existe il elle ils elles je tu on t temps""".split()
+)
+
+# Business thesaurus: words that are used for one another in company documents, in every supported language.
+# Keyword search also looks for the other words of a group, with a lower weight. Keep groups specific: a common
+# word in a group would pull unrelated passages.
+SYNONYMS = [
+    # Time off and HR
+    "leave vacation vacations holiday holidays pto congé congés vacances",
+    "telework teleworking remote homeworking télétravail distanciel",
+    "sick ill illness sickness maladie malade",
+    "probation probationary trial essai",
+    "newcomer newcomers hire hires recruit onboarding arrivant arrivants embauche intégration",
+    "mentor buddy tutor parrain marraine tuteur",
+    "salary wage wages compensation salaire rémunération paie",
+    "bonus prime",
+    "overtime supplémentaires",
+    # Equipment and IT
+    "laptop computer notebook pc ordinateur portable",
+    "stolen theft steal lost loss vol volé perdu perte",
+    "email e-mail mail mails emails courriel courriels",
+    "suspicious phishing scam fraud spam suspect hameçonnage arnaque",
+    "usb stick sticks",
+    "password passwords passcode passphrase",
+    # Safety
+    "accident crash collision injury injured hurt wound blessure blessé accrochage",
+    "ear ears hearing noise auditive bruit",
+    "glasses goggles lunettes",
+    "shoes boots footwear chaussures",
+    "fire evacuation emergency incendie évacuation urgence",
+    "aider aiders secouriste secouristes",
+    # Money
+    "lunch dinner meal meals food restaurant repas déjeuner dîner",
+    "fly flight flights plane airplane avion",
+    "receipt receipts expense expenses reimbursement reimbursed refund claim frais justificatif justificatifs remboursement",
+    "late overdue delay retard impayé",
+    "pay pays paid paying payment payments payable payer paiement paiements payé",
+    "price prices cost costs tariff prix tarif coût",
+    "km kilometre kilometres kilometer kilometers mileage kilométrique kilomètre kilomètres",
+    # Customers, suppliers and products
+    "client clients customer customers",
+    "broken defective defect faulty damaged fault breakdown cassé cassée défectueux défectueuse défaut panne endommagé abîmé",
+    "maintenance servicing upkeep entretien maintenance",
+    "warranty guarantee guaranteed cover covered coverage garantie garanti garantis couvert couverts couverture",
+    "increase increases increased rise raise hike augmentation augmenter augmentent hausse",
+    "supplier suppliers vendor vendors provider fournisseur fournisseurs prestataire",
+    "delivery shipping livraison expédition",
+    "stock inventory availability available disponible disponibilité",
+    "court tribunal litigation dispute disputes litige",
+    "terminate termination cancel cancellation résiliation résilier",
+    # Organisation
+    "charge responsible manager head responsable chef",
+    "car cars vehicle vehicles voiture voitures véhicule véhicules",
+    "private personal own privé personnel",
+    "parking park stationnement",
+    "schedule timetable hours horaires",
+    "training course formation",
+]
+
+# Common verbs, adverbs and vague nouns. They rarely carry the topic of a question, so a document that lacks them
+# can still answer it: they count little when judging whether the documents cover a question.
+GENERIC_WORDS = set(
+    # English
+    """say said tell told ask asked give gave given giving take took taken taking bring brought put keep kept let
+    see seen look looking find found receive received get send sent submit submitted spend spent use used using
+    go going went come came coming leave left start started stop stopped help helped happen happened try tried
+    think thought mean means feel need needed someone somebody something anyone anybody anything everyone people
+    person thing things way ways kind sort today yesterday tomorrow now currently soon later recently again also
+    just only really very slightly quite usually generally normally exactly right wrong good bad new old next last
+    first second big small whole fast quickly myself yourself himself herself ourselves themselves travel travelling
+    traveling trip""".split()
+    # French
+    + """dire dit demander demande donner donne prendre pris mettre garder voir regarder trouver recevoir reçu reçue
+    envoyer utiliser aller venir arriver essayer penser vouloir faire fait fais font avoir ai as avons ont etre suis
+    es sommes etes devoir prevenir poser depenser payer savoir connaitre falloir rester passer quelqu chose personne
+    gens aujourd hui hier demain maintenant bientot encore aussi juste seulement vraiment tres moi toi lui eux leur
+    mon ma mes ton ta tes son sa ses notre votre nouveau nouvelle nouveaux prochain prochaine dernier derniere premier
+    premiere grand petit bon bien mal legerement vite rapidement cas chose truc bizarre""".split()
 )

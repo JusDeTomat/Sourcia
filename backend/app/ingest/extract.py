@@ -136,6 +136,21 @@ def _table_lines(rows: list[list[str]]) -> list[str]:
     return lines
 
 
+LIST_ITEM = re.compile(r"^\s*([-*\u2022]|\d{1,2}[.)])\s+")
+
+
+def _join_lines(lines: list[str]) -> list[str]:
+    """Joins the lines of a paragraph, but keeps each list item ("- ...", "1. ...") as its own block."""
+    out: list[str] = []
+    for ln in lines:
+        ln = ln.strip()
+        if out and not LIST_ITEM.match(ln) and not out[-1].endswith(":"):
+            out[-1] = f"{out[-1]} {ln}"
+        else:
+            out.append(ln)
+    return [re.sub(r"\s+", " ", b) for b in out]
+
+
 def _text(data: bytes, markdown: bool) -> list[Block]:
     for enc in ("utf-8-sig", "cp1252", "latin-1"):
         try:
@@ -149,22 +164,17 @@ def _text(data: bytes, markdown: bool) -> list[Block]:
         lines = [ln for ln in para.split("\n") if ln.strip()]
         if not lines:
             continue
-        if markdown:
-            rest = []
-            for ln in lines:
-                m = re.match(r"^#{1,6}\s+(.*)", ln)
-                if m:
-                    if rest:
-                        blocks.append(Block(" ".join(rest), section=section))
-                        rest = []
-                    section = m.group(1).strip()[:255]
-                    blocks.append(Block(section, section=section))
-                else:
-                    rest.append(ln.strip())
-            if rest:
-                blocks.append(Block(" ".join(rest), section=section))
-        else:
-            blocks.append(Block(re.sub(r"\s+", " ", " ".join(lines)).strip()))
+        rest: list[str] = []
+        for ln in lines:
+            m = re.match(r"^#{1,6}\s+(.*)", ln) if markdown else None
+            if m:
+                blocks.extend(Block(b, section=section) for b in _join_lines(rest))
+                rest = []
+                section = m.group(1).strip()[:255]
+                blocks.append(Block(section, section=section))
+            else:
+                rest.append(ln)
+        blocks.extend(Block(b, section=section) for b in _join_lines(rest))
     if not blocks:
         raise ExtractionError(t("empty_file"))
     return blocks

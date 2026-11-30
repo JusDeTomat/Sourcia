@@ -65,6 +65,18 @@ class Bridge:
         Path(path).write_text(content, encoding="utf-8")
         return True
 
+    def save_base64(self, filename: str, content: str) -> bool:
+        import base64
+
+        import webview
+
+        result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=filename)
+        if not result:
+            return False
+        path = result if isinstance(result, str) else result[0]
+        Path(path).write_bytes(base64.b64decode(content))
+        return True
+
 
 def main() -> None:
     folder = data_dir()
@@ -81,17 +93,11 @@ def main() -> None:
     # Jeton aléatoire à chaque lancement (une valeur imposée sert aux tests automatisés).
     token = os.environ.get("DOCPME_DESKTOP_TOKEN") or secrets.token_urlsafe(32)
     port = free_port()
-    os.environ.update(
-        DOCPME_DESKTOP="1",
-        DOCPME_DESKTOP_TOKEN=token,
-        DOCPME_DATA_DIR=str(folder),
-        DOCPME_PUBLIC_URL=f"http://127.0.0.1:{port}",
-        DOCPME_SESSION_HOURS=str(24 * 365),
-    )
+    os.environ.update(DOCPME_DESKTOP_TOKEN=token, DOCPME_DATA_DIR=str(folder))
     import uvicorn
     import webview  # avant chdir : pywebview résout ses chemins par rapport au dossier courant
 
-    os.chdir(folder)  # un éventuel fichier .env est lu dans le dossier de données
+    os.chdir(folder)
     from app.main import app
 
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None, log_level="warning"))
@@ -109,7 +115,7 @@ def main() -> None:
     bridge = Bridge()
     window = webview.create_window(
         APP_NAME,
-        f"http://127.0.0.1:{port}/api/desktop/login?token={token}",
+        f"http://127.0.0.1:{port}/api/open?token={token}",
         js_api=bridge,
         width=1240,
         height=820,

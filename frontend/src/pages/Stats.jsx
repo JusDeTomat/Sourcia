@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 import { api } from '../api'
-import { ExportLink } from '../desktop'
+import { ExportLink } from '../native'
 import { cx, formatDate, Page, PageHeader, Spinner } from '../components/ui'
 
 const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)} %`)
@@ -73,11 +73,10 @@ export default function StatsPage() {
         <Spinner />
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             <Tile label="Questions" value={s.questions} />
             <Tile label="Réponses trouvées" value={pct(s.answered_rate)} />
             <Tile label="Réponses utiles" value={pct(s.satisfaction)} hint={s.rated ? `sur ${s.rated} avis` : 'aucun avis'} />
-            <Tile label="Utilisateurs actifs (7 j)" value={`${s.weekly_active_users} / ${s.active_users_total}`} />
           </div>
 
           <Timeline data={s.timeline} />

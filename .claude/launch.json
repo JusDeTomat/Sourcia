@@ -6,9 +6,10 @@
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        "cd backend && .venv/bin/uvicorn app.main:app --port 8000"
+        "cd backend && DOCPME_DESKTOP_TOKEN=dev DOCPME_DATA_DIR=./data .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000"
       ],
-      "port": 8000
+      "port": 8000,
+      "url": "http://127.0.0.1:8000"
     }
   ]
 }

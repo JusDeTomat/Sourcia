@@ -17,7 +17,7 @@ def test_settings_roundtrip(admin, monkeypatch):
     assert r.status_code == 200, r.text
     assert r.json()["has_api_key"] and r.json()["llm_base_url"] == "https://api.mistral.ai/v1"
     assert "cle-secrete" not in admin.get("/api/settings").text
-    assert admin.get("/api/setup").json()["company_name"] == "Atelier Durand"
+    assert admin.get("/api/app").json()["company_name"] == "Atelier Durand"
 
     saved = json.loads((s.data_dir / "settings.json").read_text())
     assert saved["llm_api_key"] and "cle-secrete" not in saved["llm_api_key"]  # chiffrée sur le disque

@@ -35,8 +35,8 @@ def embed_sync(texts: list[str]) -> list[np.ndarray]:
         for i in range(0, len(texts), 32):
             batch = [t[:8000] for t in texts[i : i + 32]]
             r = client.post(
-                _url(s.emb_base_url, "/embeddings"),
-                headers=_headers(s.emb_api_key),
+                _url(s.llm_base_url, "/embeddings"),
+                headers=_headers(s.llm_api_key),
                 json={"model": s.embedding_model, "input": batch},
             )
             if r.status_code >= 400:
@@ -53,8 +53,8 @@ async def embed_query(text: str) -> np.ndarray | None:
     try:
         async with httpx.AsyncClient(timeout=15) as client:
             r = await client.post(
-                _url(s.emb_base_url, "/embeddings"),
-                headers=_headers(s.emb_api_key),
+                _url(s.llm_base_url, "/embeddings"),
+                headers=_headers(s.llm_api_key),
                 json={"model": s.embedding_model, "input": [text]},
             )
             r.raise_for_status()

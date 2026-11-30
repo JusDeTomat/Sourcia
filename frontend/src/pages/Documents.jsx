@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, FolderUp, MoreHorizontal, RefreshCw, Search, Trash2, Upload, UploadCloud } from 'lucide-react'
 import { api } from '../api'
-import { desktop, DocLink, pickPaths } from '../desktop'
+import { DocLink, pickPaths } from '../native'
 import { Button, cx, formatDate, formatSize, inputClass, Modal, Page, PageHeader, Spinner, useToast } from '../components/ui'
 
 const STATUS = {
@@ -33,7 +33,7 @@ async function filesFromDrop(dataTransfer) {
   return out
 }
 
-function RowMenu({ doc, onReplace, onRetry, onDelete }) {
+function RowMenu({ doc, onRetry, onDelete }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -55,8 +55,7 @@ function RowMenu({ doc, onReplace, onRetry, onDelete }) {
       </button>
       {open && (
         <div className="absolute right-0 z-10 mt-1 w-44 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg" onClick={() => setOpen(false)}>
-          <DocLink documentId={doc.id} extension={doc.extension} className={item}>Ouvrir</DocLink>
-          <button className={item} onClick={onReplace}><Upload className="size-4" /> Remplacer</button>
+          <DocLink documentId={doc.id} className={item}>Ouvrir</DocLink>
           {doc.status === 'error' && <button className={item} onClick={onRetry}><RefreshCw className="size-4" /> Réessayer</button>}
           <button className={cx(item, 'text-red-700')} onClick={onDelete}><Trash2 className="size-4" /> Supprimer</button>
         </div>
@@ -72,10 +71,6 @@ export default function DocumentsPage() {
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(null)
   const [toDelete, setToDelete] = useState(null)
-  const fileInput = useRef(null)
-  const folderInput = useRef(null)
-  const replaceInput = useRef(null)
-  const replaceTarget = useRef(null)
   const toast = useToast()
 
   const load = useCallback(() => api.get('/api/documents').then(setData).catch((e) => toast(e.message, 'error')), [toast])
@@ -92,10 +87,10 @@ export default function DocumentsPage() {
 
   const upload = async (items) => {
     if (!items.length) return
-    const max = (data?.max_upload_mb ?? 50) * 1024 * 1024
+    const max = (data?.max_file_mb ?? 50) * 1024 * 1024
     const tooBig = items.filter((i) => i.file.size > max)
     const ok = items.filter((i) => i.file.size <= max)
-    if (tooBig.length) toast(`${tooBig.length} fichier(s) ignoré(s) : plus de ${data?.max_upload_mb} Mo.`, 'error')
+    if (tooBig.length) toast(`${tooBig.length} fichier(s) ignoré(s) : plus de ${data?.max_file_mb} Mo.`, 'error')
     const totals = { created: 0, replaced: 0, unchanged: 0, skipped: 0 }
     try {
       for (let i = 0; i < ok.length; i += 10) {
@@ -105,7 +100,7 @@ export default function DocumentsPage() {
           form.append('files', it.file)
           form.append('paths', it.path)
         }
-        const r = await api.upload('/api/documents', form)
+        const r = await api.upload('/api/documents/upload', form)
         for (const k of Object.keys(totals)) totals[k] += r[k].length
       }
       const parts = []
@@ -128,7 +123,7 @@ export default function DocumentsPage() {
     if (!paths.length) return
     setUploading({ done: 0, total: null })
     try {
-      const r = await api.post('/api/documents/import-local', { paths })
+      const r = await api.post('/api/documents/import', { paths })
       const parts = []
       if (r.created.length) parts.push(`${r.created.length} ajouté(s)`)
       if (r.replaced.length) parts.push(`${r.replaced.length} mis à jour`)
@@ -144,31 +139,10 @@ export default function DocumentsPage() {
     }
   }
 
-  const fromInput = (e) => {
-    const items = [...e.target.files].map((file) => ({ file, path: file.webkitRelativePath || file.name }))
-    e.target.value = ''
-    upload(items)
-  }
-
   const onDrop = async (e) => {
     e.preventDefault()
     setDragging(false)
     upload(await filesFromDrop(e.dataTransfer))
-  }
-
-  const replace = async (e) => {
-    const file = e.target.files[0]
-    e.target.value = ''
-    if (!file || !replaceTarget.current) return
-    const form = new FormData()
-    form.append('file', file)
-    try {
-      await api.upload(`/api/documents/${replaceTarget.current.id}`, form, 'PUT')
-      toast('Document remplacé, réindexation en cours.')
-      load()
-    } catch (err) {
-      toast(err.message, 'error')
-    }
   }
 
   if (!data) {
@@ -184,25 +158,20 @@ export default function DocumentsPage() {
   const ready = docs.filter((d) => d.status === 'ready').length
   const q = query.trim().toLowerCase()
   const shown = docs.filter((d) => (!onlyErrors || d.status === 'error') && (!q || d.path.toLowerCase().includes(q)))
-  const accept = data.supported.map((e) => '.' + e).join(',')
-
+  
   return (
     <Page>
       <PageHeader
         title="Documents"
         subtitle={docs.length ? `${ready} document${ready > 1 ? 's' : ''} prêt${ready > 1 ? 's' : ''} sur ${docs.length}` : 'Ajoutez les documents sur lesquels l’assistant pourra répondre.'}
       >
-        <Button variant="secondary" onClick={() => (desktop.enabled ? importLocal(true) : folderInput.current.click())}>
+        <Button variant="secondary" onClick={() => (importLocal(true))}>
           <FolderUp className="size-4" /> Ajouter un dossier
         </Button>
-        <Button onClick={() => (desktop.enabled ? importLocal(false) : fileInput.current.click())}>
+        <Button onClick={() => (importLocal(false))}>
           <Upload className="size-4" /> Ajouter des fichiers
         </Button>
       </PageHeader>
-
-      <input ref={fileInput} type="file" multiple accept={accept} className="hidden" onChange={fromInput} />
-      <input ref={folderInput} type="file" webkitdirectory="" directory="" multiple className="hidden" onChange={fromInput} />
-      <input ref={replaceInput} type="file" accept={accept} className="hidden" onChange={replace} />
 
       <div
         onDragOver={(e) => {
@@ -228,7 +197,7 @@ export default function DocumentsPage() {
               Glissez-déposez vos fichiers ou dossiers ici
             </p>
             <p className="mt-1 text-xs text-zinc-400">
-              {data.supported.map((e) => e.toUpperCase()).join(', ')} · {data.max_upload_mb} Mo max par fichier · un fichier du même nom est remplacé
+              {data.supported.map((e) => e.toUpperCase()).join(', ')} · {data.max_file_mb} Mo max par fichier · un fichier du même nom est remplacé
             </p>
           </>
         )}
@@ -291,10 +260,6 @@ export default function DocumentsPage() {
                     <td className="px-2 py-3">
                       <RowMenu
                         doc={d}
-                        onReplace={() => {
-                          replaceTarget.current = d
-                          replaceInput.current.click()
-                        }}
                         onRetry={() => api.post(`/api/documents/${d.id}/retry`).then(load)}
                         onDelete={() => setToDelete(d)}
                       />

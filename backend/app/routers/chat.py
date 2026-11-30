@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 
 from .. import rag
 from ..db import SessionLocal, get_db
-from ..models import Conversation, Message, User, now
-from ..security import current_user
+from ..models import Conversation, Message, now
+from ..security import require_session
 
-router = APIRouter(prefix="/api", tags=["chat"])
+router = APIRouter(prefix="/api", tags=["chat"], dependencies=[Depends(require_session)])
 log = logging.getLogger("docpme.chat")
 
 
@@ -29,28 +29,28 @@ def message_out(m: Message) -> dict:
     }
 
 
-def _own_conversation(db: Session, user: User, conv_id: int) -> Conversation:
+def _conversation(db: Session, conv_id: int) -> Conversation:
     conv = db.get(Conversation, conv_id)
-    if not conv or conv.user_id != user.id:
+    if not conv:
         raise HTTPException(404, "Conversation introuvable.")
     return conv
 
 
 @router.get("/conversations")
-def list_conversations(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    convs = db.query(Conversation).filter_by(user_id=user.id).order_by(Conversation.updated_at.desc()).limit(200)
+def list_conversations(db: Session = Depends(get_db)):
+    convs = db.query(Conversation).order_by(Conversation.updated_at.desc()).limit(200)
     return [{"id": c.id, "title": c.title, "updated_at": c.updated_at} for c in convs]
 
 
 @router.get("/conversations/{conv_id}")
-def get_conversation(conv_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    conv = _own_conversation(db, user, conv_id)
+def get_conversation(conv_id: int, db: Session = Depends(get_db)):
+    conv = _conversation(db, conv_id)
     return {"id": conv.id, "title": conv.title, "messages": [message_out(m) for m in conv.messages]}
 
 
 @router.delete("/conversations/{conv_id}")
-def delete_conversation(conv_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    db.delete(_own_conversation(db, user, conv_id))
+def delete_conversation(conv_id: int, db: Session = Depends(get_db)):
+    db.delete(_conversation(db, conv_id))
     db.commit()
     return {"ok": True}
 
@@ -65,12 +65,12 @@ def _sse(event: str, data) -> str:
 
 
 @router.post("/chat")
-async def ask(body: AskIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+async def ask(body: AskIn, request: Request, db: Session = Depends(get_db)):
     question = body.question.strip()
     if body.conversation_id:
-        conv = _own_conversation(db, user, body.conversation_id)
+        conv = _conversation(db, body.conversation_id)
     else:
-        conv = Conversation(user_id=user.id, title=question[:80])
+        conv = Conversation(title=question[:80])
         db.add(conv)
         db.commit()
     history = [{"role": m.role, "content": m.content} for m in conv.messages][-6:]
@@ -136,9 +136,9 @@ class FeedbackIn(BaseModel):
 
 
 @router.post("/messages/{msg_id}/feedback")
-def feedback(msg_id: int, body: FeedbackIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def feedback(msg_id: int, body: FeedbackIn, db: Session = Depends(get_db)):
     msg = db.get(Message, msg_id)
-    if not msg or msg.role != "assistant" or msg.conversation.user_id != user.id:
+    if not msg or msg.role != "assistant":
         raise HTTPException(404, "Réponse introuvable.")
     msg.rating = 1 if body.useful else -1
     msg.rating_comment = (body.comment or "").strip() or None

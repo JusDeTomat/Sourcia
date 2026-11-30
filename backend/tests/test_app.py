@@ -95,8 +95,8 @@ def test_extract_formats():
 
 # --- Parcours complet --------------------------------------------------------------
 
-def test_csrf_header_required(client):
-    assert client.post("/api/auth/login", json={"email": "a@b.fr", "password": "x"}).status_code == 403
+def test_csrf_header_required(admin):
+    assert admin.post("/api/documents/import", json={"paths": []}).status_code == 403
 
 
 def test_full_flow(admin):
@@ -112,7 +112,7 @@ def test_full_flow(admin):
         ("files", ("catalogue.xlsx", _xlsx(), "application/octet-stream")),
         ("files", ("photo.png", b"x", "image/png")),
     ]
-    r = c.post("/api/documents", files=files, data={"paths": ["Qualité/retours.pdf", "RH/conges.docx", "catalogue.xlsx", "photo.png"]}, headers=H)
+    r = c.post("/api/documents/upload", files=files, data={"paths": ["Qualité/retours.pdf", "RH/conges.docx", "catalogue.xlsx", "photo.png"]}, headers=H)
     assert r.status_code == 200, r.text
     assert len(r.json()["created"]) == 3 and r.json()["skipped"] == ["photo.png"]
     docs = _wait_ready(c, 3)
@@ -145,58 +145,13 @@ def test_full_flow(admin):
 
     stats = c.get("/api/stats").json()
     assert stats["questions"] == 3 and len(stats["unanswered"]) >= 1
-    csv = c.get("/api/stats/export/unanswered.csv")
-    assert "chiffre d'affaires" in csv.text
-
-    # Ouverture d'une source
-    pdf_id = next(d["id"] for d in docs if d["name"] == "retours.pdf")
-    f = c.get(f"/api/documents/{pdf_id}/file")
-    assert f.status_code == 200 and f.content.startswith(b"%PDF")
+    assert "chiffre d'affaires" in c.get("/api/stats/export/unanswered.csv").text
 
     # Suppression : plus de résultat
+    pdf_id = next(d["id"] for d in docs if d["name"] == "retours.pdf")
     assert c.delete(f"/api/documents/{pdf_id}", headers=H).status_code == 200
     res = _ask(c, "Quelle est la procédure de retour d'un produit défectueux ?")
     assert all(ci["document"] != "retours.pdf" for ci in res["done"]["citations"])
-
-
-def test_users_and_roles(admin):
-    c = admin
-    r = c.post("/api/users", json={"email": "paul@pme.fr", "name": "Paul"}, headers=H)
-    assert r.status_code == 200
-    token = r.json()["link"].rsplit("/", 1)[-1]
-
-    from fastapi.testclient import TestClient
-
-    from app.main import app
-
-    u = TestClient(app)  # sans `with` : ne relance pas le cycle de vie de l'application
-    r = u.post("/api/auth/reset", json={"token": token, "password": "nouveau-mot-de-passe"}, headers=H)
-    assert r.status_code == 200, r.text
-    assert u.get("/api/auth/me").json()["role"] == "user"
-    assert u.get("/api/documents").status_code == 403
-    assert u.get("/api/stats").status_code == 403
-    # Lien à usage unique
-    assert u.post("/api/auth/reset", json={"token": token, "password": "encore-un-autre"}, headers=H).status_code == 400
-    # Conversations d'autrui inaccessibles
-    other = c.get("/api/conversations").json()[0]["id"]
-    assert u.get(f"/api/conversations/{other}").status_code == 404
-
-    assert c.post("/api/auth/login", json={"email": "paul@pme.fr", "password": "faux-mot-de-passe"}, headers=H).status_code == 401
-
-
-def test_mfa(admin):
-    import pyotp
-
-    c = admin
-    secret = c.post("/api/auth/mfa/setup", headers=H).json()["secret"]
-    assert c.post("/api/auth/mfa/enable", json={"code": pyotp.TOTP(secret).now()}, headers=H).status_code == 200
-    c.post("/api/auth/logout", headers=H)
-    r = c.post("/api/auth/login", json={"email": "admin@pme.fr", "password": "motdepasse-solide"}, headers=H)
-    assert r.json()["mfa_required"] is True
-    assert c.post("/api/auth/mfa", json={"ticket": r.json()["ticket"], "code": "000000"}, headers=H).status_code == 401
-    r = c.post("/api/auth/mfa", json={"ticket": r.json()["ticket"], "code": pyotp.TOTP(secret).now()}, headers=H)
-    assert r.status_code == 200
-    assert c.get("/api/auth/me").json()["mfa_enabled"] is True
 
 
 def test_llm_answer_with_citations(admin, monkeypatch):

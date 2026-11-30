@@ -166,7 +166,7 @@ export function formatSize(bytes) {
 
 export function Page({ children, narrow }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pt-14 md:pt-0">
+    <div className="min-h-0 flex-1 overflow-y-auto">
       <div className={cx('mx-auto px-4 py-8 sm:px-8 sm:py-10', narrow ? 'max-w-2xl' : 'max-w-5xl')}>{children}</div>
     </div>
   )

@@ -1,23 +1,20 @@
 import hashlib
-import mimetypes
-import uuid
-from pathlib import PurePosixPath
-from urllib.parse import quote
+from pathlib import Path, PurePosixPath
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from .. import storage
 from ..config import get_settings
 from ..db import get_db
 from ..ingest import worker
 from ..ingest.extract import SUPPORTED
-from ..models import Document, User, now
+from ..models import Document, now
 from ..search import index
-from ..security import admin_user, audit, current_user, decrypt, encrypt
+from ..security import audit, require_session
 
-router = APIRouter(prefix="/api/documents", tags=["documents"])
+router = APIRouter(prefix="/api/documents", tags=["documents"], dependencies=[Depends(require_session)])
 
 
 def doc_out(d: Document) -> dict:
@@ -32,151 +29,116 @@ def doc_out(d: Document) -> dict:
         "error": d.error,
         "pages": d.pages,
         "chunk_count": d.chunk_count,
-        "created_at": d.created_at,
+        "synced": d.source_folder_id is not None,
+        "folder_id": d.source_folder_id,
         "updated_at": d.updated_at,
     }
 
 
-def _split_path(raw: str) -> tuple[str, str]:
+def extension(name: str) -> str:
+    return name.rsplit(".", 1)[-1].lower() if "." in name else ""
+
+
+def split_path(raw: str) -> tuple[str, str]:
     parts = [p for p in PurePosixPath(raw.replace("\\", "/")).parts if p not in ("", ".", "..", "/")]
     if not parts:
         raise HTTPException(400, "Nom de fichier invalide.")
     return "/".join(parts[:-1])[:1024], parts[-1][:512]
 
 
-async def _read_upload(f: UploadFile) -> bytes:
-    limit = get_settings().max_upload_mb * 1024 * 1024
-    data = await f.read(limit + 1)
-    if len(data) > limit:
-        raise HTTPException(413, f"« {f.filename} » dépasse {get_settings().max_upload_mb} Mo.")
-    return data
+def too_big(size: int) -> bool:
+    return size > get_settings().max_file_mb * 1024 * 1024
 
 
-def _store(data: bytes) -> str:
-    key = uuid.uuid4().hex
-    (get_settings().files_dir / key).write_bytes(encrypt(data))
-    return key
-
-
-def _remove_file(key: str) -> None:
-    (get_settings().files_dir / key).unlink(missing_ok=True)
-
-
-@router.get("")
-def list_documents(_: User = Depends(admin_user), db: Session = Depends(get_db)):
-    docs = db.query(Document).order_by(Document.folder, Document.name).all()
-    return {
-        "documents": [doc_out(d) for d in docs],
-        "supported": sorted(SUPPORTED),
-        "max_upload_mb": get_settings().max_upload_mb,
-    }
-
-
-def _ingest(db: Session, raw_path: str, data: bytes, admin: User) -> str:
-    """Ajoute ou remplace un document. Renvoie created, replaced, unchanged ou skipped."""
-    folder, name = _split_path(raw_path)
-    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-    if ext not in SUPPORTED:
-        return "skipped"
-    if len(data) > get_settings().max_upload_mb * 1024 * 1024:
-        raise HTTPException(413, f"« {name} » dépasse {get_settings().max_upload_mb} Mo.")
+def ingest_copy(db: Session, raw_path: str, data: bytes) -> str:
+    """Importe (ou remplace) une copie chiffrée. Renvoie created, replaced ou unchanged."""
+    folder, name = split_path(raw_path)
     digest = hashlib.sha256(data).hexdigest()
-    existing = db.query(Document).filter_by(folder=folder, name=name).first()
+    existing = db.query(Document).filter_by(folder=folder, name=name, source_folder_id=None).first()
     if existing and existing.sha256 == digest and existing.status != "error":
         return "unchanged"
-    key = _store(data)
+    key = storage.store(data)
     if existing:
-        old_key = existing.storage_key
+        storage.remove(existing.storage_key)
         existing.storage_key, existing.sha256, existing.size = key, digest, len(data)
         existing.status, existing.error, existing.updated_at = "pending", None, now()
         db.commit()
-        _remove_file(old_key)
         return "replaced"
-    db.add(
-        Document(
-            name=name, folder=folder, extension=ext, size=len(data), sha256=digest,
-            storage_key=key, uploaded_by=admin.id,
-        )
-    )
+    db.add(Document(name=name, folder=folder, extension=extension(name), size=len(data), sha256=digest, storage_key=key))
     db.commit()
     return "created"
 
 
-@router.post("")
-async def upload(
-    request: Request,
-    files: list[UploadFile] = File(...),
-    paths: list[str] = Form(default=[]),
-    admin: User = Depends(admin_user),
-    db: Session = Depends(get_db),
-):
-    """Import de fichiers ou de dossiers. Un fichier déjà présent au même emplacement est remplacé."""
-    result: dict[str, list[str]] = {"created": [], "replaced": [], "unchanged": [], "skipped": []}
+@router.get("")
+def list_documents(db: Session = Depends(get_db)):
+    docs = db.query(Document).order_by(Document.folder, Document.name).all()
+    return {"documents": [doc_out(d) for d in docs], "supported": sorted(SUPPORTED), "max_file_mb": get_settings().max_file_mb}
+
+
+@router.post("/upload")
+async def upload(files: list[UploadFile] = File(...), paths: list[str] = Form(default=[]), db: Session = Depends(get_db)):
+    """Fichiers glissés-déposés dans la fenêtre."""
+    result: dict[str, list[str]] = {"created": [], "replaced": [], "unchanged": [], "skipped": [], "too_big": []}
     for i, f in enumerate(files):
-        raw_path = paths[i] if i < len(paths) and paths[i] else (f.filename or "")
-        _, name = _split_path(raw_path)
-        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-        data = await _read_upload(f) if ext in SUPPORTED else b""
-        result[_ingest(db, raw_path, data, admin)].append(name)
+        raw = paths[i] if i < len(paths) and paths[i] else (f.filename or "")
+        _, name = split_path(raw)
+        if extension(name) not in SUPPORTED:
+            result["skipped"].append(name)
+            continue
+        data = await f.read()
+        if too_big(len(data)):
+            result["too_big"].append(name)
+            continue
+        result[ingest_copy(db, raw, data)].append(name)
     worker.notify()
-    audit(db, request, admin, "documents_uploaded", f"+{len(result['created'])} ~{len(result['replaced'])}")
+    audit(db, "documents_imported", f"+{len(result['created'])} ~{len(result['replaced'])}")
     return result
 
 
-class LocalImportIn(BaseModel):
+class PathsIn(BaseModel):
     paths: list[str]
 
 
-@router.post("/import-local")
-def import_local(body: LocalImportIn, request: Request, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
-    """Logiciel de bureau : importe des fichiers ou dossiers choisis sur l'ordinateur."""
-    if not get_settings().desktop:
-        raise HTTPException(404, "Introuvable.")
-    from .desktop import collect_files
+def collect_files(paths: list[str]) -> list[tuple[Path, str]]:
+    """(fichier, chemin d'affichage) pour des fichiers ou dossiers choisis dans la boîte de dialogue."""
+    out: list[tuple[Path, str]] = []
+    for raw in paths:
+        p = Path(raw).expanduser()
+        if p.is_file():
+            out.append((p, p.name))
+        elif p.is_dir():
+            for f in sorted(p.rglob("*")):
+                if f.is_file() and not any(part.startswith(".") for part in f.relative_to(p).parts):
+                    out.append((f, f"{p.name}/{f.relative_to(p).as_posix()}"))
+    return out
 
+
+@router.post("/import")
+def import_paths(body: PathsIn, db: Session = Depends(get_db)):
+    """Import ponctuel (copie) de fichiers ou dossiers choisis sur l'ordinateur."""
     result: dict[str, list[str]] = {"created": [], "replaced": [], "unchanged": [], "skipped": [], "too_big": []}
-    limit = get_settings().max_upload_mb * 1024 * 1024
     for path, rel in collect_files(body.paths):
-        ext = path.suffix.lower().lstrip(".")
-        if ext not in SUPPORTED:
+        if extension(path.name) not in SUPPORTED:
             result["skipped"].append(path.name)
-        elif path.stat().st_size > limit:
+        elif too_big(path.stat().st_size):
             result["too_big"].append(path.name)
         else:
-            result[_ingest(db, rel, path.read_bytes(), admin)].append(path.name)
+            result[ingest_copy(db, rel, path.read_bytes())].append(path.name)
     worker.notify()
-    audit(db, request, admin, "documents_imported", f"+{len(result['created'])} ~{len(result['replaced'])}")
+    audit(db, "documents_imported", f"+{len(result['created'])} ~{len(result['replaced'])}")
     return result
 
 
-@router.put("/{doc_id}")
-async def replace(
-    doc_id: int, request: Request, file: UploadFile = File(...), admin: User = Depends(admin_user), db: Session = Depends(get_db)
-):
+def _get(db: Session, doc_id: int) -> Document:
     doc = db.get(Document, doc_id)
     if not doc:
         raise HTTPException(404, "Document introuvable.")
-    _, name = _split_path(file.filename or doc.name)
-    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-    if ext not in SUPPORTED:
-        raise HTTPException(400, f"Format non pris en charge : .{ext}")
-    data = await _read_upload(file)
-    old_key = doc.storage_key
-    doc.storage_key, doc.sha256, doc.size = _store(data), hashlib.sha256(data).hexdigest(), len(data)
-    doc.name, doc.extension = name, ext
-    doc.status, doc.error, doc.updated_at = "pending", None, now()
-    db.commit()
-    _remove_file(old_key)
-    worker.notify()
-    audit(db, request, admin, "document_replaced", doc.path)
-    return doc_out(doc)
+    return doc
 
 
 @router.post("/{doc_id}/retry")
-def retry(doc_id: int, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
-    doc = db.get(Document, doc_id)
-    if not doc:
-        raise HTTPException(404, "Document introuvable.")
+def retry(doc_id: int, db: Session = Depends(get_db)):
+    doc = _get(db, doc_id)
     doc.status, doc.error = "pending", None
     db.commit()
     worker.notify()
@@ -184,34 +146,22 @@ def retry(doc_id: int, admin: User = Depends(admin_user), db: Session = Depends(
 
 
 @router.delete("/{doc_id}")
-def delete(doc_id: int, request: Request, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
-    doc = db.get(Document, doc_id)
-    if not doc:
-        raise HTTPException(404, "Document introuvable.")
+def delete(doc_id: int, db: Session = Depends(get_db)):
+    doc = _get(db, doc_id)
+    if doc.source_folder_id:
+        raise HTTPException(400, "Ce document vient d'un dossier synchronisé : retirez-le du dossier ou arrêtez la synchronisation.")
     index.remove_document(doc.id)
-    _remove_file(doc.storage_key)
+    storage.remove(doc.storage_key)
     db.delete(doc)
     db.commit()
-    audit(db, request, admin, "document_deleted", doc.path)
+    audit(db, "document_deleted", doc.path)
     return {"ok": True}
 
 
-@router.get("/{doc_id}/file")
-def open_file(doc_id: int, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    doc = db.get(Document, doc_id)
-    if not doc:
-        raise HTTPException(404, "Document introuvable.")
-    path = get_settings().files_dir / doc.storage_key
-    if not path.exists():
-        raise HTTPException(404, "Fichier introuvable.")
-    media = "text/plain; charset=utf-8" if doc.extension in ("txt", "md") else (
-        mimetypes.guess_type(doc.name)[0] or "application/octet-stream"
-    )
-    inline = doc.extension in ("pdf", "txt", "md")
-    disposition = f"{'inline' if inline else 'attachment'}; filename*=UTF-8''{quote(doc.name)}"
-    audit(db, request, user, "document_opened", doc.path)
-    return Response(
-        decrypt(path.read_bytes()),
-        media_type=media,
-        headers={"Content-Disposition": disposition, "Cache-Control": "private, no-store"},
-    )
+@router.post("/{doc_id}/open")
+def open_document(doc_id: int, db: Session = Depends(get_db)):
+    try:
+        storage.open_document(_get(db, doc_id))
+    except storage.MissingFile as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {"ok": True}

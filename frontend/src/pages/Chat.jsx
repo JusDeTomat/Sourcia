@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, ExternalLink, FileText, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { api, streamChat } from '../api'
-import { DocLink } from '../desktop'
+import { DocLink } from '../native'
 import Markdown from '../components/Markdown'
 import { Button, cx, Spinner, useToast } from '../components/ui'
 
@@ -34,7 +34,7 @@ function Sources({ sources, openN, onToggle }) {
               {open && (
                 <div className="border-t border-zinc-200/70 px-3 pb-3 pt-2">
                   <p className="max-h-60 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-zinc-600">{s.text}</p>
-                  <DocLink documentId={s.document_id} page={s.page} extension={s.extension} className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline">
+                  <DocLink documentId={s.document_id} className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline">
                     Ouvrir le document <ExternalLink className="size-3.5" aria-hidden />
                   </DocLink>
                 </div>
@@ -218,7 +218,7 @@ function Disclaimer({ llm }) {
   )
 }
 
-export default function ChatPage({ conversationId, user, config, onConversationChange, onCreated }) {
+export default function ChatPage({ conversationId, config, onConversationChange, onCreated }) {
   const [messages, setMessages] = useState([])
   const [loading, setLoading] = useState(Boolean(conversationId))
   const [streaming, setStreaming] = useState(false)
@@ -281,11 +281,9 @@ export default function ChatPage({ conversationId, user, config, onConversationC
     }
   }
 
-  const firstName = (user.name || '').split(' ')[0]
-
   if (loading) {
     return (
-      <div className="flex flex-1 items-center justify-center pt-14 md:pt-0">
+      <div className="flex flex-1 items-center justify-center ">
         <Spinner />
       </div>
     )
@@ -293,10 +291,10 @@ export default function ChatPage({ conversationId, user, config, onConversationC
 
   if (!messages.length) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-4 pb-24 pt-20 md:pt-0">
+      <div className="flex flex-1 flex-col items-center justify-center px-4 pb-24">
         <div className="w-full max-w-2xl">
           <h1 className="mb-2 text-center text-2xl font-semibold tracking-tight sm:text-3xl">
-            {firstName ? `Bonjour ${firstName}, que cherchez-vous ?` : 'Que cherchez-vous ?'}
+            Que cherchez-vous ?
           </h1>
           <p className="mb-8 text-center text-sm text-zinc-500">
             Les réponses s’appuient uniquement sur les documents de {config.company_name}, avec leurs sources.
@@ -309,7 +307,7 @@ export default function ChatPage({ conversationId, user, config, onConversationC
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col pt-14 md:pt-0">
+    <div className="flex min-h-0 flex-1 flex-col ">
       <div
         ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto"

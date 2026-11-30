@@ -1,22 +1,22 @@
 """Réglages modifiables depuis l'interface (nom de l'entreprise, modèle de langage).
 
-Ils sont enregistrés dans data_dir/settings.json (clé API chiffrée) et priment sur les variables d'environnement.
+Ils sont enregistrés dans data_dir/settings.json, clé API chiffrée.
 """
 
 import json
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..config import Settings, get_settings
 from ..db import get_db
 from ..ingest import worker
-from ..models import Document, User
-from ..security import admin_user, audit, decrypt, encrypt
+from ..models import Document
+from ..security import audit, decrypt, encrypt, require_session
 
-router = APIRouter(prefix="/api/settings", tags=["settings"])
+router = APIRouter(prefix="/api/settings", tags=["settings"], dependencies=[Depends(require_session)])
 
 EDITABLE = ("company_name", "llm_base_url", "llm_model", "embedding_model")
 
@@ -62,7 +62,7 @@ def _out(s: Settings) -> dict:
 
 
 @router.get("")
-def read(_: User = Depends(admin_user)):
+def read():
     return _out(get_settings())
 
 
@@ -75,12 +75,12 @@ class SettingsIn(BaseModel):
 
 
 @router.put("")
-def update(body: SettingsIn, request: Request, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+def update(body: SettingsIn, db: Session = Depends(get_db)):
     s = get_settings()
     url = body.llm_base_url.strip().rstrip("/")
     if url and not url.startswith(("http://", "https://")):
         raise HTTPException(400, "L'adresse du service doit commencer par https://")
-    previous_embedding = (s.emb_base_url, s.embedding_model) if s.embeddings_enabled else None
+    previous_embedding = (s.llm_base_url, s.embedding_model) if s.embeddings_enabled else None
 
     s.company_name = body.company_name.strip()
     s.llm_base_url = url
@@ -91,18 +91,18 @@ def update(body: SettingsIn, request: Request, admin: User = Depends(admin_user)
     _save(s)
 
     # Les vecteurs dépendent du modèle d'embeddings : on réindexe s'il change.
-    current_embedding = (s.emb_base_url, s.embedding_model) if s.embeddings_enabled else None
+    current_embedding = (s.llm_base_url, s.embedding_model) if s.embeddings_enabled else None
     reindex = previous_embedding != current_embedding
     if reindex:
         db.query(Document).update({"status": "pending", "error": None})
         db.commit()
         worker.notify()
-    audit(db, request, admin, "settings_updated", f"llm={url} model={s.llm_model} emb={s.embedding_model}")
+    audit(db, "settings_updated", f"llm={url} model={s.llm_model} emb={s.embedding_model}")
     return _out(s) | {"reindexing": reindex}
 
 
 @router.post("/test")
-async def test_connection(_: User = Depends(admin_user)):
+async def test_connection():
     """Vérifie que le modèle de langage (et le modèle d'embeddings) répondent."""
     s = get_settings()
     if not s.llm_enabled:
@@ -121,7 +121,7 @@ async def test_connection(_: User = Depends(admin_user)):
                 raise HTTPException(400, f"Le service a répondu une erreur ({r.status_code}). Vérifiez le nom du modèle.")
             if s.embeddings_enabled:
                 e = await client.post(
-                    f"{s.emb_base_url}/embeddings", headers=headers, json={"model": s.embedding_model, "input": ["test"]}
+                    f"{s.llm_base_url}/embeddings", headers=headers, json={"model": s.embedding_model, "input": ["test"]}
                 )
                 if e.status_code >= 400:
                     raise HTTPException(400, f"Modèle d'embeddings refusé ({e.status_code}). Vérifiez son nom.")

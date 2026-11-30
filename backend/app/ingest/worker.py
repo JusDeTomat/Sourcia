@@ -8,12 +8,11 @@ import threading
 
 import numpy as np
 
-from .. import llm
+from .. import llm, storage
 from ..config import get_settings
 from ..db import SessionLocal
 from ..models import Chunk, Document, now
 from ..search import index
-from ..security import decrypt
 from .chunk import chunk
 from .extract import ExtractionError, extract
 
@@ -33,9 +32,9 @@ def process(doc_id: int) -> None:
         doc = db.get(Document, doc_id)
         if not doc:
             return
-        key = doc.storage_key
+        version = doc.sha256
         try:
-            data = decrypt((s.files_dir / key).read_bytes())
+            data = storage.read(doc)
             blocks, pages = extract(data, doc.extension)
             passages = chunk(blocks)
             if not passages:
@@ -48,7 +47,7 @@ def process(doc_id: int) -> None:
                     raise ExtractionError("Service d'embeddings indisponible, réessayez plus tard.") from exc
 
             db.refresh(doc)
-            if doc.storage_key != key:
+            if doc.sha256 != version:
                 return  # remplacé pendant l'indexation : la nouvelle version est déjà en attente
             index.remove_document(doc.id)
             db.query(Chunk).filter_by(document_id=doc.id).delete()
@@ -69,7 +68,7 @@ def process(doc_id: int) -> None:
             db.commit()
             index.add_document(chunks)
             log.info("Indexé : %s (%d passages)", doc.path, len(chunks))
-        except ExtractionError as exc:
+        except (ExtractionError, storage.MissingFile) as exc:
             doc.status, doc.error, doc.updated_at = "error", str(exc), now()
             db.commit()
         except Exception:  # noqa: BLE001

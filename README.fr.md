@@ -82,6 +82,15 @@ Emplacement des données :
 Réglages → À propos → **Afficher le dossier des données** l'ouvre directement. Pour sauvegarder DocPME,
 copiez ce dossier (il contient la clé de chiffrement des copies importées).
 
+## Qualité des réponses
+
+`backend/eval` contient un corpus d'évaluation (14 documents d'un fabricant fictif) et des jeux de questions avec
+les réponses attendues, y compris des questions dont la réponse n'est dans aucun document. En mode recherche
+(sans IA générative), le score « bonne réponse ou refus justifié » est de 92 % sur les questions de réglage,
+94 % sur des questions jamais vues, 100 % sur les fautes de frappe et 91 % sur un corpus français. Le bon passage
+figure parmi les six sources transmises au modèle dans 100 % des cas. Détails dans la section
+[Answer quality](README.md#answer-quality) du README anglais.
+
 ## Développement
 
 Le code, les commentaires et les messages de commit sont en anglais ; voir la section

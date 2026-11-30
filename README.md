@@ -103,7 +103,31 @@ To work on the interface in a browser, start the server with a fixed token, open
 cd backend && DOCPME_DESKTOP_TOKEN=dev DOCPME_DATA_DIR=./data .venv/bin/uvicorn app.main:app --host 127.0.0.1
 ```
 
-Quality test set (`question;expected` columns, keywords separated by `|`, or `REFUSAL`):
+### Answer quality
+
+`backend/eval` holds an evaluation corpus (the 14 documents of a fictional manufacturer, in every supported
+format) and question sets with the expected answers, including questions whose answer is in no document:
+
+```bash
+cd backend
+.venv/bin/python -m eval.run -v         # 72 tuning questions, with every failure
+.venv/bin/python -m eval.run --holdout  # 33 questions never used for tuning
+.venv/bin/python -m eval.run --typos    # questions with spelling mistakes
+```
+
+Scores in search mode (no LLM), "correct answer or correct refusal":
+
+| Set | Before | Now |
+|---|---|---|
+| Tuning questions | 72 % | 92 % |
+| Held-out questions | — | 94 % |
+| Spelling mistakes | 50 % | 100 % |
+| French corpus (not in the repository) | 74 % | 91 % |
+
+On the questions that have an answer, the passage that holds it is among the six sources sent to the model in
+100 % of cases. `tests/test_quality.py` fails if these scores drop.
+
+Your own test set (`question;expected` columns, keywords separated by `|`, or `REFUSAL`):
 
 ```bash
 cd backend && DOCPME_DATA_DIR=~/Library/Application\ Support/DocPME .venv/bin/python -m app.cli eval test-set.csv

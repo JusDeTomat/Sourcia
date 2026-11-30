@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 import { api } from '../api'
+import { ExportLink } from '../desktop'
 import { cx, formatDate, Page, PageHeader, Spinner } from '../components/ui'
 
 const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)} %`)
@@ -59,12 +60,13 @@ export default function StatsPage() {
           <option value={30}>30 derniers jours</option>
           <option value={90}>90 derniers jours</option>
         </select>
-        <a
+        <ExportLink
           href={`/api/stats/export/questions.csv?days=${days}`}
+          filename="docpme-questions.csv"
           className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3.5 py-2 text-sm font-medium hover:bg-zinc-50"
         >
           <Download className="size-4" /> Exporter (CSV)
-        </a>
+        </ExportLink>
       </PageHeader>
 
       {!s ? (
@@ -84,9 +86,13 @@ export default function StatsPage() {
             <section className="rounded-xl border border-zinc-200 lg:col-span-3">
               <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
                 <h2 className="text-sm font-medium">Questions sans bonne réponse</h2>
-                <a href={`/api/stats/export/unanswered.csv?days=${days}`} className="inline-flex items-center gap-1 text-xs text-brand-600 hover:underline">
+                <ExportLink
+                  href={`/api/stats/export/unanswered.csv?days=${days}`}
+                  filename="docpme-questions-sans-reponse.csv"
+                  className="inline-flex items-center gap-1 text-xs text-brand-600 hover:underline"
+                >
                   <Download className="size-3.5" /> CSV
-                </a>
+                </ExportLink>
               </div>
               {s.unanswered.length ? (
                 <ul className="divide-y divide-zinc-100">

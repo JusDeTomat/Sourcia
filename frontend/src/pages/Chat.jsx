@@ -1,17 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, ExternalLink, FileText, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { api, streamChat } from '../api'
+import { DocLink } from '../desktop'
 import Markdown from '../components/Markdown'
 import { Button, cx, Spinner, useToast } from '../components/ui'
 
 function location(src) {
   if (src.page) return `p. ${src.page}`
   return src.section || ''
-}
-
-function fileUrl(src) {
-  const base = `/api/documents/${src.document_id}/file`
-  return src.extension === 'pdf' && src.page ? `${base}#page=${src.page}` : base
 }
 
 function Sources({ sources, openN, onToggle }) {
@@ -38,14 +34,9 @@ function Sources({ sources, openN, onToggle }) {
               {open && (
                 <div className="border-t border-zinc-200/70 px-3 pb-3 pt-2">
                   <p className="max-h-60 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-zinc-600">{s.text}</p>
-                  <a
-                    href={fileUrl(s)}
-                    target="_blank"
-                    rel="noopener"
-                    className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline"
-                  >
+                  <DocLink documentId={s.document_id} page={s.page} extension={s.extension} className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline">
                     Ouvrir le document <ExternalLink className="size-3.5" aria-hidden />
-                  </a>
+                  </DocLink>
                 </div>
               )}
             </li>

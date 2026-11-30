@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, FolderUp, MoreHorizontal, RefreshCw, Search, Trash2, Upload, UploadCloud } from 'lucide-react'
 import { api } from '../api'
+import { desktop, DocLink, pickPaths } from '../desktop'
 import { Button, cx, formatDate, formatSize, inputClass, Modal, Page, PageHeader, Spinner, useToast } from '../components/ui'
 
 const STATUS = {
@@ -54,7 +55,7 @@ function RowMenu({ doc, onReplace, onRetry, onDelete }) {
       </button>
       {open && (
         <div className="absolute right-0 z-10 mt-1 w-44 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg" onClick={() => setOpen(false)}>
-          <a className={item} href={`/api/documents/${doc.id}/file`} target="_blank" rel="noopener">Ouvrir</a>
+          <DocLink documentId={doc.id} extension={doc.extension} className={item}>Ouvrir</DocLink>
           <button className={item} onClick={onReplace}><Upload className="size-4" /> Remplacer</button>
           {doc.status === 'error' && <button className={item} onClick={onRetry}><RefreshCw className="size-4" /> Réessayer</button>}
           <button className={cx(item, 'text-red-700')} onClick={onDelete}><Trash2 className="size-4" /> Supprimer</button>
@@ -121,6 +122,28 @@ export default function DocumentsPage() {
     }
   }
 
+  // Logiciel de bureau : boîte de dialogue native, import direct depuis le disque.
+  const importLocal = async (folder) => {
+    const paths = await pickPaths(folder)
+    if (!paths.length) return
+    setUploading({ done: 0, total: null })
+    try {
+      const r = await api.post('/api/documents/import-local', { paths })
+      const parts = []
+      if (r.created.length) parts.push(`${r.created.length} ajouté(s)`)
+      if (r.replaced.length) parts.push(`${r.replaced.length} mis à jour`)
+      if (r.unchanged.length) parts.push(`${r.unchanged.length} inchangé(s)`)
+      if (r.skipped.length) parts.push(`${r.skipped.length} ignoré(s) (format non pris en charge)`)
+      if (r.too_big.length) parts.push(`${r.too_big.length} trop volumineux`)
+      toast(parts.join(' · ') || 'Aucun fichier trouvé.')
+    } catch (e) {
+      toast(e.message, 'error')
+    } finally {
+      setUploading(null)
+      load()
+    }
+  }
+
   const fromInput = (e) => {
     const items = [...e.target.files].map((file) => ({ file, path: file.webkitRelativePath || file.name }))
     e.target.value = ''
@@ -169,10 +192,10 @@ export default function DocumentsPage() {
         title="Documents"
         subtitle={docs.length ? `${ready} document${ready > 1 ? 's' : ''} prêt${ready > 1 ? 's' : ''} sur ${docs.length}` : 'Ajoutez les documents sur lesquels l’assistant pourra répondre.'}
       >
-        <Button variant="secondary" onClick={() => folderInput.current.click()}>
+        <Button variant="secondary" onClick={() => (desktop.enabled ? importLocal(true) : folderInput.current.click())}>
           <FolderUp className="size-4" /> Ajouter un dossier
         </Button>
-        <Button onClick={() => fileInput.current.click()}>
+        <Button onClick={() => (desktop.enabled ? importLocal(false) : fileInput.current.click())}>
           <Upload className="size-4" /> Ajouter des fichiers
         </Button>
       </PageHeader>
@@ -196,7 +219,7 @@ export default function DocumentsPage() {
       >
         {uploading ? (
           <p className="flex items-center gap-2 text-sm text-zinc-600">
-            <Spinner className="size-4" /> Import en cours… {uploading.done}/{uploading.total}
+            <Spinner className="size-4" /> Import en cours…{uploading.total ? ` ${uploading.done}/${uploading.total}` : ''}
           </p>
         ) : (
           <>

@@ -8,6 +8,8 @@ import DocumentsPage from './pages/Documents'
 import UsersPage from './pages/Users'
 import StatsPage from './pages/Stats'
 import AccountPage from './pages/Account'
+import SettingsPage from './pages/Settings'
+import { desktop } from './desktop'
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#/, '') || '/'
@@ -49,7 +51,11 @@ function Root() {
 
   useEffect(() => {
     api.onUnauthorized = () => setUser(null)
-    api.get('/api/setup').then(setConfig)
+    api.get('/api/setup').then((c) => {
+      desktop.enabled = Boolean(c.desktop)
+      if (c.desktop) document.documentElement.classList.add('desktop')
+      setConfig(c)
+    })
     api.get('/api/auth/me').then(setUser).catch(() => setUser(null))
   }, [])
 
@@ -72,6 +78,14 @@ function Root() {
   }
 
   const resetToken = route.startsWith('/reset/') ? route.slice(7) : null
+  if (!user && config.desktop) {
+    return (
+      <div className="flex h-full items-center justify-center p-8 text-center text-sm text-zinc-600">
+        Session expirée. Fermez puis relancez DocPME.
+      </div>
+    )
+  }
+
   if (!user || resetToken) {
     return (
       <AuthPage
@@ -90,9 +104,11 @@ function Root() {
   let page
   const convMatch = route.match(/^\/c\/(\d+)/)
   if (route === '/documents' && isAdmin) page = <DocumentsPage />
-  else if (route === '/users' && isAdmin) page = <UsersPage me={user} />
+  else if (route === '/users' && isAdmin && !config.desktop) page = <UsersPage me={user} />
+  else if (route === '/settings' && isAdmin)
+    page = <SettingsPage onSaved={(r) => setConfig((c) => ({ ...c, company_name: r.company_name, llm_enabled: r.llm_enabled }))} />
   else if (route === '/stats' && isAdmin) page = <StatsPage />
-  else if (route === '/account') page = <AccountPage user={user} onChange={setUser} />
+  else if (route === '/account' && !config.desktop) page = <AccountPage user={user} onChange={setUser} />
   else
     page = (
       <ChatPage

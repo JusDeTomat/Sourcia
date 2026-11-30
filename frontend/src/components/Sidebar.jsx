@@ -1,4 +1,4 @@
-import { BarChart3, FileText, LogOut, Menu, MessageSquarePlus, Trash2, UserRound, Users, X } from 'lucide-react'
+import { BarChart3, FileText, LogOut, Settings, Menu, MessageSquarePlus, Trash2, UserRound, Users, X } from 'lucide-react'
 import { api } from '../api'
 import { cx, IconButton, Logo } from './ui'
 
@@ -98,18 +98,19 @@ export default function Sidebar({ route, user, config, conversations, open, onTo
           {isAdmin && (
             <>
               <NavLink href="#/documents" active={route === '/documents'} icon={FileText}>Documents</NavLink>
-              <NavLink href="#/users" active={route === '/users'} icon={Users}>Utilisateurs</NavLink>
+              {!config.desktop && <NavLink href="#/users" active={route === '/users'} icon={Users}>Utilisateurs</NavLink>}
               <NavLink href="#/stats" active={route === '/stats'} icon={BarChart3}>Statistiques</NavLink>
+              <NavLink href="#/settings" active={route === '/settings'} icon={Settings}>Réglages</NavLink>
             </>
           )}
-          <NavLink href="#/account" active={route === '/account'} icon={UserRound}>{user.name || user.email}</NavLink>
-          <button
+          {!config.desktop && <NavLink href="#/account" active={route === '/account'} icon={UserRound}>{user.name || user.email}</NavLink>}
+          {!config.desktop && <button
             onClick={onLogout}
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
           >
             <LogOut className="size-4" aria-hidden />
             Se déconnecter
-          </button>
+          </button>}
         </div>
       </aside>
     </>

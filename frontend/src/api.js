@@ -40,6 +40,13 @@ export const api = {
       headers: { ...HEADERS, 'Content-Type': 'application/json' },
       body: JSON.stringify(body ?? {}),
     }).then(handle),
+  put: (url, body) =>
+    fetch(url, {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { ...HEADERS, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+    }).then(handle),
   del: (url) => fetch(url, { method: 'DELETE', credentials: 'same-origin', headers: HEADERS }).then(handle),
   upload: (url, form, method = 'POST') =>
     fetch(url, { method, credentials: 'same-origin', headers: HEADERS, body: form }).then(handle),

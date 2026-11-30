@@ -8,9 +8,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import sync
 from .db import SessionLocal, init_db
 from .ingest import worker
-from .routers import chat, documents, settings, stats, system
+from .routers import chat, documents, folders, settings, stats, system
 from .search import index
 
 
@@ -38,7 +39,9 @@ async def lifespan(_: FastAPI):
         index.load(db)
     log.info("Index chargé : %d passages", index.size)
     worker.start()
+    sync.start()
     yield
+    sync.stop()
     worker.stop()
 
 
@@ -66,7 +69,7 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": msg or "Vérifiez les informations saisies."}, status_code=422)
 
 
-for r in (system.router, settings.router, documents.router, chat.router, stats.router):
+for r in (system.router, settings.router, folders.router, documents.router, chat.router, stats.router):
     app.include_router(r)
 
 

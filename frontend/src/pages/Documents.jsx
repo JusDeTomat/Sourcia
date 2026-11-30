@@ -1,17 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, FolderUp, MoreHorizontal, RefreshCw, Search, Trash2, Upload, UploadCloud } from 'lucide-react'
+import {
+  AlertCircle, CheckCircle2, FileText, FolderSync, MoreHorizontal, RefreshCw, Search, Trash2, Upload, UploadCloud, X,
+} from 'lucide-react'
 import { api } from '../api'
 import { DocLink, pickPaths } from '../native'
 import { Button, cx, formatDate, formatSize, inputClass, Modal, Page, PageHeader, Spinner, useToast } from '../components/ui'
 
 const STATUS = {
-  pending: { label: 'En attente', className: 'bg-zinc-100 text-zinc-600' },
-  processing: { label: 'Indexation…', className: 'bg-amber-50 text-amber-700' },
-  ready: { label: 'Prêt', className: 'bg-emerald-50 text-emerald-700' },
-  error: { label: 'Erreur', className: 'bg-red-50 text-red-700' },
+  pending: { label: 'En attente', className: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' },
+  processing: { label: 'Indexation…', className: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
+  ready: { label: 'Prêt', className: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
+  error: { label: 'Erreur', className: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300' },
 }
 
-/** Parcourt récursivement les dossiers déposés par glisser-déposer. */
+export function timeAgo(value) {
+  if (!value) return 'jamais'
+  const d = new Date(String(value).match(/Z|[+-]\d\d:\d\d$/) ? value : value + 'Z')
+  const s = Math.round((Date.now() - d.getTime()) / 1000)
+  if (s < 60) return 'à l’instant'
+  if (s < 3600) return `il y a ${Math.round(s / 60)} min`
+  if (s < 86400) return `il y a ${Math.round(s / 3600)} h`
+  return formatDate(value)
+}
+
+function summary(r) {
+  const parts = []
+  if (r.created?.length) parts.push(`${r.created.length} ajouté(s)`)
+  if (r.replaced?.length) parts.push(`${r.replaced.length} mis à jour`)
+  if (r.unchanged?.length) parts.push(`${r.unchanged.length} inchangé(s)`)
+  if (r.skipped?.length) parts.push(`${r.skipped.length} ignoré(s) (format non pris en charge)`)
+  if (r.too_big?.length) parts.push(`${r.too_big.length} trop volumineux`)
+  return parts.join(' · ') || 'Aucun fichier à importer.'
+}
+
+/** Fichiers et dossiers glissés dans la fenêtre. */
 async function filesFromDrop(dataTransfer) {
   const out = []
   const walk = async (entry, prefix) => {
@@ -42,107 +64,135 @@ function RowMenu({ doc, onRetry, onDelete }) {
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [open])
-  const item = 'flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-zinc-50'
+  const item = 'flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800'
   return (
     <div ref={ref} className="relative">
       <button
         aria-label={`Actions pour ${doc.name}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800"
       >
         <MoreHorizontal className="size-4" />
       </button>
       {open && (
-        <div className="absolute right-0 z-10 mt-1 w-44 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg" onClick={() => setOpen(false)}>
-          <DocLink documentId={doc.id} className={item}>Ouvrir</DocLink>
+        <div className="absolute right-0 z-10 mt-1 w-48 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900" onClick={() => setOpen(false)}>
+          <DocLink documentId={doc.id} className={item}><FileText className="size-4" /> Ouvrir</DocLink>
           {doc.status === 'error' && <button className={item} onClick={onRetry}><RefreshCw className="size-4" /> Réessayer</button>}
-          <button className={cx(item, 'text-red-700')} onClick={onDelete}><Trash2 className="size-4" /> Supprimer</button>
+          {!doc.synced && <button className={cx(item, 'text-red-700')} onClick={onDelete}><Trash2 className="size-4" /> Supprimer</button>}
         </div>
       )}
     </div>
   )
 }
 
+function FolderRow({ folder, onRemove }) {
+  const state = folder.error ? (
+    <span className="text-red-600">{folder.error}</span>
+  ) : folder.pending ? (
+    <span className="text-amber-700 dark:text-amber-400">Indexation… {folder.ready}/{folder.documents}</span>
+  ) : (
+    <span>{folder.documents} document{folder.documents > 1 ? 's' : ''} · à jour {timeAgo(folder.last_sync)}</span>
+  )
+  return (
+    <li className="flex items-center gap-3 px-4 py-3">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-700/30 dark:text-brand-100">
+        <FolderSync className="size-4" aria-hidden />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium">{folder.name}</div>
+        <div className="truncate text-xs text-zinc-500" title={folder.path}>{state}</div>
+      </div>
+      <button
+        onClick={onRemove}
+        aria-label={`Arrêter de suivre ${folder.name}`}
+        title="Arrêter de suivre"
+        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800"
+      >
+        <X className="size-4" />
+      </button>
+    </li>
+  )
+}
+
 export default function DocumentsPage() {
   const [data, setData] = useState(null)
+  const [folders, setFolders] = useState([])
   const [query, setQuery] = useState('')
   const [onlyErrors, setOnlyErrors] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [uploading, setUploading] = useState(null)
-  const [toDelete, setToDelete] = useState(null)
+  const [busy, setBusy] = useState(null)
+  const [confirm, setConfirm] = useState(null)
   const toast = useToast()
 
-  const load = useCallback(() => api.get('/api/documents').then(setData).catch((e) => toast(e.message, 'error')), [toast])
+  const load = useCallback(async () => {
+    try {
+      const [d, f] = await Promise.all([api.get('/api/documents'), api.get('/api/folders')])
+      setData(d)
+      setFolders(f)
+    } catch (e) {
+      toast(e.message, 'error')
+    }
+  }, [toast])
+
   useEffect(() => {
     load()
   }, [load])
 
-  const busy = data?.documents.some((d) => d.status === 'pending' || d.status === 'processing')
+  const indexing = data?.documents.some((d) => d.status === 'pending' || d.status === 'processing')
   useEffect(() => {
-    if (!busy) return
-    const t = setInterval(load, 2000)
+    const t = setInterval(load, indexing ? 1500 : 15000)
     return () => clearInterval(t)
-  }, [busy, load])
+  }, [indexing, load])
 
-  const upload = async (items) => {
-    if (!items.length) return
-    const max = (data?.max_file_mb ?? 50) * 1024 * 1024
-    const tooBig = items.filter((i) => i.file.size > max)
-    const ok = items.filter((i) => i.file.size <= max)
-    if (tooBig.length) toast(`${tooBig.length} fichier(s) ignoré(s) : plus de ${data?.max_file_mb} Mo.`, 'error')
-    const totals = { created: 0, replaced: 0, unchanged: 0, skipped: 0 }
+  const run = async (label, fn) => {
+    setBusy(label)
     try {
-      for (let i = 0; i < ok.length; i += 10) {
-        setUploading({ done: i, total: ok.length })
-        const form = new FormData()
-        for (const it of ok.slice(i, i + 10)) {
-          form.append('files', it.file)
-          form.append('paths', it.path)
-        }
-        const r = await api.upload('/api/documents/upload', form)
-        for (const k of Object.keys(totals)) totals[k] += r[k].length
+      await fn()
+    } catch (e) {
+      toast(e.message, 'error')
+    } finally {
+      setBusy(null)
+      load()
+    }
+  }
+
+  const addFolder = () =>
+    run('Ajout du dossier…', async () => {
+      const paths = await pickPaths(true)
+      for (const path of paths) {
+        const f = await api.post('/api/folders', { path })
+        toast(`« ${f.name} » est suivi : ${f.documents} document(s) trouvé(s).`)
       }
-      const parts = []
-      if (totals.created) parts.push(`${totals.created} ajouté(s)`)
-      if (totals.replaced) parts.push(`${totals.replaced} mis à jour`)
-      if (totals.unchanged) parts.push(`${totals.unchanged} inchangé(s)`)
-      if (totals.skipped) parts.push(`${totals.skipped} ignoré(s) (format non pris en charge)`)
-      if (parts.length) toast(parts.join(' · '))
-    } catch (e) {
-      toast(e.message, 'error')
-    } finally {
-      setUploading(null)
-      load()
-    }
-  }
+    })
 
-  // Logiciel de bureau : boîte de dialogue native, import direct depuis le disque.
-  const importLocal = async (folder) => {
-    const paths = await pickPaths(folder)
-    if (!paths.length) return
-    setUploading({ done: 0, total: null })
-    try {
-      const r = await api.post('/api/documents/import', { paths })
-      const parts = []
-      if (r.created.length) parts.push(`${r.created.length} ajouté(s)`)
-      if (r.replaced.length) parts.push(`${r.replaced.length} mis à jour`)
-      if (r.unchanged.length) parts.push(`${r.unchanged.length} inchangé(s)`)
-      if (r.skipped.length) parts.push(`${r.skipped.length} ignoré(s) (format non pris en charge)`)
-      if (r.too_big.length) parts.push(`${r.too_big.length} trop volumineux`)
-      toast(parts.join(' · ') || 'Aucun fichier trouvé.')
-    } catch (e) {
-      toast(e.message, 'error')
-    } finally {
-      setUploading(null)
-      load()
-    }
-  }
+  const importFiles = () =>
+    run('Import en cours…', async () => {
+      const paths = await pickPaths(false)
+      if (paths.length) toast(summary(await api.post('/api/documents/import', { paths })))
+    })
+
+  const syncNow = () =>
+    run('Synchronisation…', async () => {
+      const r = await api.post('/api/folders/sync')
+      const n = r.added + r.updated + r.removed
+      toast(n ? `${r.added} ajouté(s) · ${r.updated} modifié(s) · ${r.removed} retiré(s)` : 'Tout est à jour.')
+    })
 
   const onDrop = async (e) => {
     e.preventDefault()
     setDragging(false)
-    upload(await filesFromDrop(e.dataTransfer))
+    const items = await filesFromDrop(e.dataTransfer)
+    run('Import en cours…', async () => {
+      for (let i = 0; i < items.length; i += 10) {
+        const form = new FormData()
+        for (const it of items.slice(i, i + 10)) {
+          form.append('files', it.file)
+          form.append('paths', it.path)
+        }
+        toast(summary(await api.upload('/api/documents/upload', form)))
+      }
+    })
   }
 
   if (!data) {
@@ -158,141 +208,168 @@ export default function DocumentsPage() {
   const ready = docs.filter((d) => d.status === 'ready').length
   const q = query.trim().toLowerCase()
   const shown = docs.filter((d) => (!onlyErrors || d.status === 'error') && (!q || d.path.toLowerCase().includes(q)))
-  
+
   return (
     <Page>
-      <PageHeader
-        title="Documents"
-        subtitle={docs.length ? `${ready} document${ready > 1 ? 's' : ''} prêt${ready > 1 ? 's' : ''} sur ${docs.length}` : 'Ajoutez les documents sur lesquels l’assistant pourra répondre.'}
-      >
-        <Button variant="secondary" onClick={() => (importLocal(true))}>
-          <FolderUp className="size-4" /> Ajouter un dossier
-        </Button>
-        <Button onClick={() => (importLocal(false))}>
-          <Upload className="size-4" /> Ajouter des fichiers
-        </Button>
-      </PageHeader>
-
       <div
         onDragOver={(e) => {
           e.preventDefault()
           setDragging(true)
         }}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={(e) => e.currentTarget.contains(e.relatedTarget) || setDragging(false)}
         onDrop={onDrop}
-        className={cx(
-          'flex flex-col items-center justify-center rounded-xl border-2 border-dashed text-center transition-colors',
-          docs.length ? 'mb-6 px-4 py-6' : 'px-4 py-16',
-          dragging ? 'border-brand-500 bg-brand-50' : 'border-zinc-200 bg-zinc-50/50',
-        )}
+        className="relative"
       >
-        {uploading ? (
-          <p className="flex items-center gap-2 text-sm text-zinc-600">
-            <Spinner className="size-4" /> Import en cours…{uploading.total ? ` ${uploading.done}/${uploading.total}` : ''}
+        {dragging && (
+          <div className="pointer-events-none absolute -inset-4 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-brand-500 bg-brand-50/90 dark:bg-zinc-900/90">
+            <p className="flex items-center gap-2 text-sm font-medium text-brand-700 dark:text-brand-100">
+              <UploadCloud className="size-5" /> Déposez pour importer une copie dans DocPME
+            </p>
+          </div>
+        )}
+
+        <PageHeader
+          title="Documents"
+          subtitle={docs.length ? `${ready} prêt${ready > 1 ? 's' : ''} sur ${docs.length}` : 'Les documents sur lesquels l’assistant répond.'}
+        >
+          <Button variant="secondary" onClick={importFiles} disabled={!!busy}>
+            <Upload className="size-4" /> Importer des fichiers
+          </Button>
+          <Button onClick={addFolder} disabled={!!busy}>
+            <FolderSync className="size-4" /> Suivre un dossier
+          </Button>
+        </PageHeader>
+
+        {busy && (
+          <p className="mb-4 flex items-center gap-2 text-sm text-zinc-500">
+            <Spinner className="size-4" /> {busy}
           </p>
+        )}
+
+        {!docs.length && !folders.length ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <button onClick={addFolder} className="rounded-xl border border-zinc-200 p-6 text-left hover:border-brand-500 hover:bg-brand-50/40 dark:border-zinc-800 dark:hover:bg-zinc-900">
+              <FolderSync className="mb-3 size-6 text-brand-600" />
+              <div className="font-medium">Suivre un dossier</div>
+              <p className="mt-1 text-sm text-zinc-500">
+                Recommandé. DocPME lit les fichiers sur place et se met à jour tout seul quand vous ajoutez, modifiez ou supprimez un document.
+              </p>
+            </button>
+            <button onClick={importFiles} className="rounded-xl border border-zinc-200 p-6 text-left hover:border-brand-500 hover:bg-brand-50/40 dark:border-zinc-800 dark:hover:bg-zinc-900">
+              <Upload className="mb-3 size-6 text-brand-600" />
+              <div className="font-medium">Importer des fichiers</div>
+              <p className="mt-1 text-sm text-zinc-500">
+                Une copie chiffrée est gardée dans DocPME. Vous pouvez aussi glisser-déposer des fichiers dans cette fenêtre.
+              </p>
+            </button>
+          </div>
         ) : (
           <>
-            <UploadCloud className={cx('text-zinc-400', docs.length ? 'mb-1 size-6' : 'mb-3 size-10')} aria-hidden />
-            <p className="text-sm text-zinc-600">
-              Glissez-déposez vos fichiers ou dossiers ici
-            </p>
-            <p className="mt-1 text-xs text-zinc-400">
-              {data.supported.map((e) => e.toUpperCase()).join(', ')} · {data.max_file_mb} Mo max par fichier · un fichier du même nom est remplacé
-            </p>
+            {folders.length > 0 && (
+              <section className="mb-6 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2.5 dark:border-zinc-800">
+                  <h2 className="text-sm font-medium">Dossiers synchronisés</h2>
+                  <button onClick={syncNow} disabled={!!busy} className="inline-flex items-center gap-1.5 text-xs text-brand-600 hover:underline disabled:opacity-50 dark:text-brand-100">
+                    <RefreshCw className="size-3.5" /> Synchroniser maintenant
+                  </button>
+                </div>
+                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                  {folders.map((f) => (
+                    <FolderRow key={f.id} folder={f} onRemove={() => setConfirm({ type: 'folder', item: f })} />
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 sm:max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" aria-hidden />
+                <input aria-label="Filtrer les documents" placeholder="Filtrer…" value={query} onChange={(e) => setQuery(e.target.value)} className={cx(inputClass, 'pl-9')} />
+              </div>
+              {errors > 0 && (
+                <button
+                  onClick={() => setOnlyErrors(!onlyErrors)}
+                  aria-pressed={onlyErrors}
+                  className={cx(
+                    'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm',
+                    onlyErrors ? 'border-red-300 bg-red-50 text-red-700' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300',
+                  )}
+                >
+                  <AlertCircle className="size-4" /> {errors} illisible{errors > 1 ? 's' : ''}
+                </button>
+              )}
+              <span className="ml-auto text-xs text-zinc-400">Glissez des fichiers dans la fenêtre pour les importer</span>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800">
+              <table className="w-full text-sm">
+                <thead className="bg-zinc-50 text-left text-xs text-zinc-500 dark:bg-zinc-900 [&_th:first-child]:rounded-tl-xl [&_th:last-child]:rounded-tr-xl">
+                  <tr>
+                    <th className="w-full px-4 py-2.5 font-medium">Nom</th>
+                    <th className="px-4 py-2.5 font-medium">Statut</th>
+                    <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Taille</th>
+                    <th className="hidden px-4 py-2.5 font-medium lg:table-cell">Mis à jour</th>
+                    <th className="w-12 px-2 py-2.5"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                  {shown.map((d) => (
+                    <tr key={d.id}>
+                      <td className="max-w-0 px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          {d.synced && <FolderSync className="size-3.5 shrink-0 text-brand-500" aria-label="Synchronisé" />}
+                          <span className="truncate font-medium">{d.name}</span>
+                        </div>
+                        {d.folder && <div className="truncate text-xs text-zinc-400">{d.folder}</div>}
+                        {d.error && <div className="mt-0.5 text-xs text-red-600">{d.error}</div>}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', STATUS[d.status].className)}>
+                          {d.status === 'ready' && <CheckCircle2 className="size-3" aria-hidden />}
+                          {STATUS[d.status].label}
+                        </span>
+                      </td>
+                      <td className="hidden whitespace-nowrap px-4 py-3 text-zinc-500 sm:table-cell">{formatSize(d.size)}</td>
+                      <td className="hidden whitespace-nowrap px-4 py-3 text-zinc-500 lg:table-cell">{formatDate(d.updated_at)}</td>
+                      <td className="px-2 py-3">
+                        <RowMenu
+                          doc={d}
+                          onRetry={() => run(null, () => api.post(`/api/documents/${d.id}/retry`))}
+                          onDelete={() => setConfirm({ type: 'document', item: d })}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                  {!shown.length && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-sm text-zinc-500">Aucun document ne correspond.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </div>
 
-      {docs.length > 0 && (
-        <>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <div className="relative min-w-0 flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" aria-hidden />
-              <input
-                aria-label="Filtrer les documents"
-                placeholder="Filtrer…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className={cx(inputClass, 'pl-9')}
-              />
-            </div>
-            {errors > 0 && (
-              <button
-                onClick={() => setOnlyErrors(!onlyErrors)}
-                aria-pressed={onlyErrors}
-                className={cx(
-                  'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm',
-                  onlyErrors ? 'border-red-300 bg-red-50 text-red-700' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50',
-                )}
-              >
-                <AlertCircle className="size-4" /> {errors} illisible{errors > 1 ? 's' : ''}
-              </button>
-            )}
-          </div>
-
-          <div className="rounded-xl border border-zinc-200">
-            <table className="w-full text-sm">
-              <thead className="bg-zinc-50 text-left text-xs text-zinc-500 [&_th:first-child]:rounded-tl-xl [&_th:last-child]:rounded-tr-xl">
-                <tr>
-                  <th className="w-full px-4 py-2.5 font-medium">Nom</th>
-                  <th className="px-4 py-2.5 font-medium">Statut</th>
-                  <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Taille</th>
-                  <th className="hidden px-4 py-2.5 font-medium md:table-cell">Mis à jour</th>
-                  <th className="w-12 px-2 py-2.5"><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {shown.map((d) => (
-                  <tr key={d.id} className="hover:bg-zinc-50/60">
-                    <td className="max-w-0 px-4 py-3">
-                      <div className="truncate font-medium text-zinc-800">{d.name}</div>
-                      {d.folder && <div className="truncate text-xs text-zinc-400">{d.folder}</div>}
-                      {d.error && <div className="mt-0.5 text-xs text-red-600">{d.error}</div>}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', STATUS[d.status].className)}>
-                        {d.status === 'ready' && <CheckCircle2 className="size-3" aria-hidden />}
-                        {STATUS[d.status].label}
-                      </span>
-                    </td>
-                    <td className="hidden whitespace-nowrap px-4 py-3 text-zinc-500 sm:table-cell">{formatSize(d.size)}</td>
-                    <td className="hidden whitespace-nowrap px-4 py-3 text-zinc-500 md:table-cell">{formatDate(d.updated_at)}</td>
-                    <td className="px-2 py-3">
-                      <RowMenu
-                        doc={d}
-                        onRetry={() => api.post(`/api/documents/${d.id}/retry`).then(load)}
-                        onDelete={() => setToDelete(d)}
-                      />
-                    </td>
-                  </tr>
-                ))}
-                {!shown.length && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-sm text-zinc-500">Aucun document ne correspond.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-
-      {toDelete && (
-        <Modal title="Supprimer ce document ?" onClose={() => setToDelete(null)}>
-          <p className="text-sm text-zinc-600">
-            « {toDelete.name} » sera retiré de l’assistant et supprimé définitivement.
+      {confirm && (
+        <Modal title={confirm.type === 'folder' ? 'Arrêter de suivre ce dossier ?' : 'Supprimer ce document ?'} onClose={() => setConfirm(null)}>
+          <p className="text-sm text-zinc-600 dark:text-zinc-300">
+            {confirm.type === 'folder'
+              ? `Les ${confirm.item.documents} document(s) de « ${confirm.item.name} » seront retirés de DocPME. Les fichiers sur votre ordinateur ne sont pas touchés.`
+              : `« ${confirm.item.name} » sera retiré de l’assistant et sa copie supprimée.`}
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setToDelete(null)} autoFocus>Annuler</Button>
+            <Button variant="secondary" onClick={() => setConfirm(null)} autoFocus>Annuler</Button>
             <Button
               variant="danger"
-              onClick={async () => {
-                await api.del(`/api/documents/${toDelete.id}`)
-                setToDelete(null)
-                load()
+              onClick={() => {
+                const { type, item } = confirm
+                setConfirm(null)
+                run(null, () => api.del(type === 'folder' ? `/api/folders/${item.id}` : `/api/documents/${item.id}`))
               }}
             >
-              Supprimer
+              {confirm.type === 'folder' ? 'Arrêter le suivi' : 'Supprimer'}
             </Button>
           </div>
         </Modal>

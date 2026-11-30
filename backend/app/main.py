@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from .db import SessionLocal, init_db
 from .ingest import worker
 from .config import get_settings
-from .routers import auth, chat, desktop, documents, stats, users
+from .routers import auth, chat, desktop, documents, settings, stats, users
 from .search import index
 
 
@@ -35,6 +35,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    settings.apply_saved_settings()
     with SessionLocal() as db:
         index.load(db)
     log.info("Index chargé : %d passages", index.size)
@@ -72,7 +73,7 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": msg or "Vérifiez les informations saisies."}, status_code=422)
 
 
-for r in (desktop.router, auth.router, users.router, documents.router, chat.router, stats.router):
+for r in (desktop.router, settings.router, auth.router, users.router, documents.router, chat.router, stats.router):
     app.include_router(r)
 
 

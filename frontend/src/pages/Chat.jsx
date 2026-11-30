@@ -109,7 +109,7 @@ function Actions({ message, onRated }) {
             onChange={(e) => setComment(e.target.value)}
             placeholder={t('chat.what_was_missing')}
             aria-label={t('chat.comment')}
-            className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none dark:border-zinc-700"
+            className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-1.5 text-sm focus:border-zinc-400 dark:focus:border-zinc-500 focus:outline-none dark:border-zinc-700"
           />
           <Button variant="secondary" type="submit" className="py-1.5">{t('chat.send')}</Button>
         </form>
@@ -222,7 +222,7 @@ function Composer({ onSend, onStop, streaming, large, scope, onScope }) {
     <form
       onSubmit={submit}
       onClick={(e) => e.target === e.currentTarget && ref.current?.focus()}
-      className="rounded-2xl border border-zinc-300 bg-white shadow-sm focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:ring-brand-700/30"
+      className="rounded-2xl border border-zinc-300 bg-white shadow-sm focus-within:border-zinc-400 focus-within:shadow-md dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-zinc-500"
     >
       <label htmlFor="question" className="sr-only">{t('chat.your_question')}</label>
       <textarea

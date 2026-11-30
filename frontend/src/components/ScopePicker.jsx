@@ -88,7 +88,7 @@ export default function ScopePicker({ scope, onChange }) {
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t('scope.find')}
             aria-label={t('scope.find')}
-            className="mb-2 w-full rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-sm focus:border-brand-500 focus:outline-none dark:border-zinc-700"
+            className="mb-2 w-full rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-sm focus:border-zinc-400 dark:focus:border-zinc-500 focus:outline-none dark:border-zinc-700"
           />
           <div className="max-h-72 overflow-y-auto">
             {!options ? (

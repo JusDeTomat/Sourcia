@@ -71,7 +71,7 @@ export default function SearchPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('search.placeholder')}
               aria-label={t('palette.search_documents')}
-              className="w-full rounded-xl border border-zinc-300 bg-white py-3 pl-12 pr-4 text-base focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-brand-700/30"
+              className="w-full rounded-xl border border-zinc-300 bg-white py-3 pl-12 pr-4 text-base focus:border-zinc-400 focus:shadow-md focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-500"
             />
           </div>
           {folders.length > 0 && (

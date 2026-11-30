@@ -17,7 +17,12 @@ body { @apply bg-white text-zinc-900 antialiased; }
 .dark body { @apply bg-zinc-950 text-zinc-100; }
 .dark { color-scheme: dark; }
 
-:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+/* Keyboard focus ring. It lives in the base layer so that component classes can override them. */
+@layer base {
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+  /* Text fields show focus through their own border, not a rectangular outline. */
+  :where(input, textarea, select):focus-visible { outline: none; }
+}
 
 .prose-answer p { margin: 0 0 0.75rem; }
 .prose-answer p:last-child { margin-bottom: 0; }

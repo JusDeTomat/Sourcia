@@ -60,7 +60,7 @@ function ConversationItem({ conv, active, onChanged }) {
             }
           }}
           aria-label={t('sidebar.title_label')}
-          className="w-full rounded-lg border border-brand-500 bg-white px-2.5 py-1.5 text-sm focus:outline-none dark:bg-zinc-950"
+          className="w-full rounded-lg border border-zinc-400 bg-white px-2.5 py-1.5 text-sm focus:outline-none dark:bg-zinc-950"
         />
       </li>
     )
@@ -154,7 +154,7 @@ export default function Sidebar({ route, config, conversations, onChanged }) {
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t('sidebar.filter_history')}
             aria-label={t('sidebar.filter_history')}
-            className="mt-2 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+            className="mt-2 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm placeholder:text-zinc-400 focus:border-zinc-400 dark:focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
           />
         )}
         {group(t('sidebar.pinned'), pinned)}

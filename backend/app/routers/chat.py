@@ -1,0 +1,146 @@
+import json
+import logging
+import time
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from .. import rag
+from ..db import SessionLocal, get_db
+from ..models import Conversation, Message, User, now
+from ..security import current_user
+
+router = APIRouter(prefix="/api", tags=["chat"])
+log = logging.getLogger("docpme.chat")
+
+
+def message_out(m: Message) -> dict:
+    return {
+        "id": m.id,
+        "role": m.role,
+        "content": m.content,
+        "citations": m.citations or [],
+        "answered": m.answered,
+        "rating": m.rating,
+        "rating_comment": m.rating_comment,
+        "created_at": m.created_at,
+    }
+
+
+def _own_conversation(db: Session, user: User, conv_id: int) -> Conversation:
+    conv = db.get(Conversation, conv_id)
+    if not conv or conv.user_id != user.id:
+        raise HTTPException(404, "Conversation introuvable.")
+    return conv
+
+
+@router.get("/conversations")
+def list_conversations(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    convs = db.query(Conversation).filter_by(user_id=user.id).order_by(Conversation.updated_at.desc()).limit(200)
+    return [{"id": c.id, "title": c.title, "updated_at": c.updated_at} for c in convs]
+
+
+@router.get("/conversations/{conv_id}")
+def get_conversation(conv_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    conv = _own_conversation(db, user, conv_id)
+    return {"id": conv.id, "title": conv.title, "messages": [message_out(m) for m in conv.messages]}
+
+
+@router.delete("/conversations/{conv_id}")
+def delete_conversation(conv_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    db.delete(_own_conversation(db, user, conv_id))
+    db.commit()
+    return {"ok": True}
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    conversation_id: int | None = None
+
+
+def _sse(event: str, data) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+
+
+@router.post("/chat")
+async def ask(body: AskIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    question = body.question.strip()
+    if body.conversation_id:
+        conv = _own_conversation(db, user, body.conversation_id)
+    else:
+        conv = Conversation(user_id=user.id, title=question[:80])
+        db.add(conv)
+        db.commit()
+    history = [{"role": m.role, "content": m.content} for m in conv.messages][-6:]
+    user_msg = Message(conversation_id=conv.id, role="user", content=question)
+    db.add(user_msg)
+    conv.updated_at = now()
+    db.commit()
+    conv_id, conv_title, user_msg_id = conv.id, conv.title, user_msg.id
+
+    async def events():
+        started = time.monotonic()
+        yield _sse("meta", {"conversation_id": conv_id, "title": conv_title, "user_message_id": user_msg_id})
+        answer, sources, usage, failed = "", [], {"prompt": 0, "completion": 0}, False
+        try:
+            query = await rag.standalone_question(question, history)
+            with SessionLocal() as s:
+                retrieval = await rag.retrieve(s, query)
+            if retrieval.relevant and retrieval.sources:
+                sources = retrieval.sources
+                yield _sse("sources", [src.as_dict() for src in sources])
+                async for delta in rag.answer_stream(question, history, sources, usage):
+                    answer += delta
+                    yield _sse("token", delta)
+                    if await request.is_disconnected():
+                        break
+            else:
+                answer = rag.NOT_FOUND
+                yield _sse("token", answer)
+        except Exception:  # noqa: BLE001
+            log.exception("Erreur pendant la génération")
+            failed = True
+            answer = answer or "Le service de réponse est momentanément indisponible. Réessayez dans un instant."
+            yield _sse("error", answer)
+
+        refused = rag.is_refusal(answer) or not sources
+        cited = rag.cited_numbers(answer)
+        used = [s.as_dict() for s in sources if s.n in cited] or ([] if refused else [s.as_dict() for s in sources])
+        with SessionLocal() as s:
+            msg = Message(
+                conversation_id=conv_id,
+                role="assistant",
+                content=answer,
+                citations=[] if refused else used,
+                answered=None if failed else not refused,
+                latency_ms=int((time.monotonic() - started) * 1000),
+                prompt_tokens=usage.get("prompt", 0),
+                completion_tokens=usage.get("completion", 0),
+            )
+            s.add(msg)
+            s.commit()
+            yield _sse("done", message_out(msg))
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+class FeedbackIn(BaseModel):
+    useful: bool
+    comment: str | None = Field(default=None, max_length=2000)
+
+
+@router.post("/messages/{msg_id}/feedback")
+def feedback(msg_id: int, body: FeedbackIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    msg = db.get(Message, msg_id)
+    if not msg or msg.role != "assistant" or msg.conversation.user_id != user.id:
+        raise HTTPException(404, "Réponse introuvable.")
+    msg.rating = 1 if body.useful else -1
+    msg.rating_comment = (body.comment or "").strip() or None
+    db.commit()
+    return message_out(msg)

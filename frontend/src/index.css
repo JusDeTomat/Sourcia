@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-brand-50: #eef3f9;
+  --color-brand-100: #d6e2f0;
+  --color-brand-500: #2f5a8a;
+  --color-brand-600: #24496f;
+  --color-brand-700: #1f3a5f;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-white text-zinc-900 antialiased; }
+
+:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+
+.prose-answer p { margin: 0 0 0.75rem; }
+.prose-answer p:last-child { margin-bottom: 0; }
+.prose-answer ul, .prose-answer ol { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+.prose-answer ul { list-style: disc; }
+.prose-answer ol { list-style: decimal; }
+.prose-answer li { margin: 0.2rem 0; }
+.prose-answer h3 { font-weight: 600; margin: 0.75rem 0 0.4rem; }
+.prose-answer code { @apply rounded bg-zinc-100 px-1 py-0.5 text-[0.9em]; }
+
+.caret::after { content: "▍"; @apply ml-0.5 animate-pulse text-zinc-400; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

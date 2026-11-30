@@ -1,0 +1,90 @@
+/**
+ * Rendu Markdown minimal et sûr (aucun HTML injecté) : paragraphes, listes, titres, **gras**,
+ * `code` et références de sources [n] rendues comme des pastilles cliquables.
+ */
+
+function inline(text, onCite, keyBase) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d{1,2}\])/g)
+  return parts.map((part, i) => {
+    const key = `${keyBase}-${i}`
+    if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={key}>{part.slice(2, -2)}</strong>
+    if (/^`[^`]+`$/.test(part)) return <code key={key}>{part.slice(1, -1)}</code>
+    const m = part.match(/^\[(\d{1,2})\]$/)
+    if (m) {
+      const n = Number(m[1])
+      return (
+        <button
+          key={key}
+          type="button"
+          onClick={() => onCite?.(n)}
+          aria-label={`Voir la source ${n}`}
+          className="mx-0.5 inline-flex h-[1.15rem] min-w-[1.15rem] -translate-y-0.5 items-center justify-center rounded bg-brand-50 px-1 align-middle text-[0.7rem] font-semibold text-brand-700 hover:bg-brand-100"
+        >
+          {n}
+        </button>
+      )
+    }
+    return part
+  })
+}
+
+export default function Markdown({ text, onCite }) {
+  const lines = text.replace(/\r/g, '').split('\n')
+  const blocks = []
+  let list = null
+  let para = []
+
+  const flushPara = () => {
+    if (para.length) blocks.push({ type: 'p', text: para.join(' ') })
+    para = []
+  }
+  const flushList = () => {
+    if (list) blocks.push(list)
+    list = null
+  }
+
+  for (const raw of lines) {
+    const line = raw.trimEnd()
+    const bullet = line.match(/^\s*[-*•]\s+(.*)/)
+    const numbered = line.match(/^\s*\d+[.)]\s+(.*)/)
+    const heading = line.match(/^#{1,4}\s+(.*)/)
+    if (bullet || numbered) {
+      flushPara()
+      const type = bullet ? 'ul' : 'ol'
+      if (!list || list.type !== type) {
+        flushList()
+        list = { type, items: [] }
+      }
+      list.items.push((bullet || numbered)[1])
+    } else if (heading) {
+      flushPara()
+      flushList()
+      blocks.push({ type: 'h3', text: heading[1] })
+    } else if (!line.trim()) {
+      flushPara()
+      flushList()
+    } else {
+      flushList()
+      para.push(line.trim())
+    }
+  }
+  flushPara()
+  flushList()
+
+  return (
+    <div className="prose-answer">
+      {blocks.map((b, i) => {
+        if (b.type === 'p') return <p key={i}>{inline(b.text, onCite, i)}</p>
+        if (b.type === 'h3') return <h3 key={i}>{inline(b.text, onCite, i)}</h3>
+        const Tag = b.type
+        return (
+          <Tag key={i}>
+            {b.items.map((it, j) => (
+              <li key={j}>{inline(it, onCite, `${i}-${j}`)}</li>
+            ))}
+          </Tag>
+        )
+      })}
+    </div>
+  )
+}

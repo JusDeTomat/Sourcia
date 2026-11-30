@@ -1,0 +1,62 @@
+# Une instance par client. Démarrage : cp .env.example .env && docker compose up -d
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DOCPME_DATABASE_URL: postgresql+psycopg://docpme:${POSTGRES_PASSWORD}@db:5432/docpme
+      DOCPME_COOKIE_SECURE: "true"
+    volumes:
+      - app-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: docpme
+      POSTGRES_DB: docpme
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docpme"]
+      interval: 5s
+      retries: 10
+
+  # HTTPS automatique (Let's Encrypt) devant l'application.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - app
+
+  # Sauvegarde quotidienne de la base et des fichiers, conservée 30 jours.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - app-data:/data:ro
+      - ./backups:/backups
+      - ./deploy/backup.sh:/backup.sh:ro
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    depends_on:
+      - db
+
+volumes:
+  app-data:
+  db-data:
+  caddy-data:

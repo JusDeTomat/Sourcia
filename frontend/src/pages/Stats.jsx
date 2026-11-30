@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react'
+import { Download } from 'lucide-react'
+import { api } from '../api'
+import { cx, formatDate, Page, PageHeader, Spinner } from '../components/ui'
+
+const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)} %`)
+
+function Tile({ label, value, hint }) {
+  return (
+    <div className="rounded-xl border border-zinc-200 p-4">
+      <div className="text-xs text-zinc-500">{label}</div>
+      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      {hint && <div className="mt-0.5 text-xs text-zinc-400">{hint}</div>}
+    </div>
+  )
+}
+
+function Timeline({ data }) {
+  const max = Math.max(1, ...data.map((d) => d.count))
+  return (
+    <div className="rounded-xl border border-zinc-200 p-4">
+      <h2 className="mb-4 text-sm font-medium">Questions par jour</h2>
+      <div className="flex h-32 items-end gap-[2px]" role="img" aria-label="Nombre de questions par jour">
+        {data.map((d) => (
+          <div key={d.date} className="group relative flex h-full flex-1 items-end">
+            <div
+              className={cx('w-full rounded-t-sm', d.count ? 'bg-brand-500' : 'bg-zinc-100')}
+              style={{ height: d.count ? `${Math.max(4, (d.count / max) * 100)}%` : '2px' }}
+            />
+            <div className="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-zinc-900 px-2 py-1 text-xs text-white group-hover:block">
+              {new Date(d.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} : {d.count}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export default function StatsPage() {
+  const [days, setDays] = useState(30)
+  const [s, setS] = useState(null)
+
+  useEffect(() => {
+    setS(null)
+    api.get(`/api/stats?days=${days}`).then(setS)
+  }, [days])
+
+  return (
+    <Page>
+      <PageHeader title="Statistiques" subtitle="Utilisation de l’assistant et questions à compléter.">
+        <select
+          aria-label="Période"
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+          className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm"
+        >
+          <option value={7}>7 derniers jours</option>
+          <option value={30}>30 derniers jours</option>
+          <option value={90}>90 derniers jours</option>
+        </select>
+        <a
+          href={`/api/stats/export/questions.csv?days=${days}`}
+          className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3.5 py-2 text-sm font-medium hover:bg-zinc-50"
+        >
+          <Download className="size-4" /> Exporter (CSV)
+        </a>
+      </PageHeader>
+
+      {!s ? (
+        <Spinner />
+      ) : (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Tile label="Questions" value={s.questions} />
+            <Tile label="Réponses trouvées" value={pct(s.answered_rate)} />
+            <Tile label="Réponses utiles" value={pct(s.satisfaction)} hint={s.rated ? `sur ${s.rated} avis` : 'aucun avis'} />
+            <Tile label="Utilisateurs actifs (7 j)" value={`${s.weekly_active_users} / ${s.active_users_total}`} />
+          </div>
+
+          <Timeline data={s.timeline} />
+
+          <div className="grid gap-6 lg:grid-cols-5">
+            <section className="rounded-xl border border-zinc-200 lg:col-span-3">
+              <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
+                <h2 className="text-sm font-medium">Questions sans bonne réponse</h2>
+                <a href={`/api/stats/export/unanswered.csv?days=${days}`} className="inline-flex items-center gap-1 text-xs text-brand-600 hover:underline">
+                  <Download className="size-3.5" /> CSV
+                </a>
+              </div>
+              {s.unanswered.length ? (
+                <ul className="divide-y divide-zinc-100">
+                  {s.unanswered.map((u, i) => (
+                    <li key={i} className="px-4 py-3">
+                      <p className="text-sm text-zinc-800">{u.question}</p>
+                      <p className="mt-0.5 text-xs text-zinc-500">
+                        {u.reason} · {formatDate(u.date)}
+                        {u.comment && <span className="text-zinc-600"> · « {u.comment} »</span>}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-4 py-8 text-center text-sm text-zinc-500">Rien à signaler sur la période.</p>
+              )}
+              <p className="border-t border-zinc-100 px-4 py-2.5 text-xs text-zinc-400">
+                Complétez vos documents sur ces sujets pour améliorer les réponses.
+              </p>
+            </section>
+
+            <section className="rounded-xl border border-zinc-200 lg:col-span-2">
+              <h2 className="border-b border-zinc-100 px-4 py-3 text-sm font-medium">Documents les plus cités</h2>
+              {s.top_documents.length ? (
+                <ol className="divide-y divide-zinc-100">
+                  {s.top_documents.map((d) => (
+                    <li key={d.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                      <span className="truncate">{d.name}</span>
+                      <span className="shrink-0 tabular-nums text-zinc-500">{d.count}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="px-4 py-8 text-center text-sm text-zinc-500">Pas encore de données.</p>
+              )}
+            </section>
+          </div>
+
+          <p className="text-xs text-zinc-400">
+            Temps de réponse (95 %) : {s.p95_latency_ms ? `${(s.p95_latency_ms / 1000).toFixed(1).replace('.', ',')} s` : '—'} ·
+            Tokens consommés : {s.tokens.toLocaleString('fr-FR')} · Documents : {s.documents}
+            {s.documents_error > 0 && ` (${s.documents_error} illisible${s.documents_error > 1 ? 's' : ''})`}
+          </p>
+        </div>
+      )}
+    </Page>
+  )
+}

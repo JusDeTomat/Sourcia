@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/.venv/
+
+# Données locales (base, fichiers chiffrés, clés)
+backend/data/
+data/
+
+# Frontend
+frontend/node_modules/
+backend/static/
+
+# Secrets
+.env
+*.env.local
+
+.DS_Store

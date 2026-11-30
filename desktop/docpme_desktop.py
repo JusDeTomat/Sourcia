@@ -135,7 +135,8 @@ def save_geometry(folder: Path, window) -> None:
 
 
 def main() -> None:
-    folder = data_dir()
+    # Dossier imposé possible (tests automatisés, données sur un autre disque).
+    folder = Path(os.environ["DOCPME_DATA_DIR"]) if os.environ.get("DOCPME_DATA_DIR") else data_dir()
     folder.mkdir(parents=True, exist_ok=True)
 
     # Application packagée sans console : les journaux vont dans un fichier.

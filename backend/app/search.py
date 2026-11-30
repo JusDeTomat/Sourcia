@@ -123,10 +123,6 @@ class SearchIndex:
     def size(self) -> int:
         return len(self._tf)
 
-    @property
-    def has_vectors(self) -> bool:
-        return bool(self._vec)
-
     # --- Recherche ----------------------------------------------------------------
 
     def _bm25(self, terms: list[str], limit: int, allowed: set[int] | None = None) -> list[tuple[int, float]]:

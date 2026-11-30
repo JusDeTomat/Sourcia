@@ -19,8 +19,8 @@ a = Analysis(
     [str(ROOT / "desktop" / "docpme_desktop.py")],
     pathex=[str(ROOT / "backend")],
     datas=[(str(ROOT / "backend" / "static"), "static")],
-    hiddenimports=collect_submodules("app") + collect_submodules("uvicorn") + ["pymupdf", "psycopg"],
-    excludes=["tkinter", "pytest"],
+    hiddenimports=collect_submodules("app") + collect_submodules("uvicorn") + ["pymupdf"],
+    excludes=["tkinter", "pytest", "psycopg", "psycopg_binary"],
 )
 pyz = PYZ(a.pure)
 exe = EXE(

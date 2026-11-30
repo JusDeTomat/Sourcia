@@ -14,7 +14,7 @@ const STATUS = {
   error: { label: 'Erreur', className: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300' },
 }
 
-export function timeAgo(value) {
+function timeAgo(value) {
   if (!value) return 'jamais'
   const d = new Date(String(value).match(/Z|[+-]\d\d:\d\d$/) ? value : value + 'Z')
   const s = Math.round((Date.now() - d.getTime()) / 1000)

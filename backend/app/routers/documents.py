@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -71,6 +72,36 @@ def list_documents(_: User = Depends(admin_user), db: Session = Depends(get_db))
     }
 
 
+def _ingest(db: Session, raw_path: str, data: bytes, admin: User) -> str:
+    """Ajoute ou remplace un document. Renvoie created, replaced, unchanged ou skipped."""
+    folder, name = _split_path(raw_path)
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext not in SUPPORTED:
+        return "skipped"
+    if len(data) > get_settings().max_upload_mb * 1024 * 1024:
+        raise HTTPException(413, f"« {name} » dépasse {get_settings().max_upload_mb} Mo.")
+    digest = hashlib.sha256(data).hexdigest()
+    existing = db.query(Document).filter_by(folder=folder, name=name).first()
+    if existing and existing.sha256 == digest and existing.status != "error":
+        return "unchanged"
+    key = _store(data)
+    if existing:
+        old_key = existing.storage_key
+        existing.storage_key, existing.sha256, existing.size = key, digest, len(data)
+        existing.status, existing.error, existing.updated_at = "pending", None, now()
+        db.commit()
+        _remove_file(old_key)
+        return "replaced"
+    db.add(
+        Document(
+            name=name, folder=folder, extension=ext, size=len(data), sha256=digest,
+            storage_key=key, uploaded_by=admin.id,
+        )
+    )
+    db.commit()
+    return "created"
+
+
 @router.post("")
 async def upload(
     request: Request,
@@ -80,39 +111,42 @@ async def upload(
     db: Session = Depends(get_db),
 ):
     """Import de fichiers ou de dossiers. Un fichier déjà présent au même emplacement est remplacé."""
-    created, replaced, unchanged, skipped = [], [], [], []
+    result: dict[str, list[str]] = {"created": [], "replaced": [], "unchanged": [], "skipped": []}
     for i, f in enumerate(files):
         raw_path = paths[i] if i < len(paths) and paths[i] else (f.filename or "")
-        folder, name = _split_path(raw_path)
+        _, name = _split_path(raw_path)
         ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-        if ext not in SUPPORTED:
-            skipped.append(name)
-            continue
-        data = await _read_upload(f)
-        digest = hashlib.sha256(data).hexdigest()
-        existing = db.query(Document).filter_by(folder=folder, name=name).first()
-        if existing and existing.sha256 == digest and existing.status != "error":
-            unchanged.append(name)
-            continue
-        key = _store(data)
-        if existing:
-            old_key = existing.storage_key
-            existing.storage_key, existing.sha256, existing.size = key, digest, len(data)
-            existing.status, existing.error, existing.updated_at = "pending", None, now()
-            _remove_file(old_key)
-            replaced.append(name)
-        else:
-            db.add(
-                Document(
-                    name=name, folder=folder, extension=ext, size=len(data), sha256=digest,
-                    storage_key=key, uploaded_by=admin.id,
-                )
-            )
-            created.append(name)
-        db.commit()
+        data = await _read_upload(f) if ext in SUPPORTED else b""
+        result[_ingest(db, raw_path, data, admin)].append(name)
     worker.notify()
-    audit(db, request, admin, "documents_uploaded", f"+{len(created)} ~{len(replaced)}")
-    return {"created": created, "replaced": replaced, "unchanged": unchanged, "skipped": skipped}
+    audit(db, request, admin, "documents_uploaded", f"+{len(result['created'])} ~{len(result['replaced'])}")
+    return result
+
+
+class LocalImportIn(BaseModel):
+    paths: list[str]
+
+
+@router.post("/import-local")
+def import_local(body: LocalImportIn, request: Request, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    """Logiciel de bureau : importe des fichiers ou dossiers choisis sur l'ordinateur."""
+    if not get_settings().desktop:
+        raise HTTPException(404, "Introuvable.")
+    from .desktop import collect_files
+
+    result: dict[str, list[str]] = {"created": [], "replaced": [], "unchanged": [], "skipped": [], "too_big": []}
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    for path, rel in collect_files(body.paths):
+        ext = path.suffix.lower().lstrip(".")
+        if ext not in SUPPORTED:
+            result["skipped"].append(path.name)
+        elif path.stat().st_size > limit:
+            result["too_big"].append(path.name)
+        else:
+            result[_ingest(db, rel, path.read_bytes(), admin)].append(path.name)
+    worker.notify()
+    audit(db, request, admin, "documents_imported", f"+{len(result['created'])} ~{len(result['replaced'])}")
+    return result
 
 
 @router.put("/{doc_id}")

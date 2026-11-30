@@ -11,6 +11,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="DOCPME_", extra="ignore")
 
+    # Mode logiciel de bureau : un seul utilisateur local, serveur limité à 127.0.0.1,
+    # connexion automatique par un jeton généré à chaque lancement.
+    desktop: bool = False
+    desktop_token: str = ""
+
     # Général
     company_name: str = "Mon entreprise"
     public_url: str = "http://localhost:8000"

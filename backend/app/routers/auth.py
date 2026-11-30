@@ -48,9 +48,10 @@ def user_out(u: User) -> dict:
 def setup_status(db: Session = Depends(get_db)):
     s = get_settings()
     return {
-        "needs_setup": db.query(User).count() == 0,
+        "needs_setup": not s.desktop and db.query(User).count() == 0,
         "company_name": s.company_name,
         "llm_enabled": s.llm_enabled,
+        "desktop": s.desktop,
     }
 
 
@@ -62,7 +63,7 @@ class SetupIn(BaseModel):
 
 @router.post("/setup")
 def setup(body: SetupIn, request: Request, response: Response, db: Session = Depends(get_db)):
-    if db.query(User).count() > 0:
+    if get_settings().desktop or db.query(User).count() > 0:
         raise HTTPException(409, "L'application est déjà configurée.")
     check_password_strength(body.password)
     user = User(email=body.email.lower(), name=body.name.strip(), role="admin", password_hash=hash_password(body.password))

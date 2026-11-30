@@ -10,7 +10,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .db import SessionLocal, init_db
 from .ingest import worker
-from .routers import auth, chat, documents, stats, users
+from .config import get_settings
+from .routers import auth, chat, desktop, documents, stats, users
 from .search import index
 
 
@@ -48,6 +49,9 @@ app = FastAPI(title="DocPME", lifespan=lifespan, docs_url=None, redoc_url=None, 
 @app.middleware("http")
 async def protect(request: Request, call_next):
     # Protection CSRF : les requêtes qui modifient des données doivent venir de l'interface.
+    # Logiciel de bureau : on n'accepte que les requêtes adressées à 127.0.0.1 (anti « DNS rebinding »).
+    if get_settings().desktop and request.headers.get("host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
+        return JSONResponse({"detail": "Requête refusée."}, status_code=403)
     if (
         request.url.path.startswith("/api/")
         and request.method not in ("GET", "HEAD", "OPTIONS")
@@ -68,7 +72,7 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": msg or "Vérifiez les informations saisies."}, status_code=422)
 
 
-for r in (auth.router, users.router, documents.router, chat.router, stats.router):
+for r in (desktop.router, auth.router, users.router, documents.router, chat.router, stats.router):
     app.include_router(r)
 
 

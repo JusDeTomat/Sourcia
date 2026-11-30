@@ -128,6 +128,16 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     return user
 
 
+def local_user(db: Session) -> User:
+    """Mode bureau : profil local unique, créé au premier lancement."""
+    user = db.query(User).filter_by(role="admin", active=True).order_by(User.id).first()
+    if not user:
+        user = User(email="local@docpme", name="", role="admin")
+        db.add(user)
+        db.commit()
+    return user
+
+
 def admin_user(user: User = Depends(current_user)) -> User:
     if user.role != "admin":
         raise HTTPException(403, "Réservé aux administrateurs.")

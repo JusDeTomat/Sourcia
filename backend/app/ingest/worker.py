@@ -23,6 +23,22 @@ _stop = threading.Event()
 _thread: threading.Thread | None = None
 
 
+# Bump when extraction, chunking or tokenization change: documents indexed by an older version are reindexed.
+INDEX_VERSION = 2
+
+
+def reindex_if_outdated() -> None:
+    marker = get_settings().data_dir / "index_version"
+    current = marker.read_text().strip() if marker.exists() else "1"
+    if current != str(INDEX_VERSION):
+        with SessionLocal() as db:
+            count = db.query(Document).update({"status": "pending", "error": None})
+            db.commit()
+        if count:
+            log.info("Index format changed: reindexing %d documents", count)
+    marker.write_text(str(INDEX_VERSION))
+
+
 def notify() -> None:
     _wake.set()
 
@@ -95,6 +111,7 @@ def _loop() -> None:
 
 def start() -> None:
     global _thread
+    reindex_if_outdated()
     with SessionLocal() as db:
         db.query(Document).filter_by(status="processing").update({"status": "pending"})
         db.commit()

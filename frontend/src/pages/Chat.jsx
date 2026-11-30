@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Check, Copy, Download, FileText, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { api, streamChat } from '../api'
 import { saveBase64, saveText } from '../native'
+import { pending } from '../commands'
 import Markdown from '../components/Markdown'
 import { usePreview } from '../components/Preview'
 import ScopePicker, { EMPTY_SCOPE } from '../components/ScopePicker'
@@ -74,10 +75,10 @@ function Actions({ message, onRated }) {
   return (
     <div className="mt-3">
       <div className="flex items-center gap-0.5 text-zinc-400">
-        <button aria-label="Copier la réponse" title="Copier la réponse" onClick={copy} className={cx(btn, 'hover:text-zinc-700')}>
+        <button aria-label="Copier la réponse" title="Copier la réponse" onClick={copy} className={cx(btn, 'hover:text-zinc-700 dark:hover:text-zinc-200')}>
           {copied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4" />}
         </button>
-        <button aria-label="Utile" title="Utile" aria-pressed={message.rating === 1} onClick={() => rate(true)} className={cx(btn, message.rating === 1 ? 'text-emerald-600' : 'hover:text-zinc-700')}>
+        <button aria-label="Utile" title="Utile" aria-pressed={message.rating === 1} onClick={() => rate(true)} className={cx(btn, message.rating === 1 ? 'text-emerald-600' : 'hover:text-zinc-700 dark:hover:text-zinc-200')}>
           <ThumbsUp className="size-4" />
         </button>
         <button
@@ -88,7 +89,7 @@ function Actions({ message, onRated }) {
             setAsking(true)
             rate(false)
           }}
-          className={cx(btn, message.rating === -1 ? 'text-red-600' : 'hover:text-zinc-700')}
+          className={cx(btn, message.rating === -1 ? 'text-red-600' : 'hover:text-zinc-700 dark:hover:text-zinc-200')}
         >
           <ThumbsDown className="size-4" />
         </button>
@@ -295,6 +296,15 @@ export default function ChatPage({ conversationId, config, onConversationChange,
   }, [conversationId])
 
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  // Question tapée dans la palette de commandes.
+  useEffect(() => {
+    if (!pending.question || conversationId) return
+    const q = pending.question
+    pending.question = null
+    send(q)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const el = scrollRef.current

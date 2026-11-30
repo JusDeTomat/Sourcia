@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import { api } from '../api'
 import { DocLink, pickPaths } from '../native'
+import { pending } from '../commands'
 import { Button, cx, formatDate, formatSize, inputClass, Modal, Page, PageHeader, Spinner, useToast } from '../components/ui'
 
 const STATUS = {
@@ -71,7 +72,7 @@ function RowMenu({ doc, onRetry, onDelete }) {
         aria-label={`Actions pour ${doc.name}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800"
+        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
       >
         <MoreHorizontal className="size-4" />
       </button>
@@ -179,6 +180,20 @@ export default function DocumentsPage() {
       toast(n ? `${r.added} ajouté(s) · ${r.updated} modifié(s) · ${r.removed} retiré(s)` : 'Tout est à jour.')
     })
 
+  // Commandes « Suivre un dossier » / « Importer » venues de la palette ou du menu.
+  useEffect(() => {
+    const consume = () => {
+      const action = pending.documentsAction
+      pending.documentsAction = null
+      if (action === 'add-folder') addFolder()
+      else if (action === 'import') importFiles()
+    }
+    consume()
+    window.addEventListener('docpme:documents-action', consume)
+    return () => window.removeEventListener('docpme:documents-action', consume)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const onDrop = async (e) => {
     e.preventDefault()
     setDragging(false)
@@ -249,14 +264,14 @@ export default function DocumentsPage() {
         {!docs.length && !folders.length ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <button onClick={addFolder} className="rounded-xl border border-zinc-200 p-6 text-left hover:border-brand-500 hover:bg-brand-50/40 dark:border-zinc-800 dark:hover:bg-zinc-900">
-              <FolderSync className="mb-3 size-6 text-brand-600" />
+              <FolderSync className="mb-3 size-6 text-brand-600 dark:text-brand-100" />
               <div className="font-medium">Suivre un dossier</div>
               <p className="mt-1 text-sm text-zinc-500">
                 Recommandé. DocPME lit les fichiers sur place et se met à jour tout seul quand vous ajoutez, modifiez ou supprimez un document.
               </p>
             </button>
             <button onClick={importFiles} className="rounded-xl border border-zinc-200 p-6 text-left hover:border-brand-500 hover:bg-brand-50/40 dark:border-zinc-800 dark:hover:bg-zinc-900">
-              <Upload className="mb-3 size-6 text-brand-600" />
+              <Upload className="mb-3 size-6 text-brand-600 dark:text-brand-100" />
               <div className="font-medium">Importer des fichiers</div>
               <p className="mt-1 text-sm text-zinc-500">
                 Une copie chiffrée est gardée dans DocPME. Vous pouvez aussi glisser-déposer des fichiers dans cette fenêtre.
@@ -292,7 +307,7 @@ export default function DocumentsPage() {
                   aria-pressed={onlyErrors}
                   className={cx(
                     'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm',
-                    onlyErrors ? 'border-red-300 bg-red-50 text-red-700' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300',
+                    onlyErrors ? 'border-red-300 bg-red-50 text-red-700 dark:bg-red-950' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900',
                   )}
                 >
                   <AlertCircle className="size-4" /> {errors} illisible{errors > 1 ? 's' : ''}

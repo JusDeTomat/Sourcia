@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Spinner, ToastProvider } from './components/ui'
-import { PreviewProvider } from './components/Preview'
+import { PreviewProvider, usePreview } from './components/Preview'
+import CommandPalette from './components/CommandPalette'
+import { onCommand, pending } from './commands'
 import Sidebar from './components/Sidebar'
 import ChatPage from './pages/Chat'
 import DocumentsPage from './pages/Documents'
@@ -32,6 +34,12 @@ export default function App() {
   )
 }
 
+function PreviewCommands() {
+  const preview = usePreview()
+  useEffect(() => onCommand(({ name, ...detail }) => name === 'preview' && preview.open(detail)), [preview])
+  return null
+}
+
 function Root() {
   const route = useHashRoute()
   const [config, setConfig] = useState(null)
@@ -41,6 +49,7 @@ function Root() {
   // de la page de chat (clé « alias ») pour ne pas interrompre le flux.
   const [newCount, setNewCount] = useState(0)
   const aliases = useRef({})
+  const [palette, setPalette] = useState(false)
 
   const refreshConversations = useCallback(() => {
     api.get('/api/conversations').then(setConversations).catch(() => {})
@@ -52,6 +61,31 @@ function Root() {
     refreshConversations()
   }, [refreshConversations])
 
+  useEffect(
+    () =>
+      onCommand(({ name, ...detail }) => {
+        if (name === 'palette') setPalette((p) => !p)
+        else if (name === 'new') {
+          window.location.hash === '#/' ? setNewCount((n) => n + 1) : navigate('/')
+        } else if (name === 'ask') {
+          pending.question = detail.question
+          window.location.hash === '#/' ? setNewCount((n) => n + 1) : navigate('/')
+        } else if (name === 'search') {
+          pending.searchQuery = detail.query || null
+          navigate(`/search?t=${Date.now()}`)
+        } else if (name === 'documents') navigate('/documents')
+        else if (name === 'stats') navigate('/stats')
+        else if (name === 'settings') navigate('/settings')
+        else if (name === 'open-conversation') navigate(`/c/${detail.id}`)
+        else if (name === 'add-folder' || name === 'import') {
+          pending.documentsAction = name
+          if (window.location.hash === '#/documents') window.dispatchEvent(new Event('docpme:documents-action'))
+          else navigate('/documents')
+        }
+      }),
+    [],
+  )
+
   useEffect(() => {
     if (route === '/') setNewCount((n) => n + 1)
     for (const id of Object.keys(aliases.current)) if (route !== `/c/${id}`) delete aliases.current[id]
@@ -59,7 +93,7 @@ function Root() {
 
   if (expired) {
     return (
-      <div className="flex h-full items-center justify-center p-8 text-center text-sm text-zinc-600">
+      <div className="flex h-full items-center justify-center p-8 text-center text-sm text-zinc-600 dark:text-zinc-400">
         Session expirée. Fermez puis relancez DocPME.
       </div>
     )
@@ -77,7 +111,7 @@ function Root() {
   const convMatch = route.match(/^\/c\/(\d+)/)
   if (route === '/documents') page = <DocumentsPage />
   else if (route === '/stats') page = <StatsPage />
-  else if (route === '/search') page = <SearchPage />
+  else if (route.startsWith('/search')) page = <SearchPage key={route} />
   else if (route === '/settings')
     page = <SettingsPage onSaved={(r) => setConfig((c) => ({ ...c, company_name: r.company_name, llm_enabled: r.llm_enabled }))} />
   else
@@ -99,9 +133,11 @@ function Root() {
       <Sidebar route={route} config={config} conversations={conversations} onChanged={refreshConversations} />
       <main className="min-w-0 flex-1 overflow-hidden">
         <PreviewProvider>
+          <PreviewCommands />
           <div className="flex h-full flex-col">{page}</div>
         </PreviewProvider>
       </main>
+      {palette && <CommandPalette conversations={conversations} onClose={() => setPalette(false)} />}
     </div>
   )
 }

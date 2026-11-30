@@ -73,7 +73,7 @@ export default function ScopePicker({ scope, onChange }) {
           <ChevronDown className="size-3" aria-hidden />
         </button>
         {n > 0 && (
-          <button type="button" aria-label="Retirer le filtre" onClick={() => onChange(EMPTY_SCOPE)} className="rounded p-1 text-zinc-400 hover:text-zinc-700">
+          <button type="button" aria-label="Retirer le filtre" onClick={() => onChange(EMPTY_SCOPE)} className="rounded p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
             <X className="size-3" />
           </button>
         )}

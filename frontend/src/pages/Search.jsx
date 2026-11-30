@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileText, FolderSync, Search as SearchIcon } from 'lucide-react'
 import { api } from '../api'
+import { pending } from '../commands'
 import { cx, Page, Spinner } from '../components/ui'
 import { usePreview } from '../components/Preview'
 
@@ -20,8 +21,12 @@ function Highlighted({ text, spans }) {
   return <>{out}</>
 }
 
-export default function SearchPage({ initialQuery = '' }) {
-  const [query, setQuery] = useState(initialQuery)
+export default function SearchPage() {
+  const [query, setQuery] = useState(() => {
+    const q = pending.searchQuery || ''
+    pending.searchQuery = null
+    return q
+  })
   const [folderId, setFolderId] = useState('')
   const [folders, setFolders] = useState([])
   const [result, setResult] = useState(null)

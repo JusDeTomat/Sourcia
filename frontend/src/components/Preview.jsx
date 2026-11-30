@@ -100,7 +100,7 @@ function PreviewPanel({ target, onClose }) {
               alt={`Page ${page} de ${doc.name}`}
               onLoad={() => setImgLoading(false)}
               onError={() => setImgLoading(false)}
-              className={cx('w-full rounded-md bg-white shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700', imgLoading && 'opacity-40')}
+              className={cx('w-full rounded-md bg-white shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-700 dark:bg-zinc-950', imgLoading && 'opacity-40')}
             />
           </div>
         ) : (

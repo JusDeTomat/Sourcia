@@ -18,7 +18,7 @@ function inline(text, onCite, keyBase) {
           type="button"
           onClick={() => onCite?.(n)}
           aria-label={`Voir la source ${n}`}
-          className="mx-0.5 inline-flex h-[1.15rem] min-w-[1.15rem] -translate-y-0.5 items-center justify-center rounded bg-brand-50 px-1 align-middle text-[0.7rem] font-semibold text-brand-700 hover:bg-brand-100"
+          className="mx-0.5 inline-flex h-[1.15rem] min-w-[1.15rem] -translate-y-0.5 items-center justify-center rounded bg-brand-50 px-1 align-middle text-[0.7rem] font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-700/30 dark:text-brand-100"
         >
           {n}
         </button>

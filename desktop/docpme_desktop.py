@@ -8,6 +8,7 @@ Lance le serveur DocPME sur 127.0.0.1 (port libre) et l'affiche dans une fenêtr
     Linux    ~/.local/share/DocPME
 """
 
+import json
 import logging
 import os
 import secrets
@@ -78,6 +79,61 @@ class Bridge:
         return True
 
 
+def command(window, name: str):
+    """Action du menu natif : transmise à l'interface comme un raccourci clavier."""
+    js = f"window.dispatchEvent(new CustomEvent('docpme:command', {{ detail: {{ name: {json.dumps(name)} }} }}))"
+    return lambda: window.evaluate_js(js)
+
+
+def build_menu(window) -> list:
+    from webview.menu import Menu, MenuAction, MenuSeparator
+
+    return [
+        Menu(
+            "Fichier",
+            [
+                MenuAction("Nouvelle question", command(window, "new")),
+                MenuSeparator(),
+                MenuAction("Suivre un dossier…", command(window, "add-folder")),
+                MenuAction("Importer des fichiers…", command(window, "import")),
+            ],
+        ),
+        Menu(
+            "Aller",
+            [
+                MenuAction("Aller à… (⌘K)", command(window, "palette")),
+                MenuAction("Recherche", command(window, "search")),
+                MenuAction("Documents", command(window, "documents")),
+                MenuAction("Statistiques", command(window, "stats")),
+                MenuAction("Réglages", command(window, "settings")),
+            ],
+        ),
+    ]
+
+
+def load_geometry(folder: Path) -> dict:
+    """Taille et position de la fenêtre au dernier lancement."""
+    default = {"width": 1240, "height": 820}
+    try:
+        g = json.loads((folder / "window.json").read_text())
+        if g["width"] >= 900 and g["height"] >= 600:
+            out = {"width": int(g["width"]), "height": int(g["height"])}
+            if g.get("x") is not None and g.get("y") is not None and g["x"] > -100 and g["y"] > -100:
+                out |= {"x": int(g["x"]), "y": int(g["y"])}
+            return out
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return default
+
+
+def save_geometry(folder: Path, window) -> None:
+    try:
+        geometry = {"width": window.width, "height": window.height, "x": window.x, "y": window.y}
+        (folder / "window.json").write_text(json.dumps(geometry))
+    except Exception:  # noqa: BLE001 — ne jamais empêcher la fermeture
+        pass
+
+
 def main() -> None:
     folder = data_dir()
     folder.mkdir(parents=True, exist_ok=True)
@@ -113,18 +169,19 @@ def main() -> None:
     print(f"DocPME démarré sur http://127.0.0.1:{port} — données : {folder}", flush=True)
 
     bridge = Bridge()
+    geometry = load_geometry(folder)
     window = webview.create_window(
         APP_NAME,
         f"http://127.0.0.1:{port}/api/open?token={token}",
         js_api=bridge,
-        width=1240,
-        height=820,
         min_size=(900, 600),
         text_select=True,
+        **geometry,
     )
     bridge._window = window
+    window.events.closing += lambda: save_geometry(folder, window)
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
-    webview.start(private_mode=False, storage_path=str(folder / "webview"))
+    webview.start(private_mode=False, storage_path=str(folder / "webview"), menu=build_menu(window))
     server.should_exit = True
 
 

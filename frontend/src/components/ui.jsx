@@ -7,9 +7,9 @@ export function cx(...classes) {
 
 const variants = {
   primary: 'bg-brand-700 text-white hover:bg-brand-600 disabled:bg-zinc-300',
-  secondary: 'bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 disabled:text-zinc-400',
-  ghost: 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900',
-  danger: 'bg-white text-red-700 border border-red-200 hover:bg-red-50',
+  secondary: 'bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 disabled:text-zinc-400 dark:bg-zinc-950 dark:text-zinc-200 dark:border-zinc-800 dark:hover:bg-zinc-900',
+  ghost: 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+  danger: 'bg-white text-red-700 border border-red-200 hover:bg-red-50 dark:bg-zinc-950',
 }
 
 export function Button({ variant = 'primary', loading, className, children, ...props }) {
@@ -34,7 +34,7 @@ export function IconButton({ label, className, children, ...props }) {
     <button
       aria-label={label}
       title={label}
-      className={cx('inline-flex size-8 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900', className)}
+      className={cx('inline-flex size-8 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100', className)}
       {...props}
     >
       {children}
@@ -45,7 +45,7 @@ export function IconButton({ label, className, children, ...props }) {
 export function Field({ label, hint, children }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-zinc-700">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-zinc-500">{hint}</span>}
     </label>
@@ -53,7 +53,7 @@ export function Field({ label, hint, children }) {
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100'
+  'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 dark:border-zinc-700 dark:bg-zinc-950'
 
 export function Input(props) {
   return <input {...props} className={cx(inputClass, props.className)} />
@@ -62,7 +62,7 @@ export function Input(props) {
 export function ErrorText({ children }) {
   if (!children) return null
   return (
-    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950">
       {children}
     </p>
   )
@@ -141,7 +141,7 @@ export function Modal({ title, children, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl"
+        className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-zinc-950"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
       >

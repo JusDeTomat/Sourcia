@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Plug } from 'lucide-react'
+import { CheckCircle2, FolderOpen, Monitor, Moon, Plug, Sun } from 'lucide-react'
+import { getTheme, setTheme } from '../theme'
 import { api } from '../api'
 import { Button, cx, ErrorText, Field, Input, inputClass, Page, PageHeader, Spinner, useToast } from '../components/ui'
 
@@ -39,6 +40,54 @@ function detect(s) {
   return 'custom'
 }
 
+function Appearance() {
+  const [theme, set] = useState(getTheme())
+  const choices = [
+    ['light', 'Clair', Sun],
+    ['dark', 'Sombre', Moon],
+    ['system', 'Comme le système', Monitor],
+  ]
+  return (
+    <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+      <h2 className="mb-3 text-sm font-semibold">Apparence</h2>
+      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Thème">
+        {choices.map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={theme === id}
+            onClick={() => {
+              setTheme(id)
+              set(id)
+            }}
+            className={cx(
+              'flex flex-col items-center gap-1.5 rounded-lg border px-3 py-3 text-sm',
+              theme === id ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-700/20' : 'border-zinc-200 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900',
+            )}
+          >
+            <Icon className="size-4" aria-hidden />
+            {label}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function About({ info }) {
+  return (
+    <section className="rounded-xl border border-zinc-200 p-5 text-sm dark:border-zinc-800">
+      <h2 className="mb-2 font-semibold">À propos</h2>
+      <p className="text-zinc-500">DocPME {info.version} — vos documents, l’index et l’historique restent sur cet ordinateur.</p>
+      <p className="mt-2 break-all font-mono text-xs text-zinc-500">{info.data_dir}</p>
+      <Button variant="secondary" className="mt-3" onClick={() => api.post('/api/app/reveal-data')}>
+        <FolderOpen className="size-4" /> Afficher le dossier des données
+      </Button>
+    </section>
+  )
+}
+
 export default function SettingsPage({ onSaved }) {
   const [form, setForm] = useState(null)
   const [preset, setPreset] = useState('none')
@@ -49,7 +98,9 @@ export default function SettingsPage({ onSaved }) {
   const [tested, setTested] = useState(false)
   const toast = useToast()
 
+  const [info, setInfo] = useState(null)
   useEffect(() => {
+    api.get('/api/app').then(setInfo)
     api.get('/api/settings').then((s) => {
       setForm(s)
       setPreset(detect(s))
@@ -128,13 +179,13 @@ export default function SettingsPage({ onSaved }) {
     <Page narrow>
       <PageHeader title="Réglages" />
       <form onSubmit={submit} className="space-y-4">
-        <section className="rounded-xl border border-zinc-200 p-5">
+        <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
           <Field label="Nom de l’entreprise">
             <Input value={form.company_name} onChange={set('company_name')} required maxLength={120} />
           </Field>
         </section>
 
-        <section className="space-y-4 rounded-xl border border-zinc-200 p-5">
+        <section className="space-y-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
           <div>
             <h2 className="text-sm font-semibold">Intelligence artificielle</h2>
             <p className="mt-1 text-sm text-zinc-500">Le service qui rédige les réponses à partir des passages trouvés dans vos documents.</p>
@@ -147,7 +198,7 @@ export default function SettingsPage({ onSaved }) {
                 key={id}
                 className={cx(
                   'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm',
-                  preset === id ? 'border-brand-500 bg-brand-50/50' : 'border-zinc-200 hover:bg-zinc-50',
+                  preset === id ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-700/20' : 'border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900',
                 )}
               >
                 <input type="radio" name="preset" checked={preset === id} onChange={() => choose(id)} className="accent-brand-700" />
@@ -180,7 +231,7 @@ export default function SettingsPage({ onSaved }) {
                 </Field>
               )}
               <details className="group" open={preset === 'custom'}>
-                <summary className="cursor-pointer text-sm text-zinc-500 hover:text-zinc-800">Modèles</summary>
+                <summary className="cursor-pointer text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">Modèles</summary>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">
                   <Field label="Modèle de réponse">
                     <input className={inputClass} value={form.llm_model} onChange={set('llm_model')} required />
@@ -196,7 +247,7 @@ export default function SettingsPage({ onSaved }) {
 
         <ErrorText>{error}</ErrorText>
         {tested && (
-          <p role="status" className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          <p role="status" className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-950">
             <CheckCircle2 className="size-4" /> Connexion réussie, l’IA est prête.
           </p>
         )}
@@ -209,6 +260,10 @@ export default function SettingsPage({ onSaved }) {
           )}
         </div>
       </form>
+      <div className="mt-4 space-y-4">
+        <Appearance />
+        {info && <About info={info} />}
+      </div>
     </Page>
   )
 }

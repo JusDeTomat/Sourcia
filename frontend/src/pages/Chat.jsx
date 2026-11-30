@@ -3,6 +3,7 @@ import { ArrowUp, ExternalLink, FileText, Sparkles, Square, ThumbsDown, ThumbsUp
 import { api, streamChat } from '../api'
 import { DocLink } from '../native'
 import Markdown from '../components/Markdown'
+import ScopePicker, { EMPTY_SCOPE } from '../components/ScopePicker'
 import { Button, cx, Spinner, useToast } from '../components/ui'
 
 function location(src) {
@@ -145,7 +146,7 @@ function AssistantMessage({ message, onRated }) {
   )
 }
 
-function Composer({ onSend, onStop, streaming, large }) {
+function Composer({ onSend, onStop, streaming, large, scope, onScope }) {
   const [value, setValue] = useState('')
   const ref = useRef(null)
 
@@ -167,7 +168,11 @@ function Composer({ onSend, onStop, streaming, large }) {
   }
 
   return (
-    <form onSubmit={submit} className="relative">
+    <form
+      onSubmit={submit}
+      onClick={(e) => e.target === e.currentTarget && ref.current?.focus()}
+      className="rounded-2xl border border-zinc-300 bg-white shadow-sm focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:ring-brand-700/30"
+    >
       <label htmlFor="question" className="sr-only">Votre question</label>
       <textarea
         id="question"
@@ -181,29 +186,27 @@ function Composer({ onSend, onStop, streaming, large }) {
         placeholder="Posez votre question…"
         maxLength={2000}
         className={cx(
-          'block w-full resize-none rounded-2xl border border-zinc-300 bg-white pr-14 shadow-sm placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100',
-          large ? 'px-5 py-4 text-base' : 'px-4 py-3 text-[0.95rem]',
+          'block w-full resize-none bg-transparent placeholder:text-zinc-400 focus:outline-none',
+          large ? 'px-5 pb-2 pt-4 text-base' : 'px-4 pb-1 pt-3 text-[0.95rem]',
         )}
       />
-      {streaming ? (
-        <button
-          type="button"
-          onClick={onStop}
-          aria-label="Arrêter"
-          className="absolute bottom-2.5 right-2.5 flex size-9 items-center justify-center rounded-xl bg-zinc-900 text-white hover:bg-zinc-700"
-        >
-          <Square className="size-3.5 fill-current" />
-        </button>
-      ) : (
-        <button
-          type="submit"
-          aria-label="Envoyer"
-          disabled={!value.trim()}
-          className="absolute bottom-2.5 right-2.5 flex size-9 items-center justify-center rounded-xl bg-brand-700 text-white hover:bg-brand-600 disabled:bg-zinc-200 disabled:text-zinc-400"
-        >
-          <ArrowUp className="size-4" />
-        </button>
-      )}
+      <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
+        <ScopePicker scope={scope} onChange={onScope} />
+        {streaming ? (
+          <button type="button" onClick={onStop} aria-label="Arrêter" className="flex size-8 items-center justify-center rounded-lg bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">
+            <Square className="size-3 fill-current" />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            aria-label="Envoyer"
+            disabled={!value.trim()}
+            className="flex size-8 items-center justify-center rounded-lg bg-brand-700 text-white hover:bg-brand-600 disabled:bg-zinc-200 disabled:text-zinc-400 dark:disabled:bg-zinc-800"
+          >
+            <ArrowUp className="size-4" />
+          </button>
+        )}
+      </div>
     </form>
   )
 }
@@ -222,6 +225,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
   const [messages, setMessages] = useState([])
   const [loading, setLoading] = useState(Boolean(conversationId))
   const [streaming, setStreaming] = useState(false)
+  const [scope, setScope] = useState(EMPTY_SCOPE)
   const convRef = useRef(conversationId)
   const abortRef = useRef(null)
   const scrollRef = useRef(null)
@@ -232,7 +236,11 @@ export default function ChatPage({ conversationId, config, onConversationChange,
     if (!conversationId) return
     api
       .get(`/api/conversations/${conversationId}`)
-      .then((c) => setMessages(c.messages))
+      .then((c) => {
+        setMessages(c.messages)
+        const last = [...c.messages].reverse().find((m) => m.role === 'user')
+        if (last?.scope) setScope({ ...EMPTY_SCOPE, ...last.scope })
+      })
       .catch(() => (window.location.hash = '/'))
       .finally(() => setLoading(false))
   }, [conversationId])
@@ -256,6 +264,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
       await streamChat({
         question,
         conversationId: convRef.current,
+        scope,
         signal: controller.signal,
         onEvent: (event, data) => {
           if (event === 'meta' && !convRef.current) {
@@ -299,7 +308,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
           <p className="mb-8 text-center text-sm text-zinc-500">
             Les réponses s’appuient uniquement sur les documents de {config.company_name}, avec leurs sources.
           </p>
-          <Composer onSend={send} streaming={streaming} large />
+          <Composer onSend={send} streaming={streaming} large scope={scope} onScope={setScope} />
           <Disclaimer llm={config.llm_enabled} />
         </div>
       </div>
@@ -334,7 +343,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
       </div>
       <div className="border-t border-zinc-100 bg-white px-4 pb-3 pt-3">
         <div className="mx-auto max-w-3xl">
-          <Composer onSend={send} onStop={() => abortRef.current?.abort()} streaming={streaming} />
+          <Composer onSend={send} onStop={() => abortRef.current?.abort()} streaming={streaming} scope={scope} onScope={setScope} />
           <Disclaimer llm={config.llm_enabled} />
         </div>
       </div>

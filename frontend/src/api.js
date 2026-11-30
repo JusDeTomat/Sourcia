@@ -53,12 +53,12 @@ export const api = {
 }
 
 /** Envoie une question et lit la réponse en flux (Server-Sent Events sur POST). */
-export async function streamChat({ question, conversationId, signal, onEvent }) {
+export async function streamChat({ question, conversationId, scope, signal, onEvent }) {
   const res = await fetch('/api/chat', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { ...HEADERS, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, conversation_id: conversationId ?? null }),
+    body: JSON.stringify({ question, conversation_id: conversationId ?? null, scope: scope ?? null }),
     signal,
   })
   if (!res.ok) await handle(res)

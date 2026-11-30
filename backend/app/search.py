@@ -129,7 +129,7 @@ class SearchIndex:
 
     # --- Recherche ----------------------------------------------------------------
 
-    def _bm25(self, terms: list[str], limit: int) -> list[tuple[int, float]]:
+    def _bm25(self, terms: list[str], limit: int, allowed: set[int] | None = None) -> list[tuple[int, float]]:
         n = len(self._tf)
         if not n or not terms:
             return []
@@ -143,12 +143,14 @@ class SearchIndex:
             # Les références composées (codes produit) pèsent davantage.
             boost = 2.0 if any(c in term for c in "-_./") or any(ch.isdigit() for ch in term) else 1.0
             for cid in post:
+                if allowed is not None and self._doc[cid] not in allowed:
+                    continue
                 f = self._tf[cid][term]
                 denom = f + self.K1 * (1 - self.B + self.B * self._len[cid] / avg)
                 scores[cid] = scores.get(cid, 0.0) + boost * idf * f * (self.K1 + 1) / denom
         return sorted(scores.items(), key=lambda x: -x[1])[:limit]
 
-    def _vector(self, qvec: np.ndarray, limit: int) -> list[tuple[int, float]]:
+    def _vector(self, qvec: np.ndarray, limit: int, allowed: set[int] | None = None) -> list[tuple[int, float]]:
         if not self._vec:
             return []
         if self._dirty or self._matrix is None:
@@ -159,15 +161,19 @@ class SearchIndex:
             return []
         q = qvec / (np.linalg.norm(qvec) or 1.0)
         sims = self._matrix @ q
-        top = np.argsort(-sims)[:limit]
+        if allowed is not None:
+            mask = np.fromiter((self._doc[c] in allowed for c in self._matrix_ids), dtype=bool, count=len(self._matrix_ids))
+            sims = np.where(mask, sims, -np.inf)
+        top = [i for i in np.argsort(-sims)[:limit] if np.isfinite(sims[i])]
         return [(self._matrix_ids[i], float(sims[i])) for i in top]
 
-    def search(self, query: str, qvec: np.ndarray | None = None, k: int = 6) -> list[Hit]:
+    def search(self, query: str, qvec: np.ndarray | None = None, k: int = 6, allowed: set[int] | None = None) -> list[Hit]:
+        """`allowed` limite la recherche à certains documents (filtre de la question)."""
         with self._lock:
             terms = tokenize(query)
             unique_terms = set(terms)
-            bm = self._bm25(terms, 40)
-            vec = self._vector(qvec, 40) if qvec is not None else []
+            bm = self._bm25(terms, 40, allowed)
+            vec = self._vector(qvec, 40, allowed) if qvec is not None else []
             sims = dict(vec)
 
             # Fusion par rang réciproque (RRF).
@@ -198,6 +204,25 @@ class SearchIndex:
                 if len(out) >= k:
                     break
             return out
+
+    def keyword_search(self, query: str, limit: int = 50, allowed: set[int] | None = None) -> list[tuple[int, int, float]]:
+        """Recherche par mots-clés seule (page Recherche) : (passage, document, score)."""
+        with self._lock:
+            return [(cid, self._doc[cid], score) for cid, score in self._bm25(tokenize(query), limit, allowed)]
+
+
+def highlight_spans(text: str, query: str) -> list[tuple[int, int]]:
+    """Positions des mots du texte qui correspondent à la requête (accents et pluriels ignorés)."""
+    terms = set(tokenize(query))
+    spans = []
+    for m in re.finditer(r"[\w][\w\-./]*", text):
+        word = m.group(0).rstrip(".-/")
+        if not word:
+            continue
+        toks = tokenize(word)
+        if toks and (toks[0] in terms or any(t in terms for t in toks)):
+            spans.append((m.start(), m.start() + len(word)))
+    return spans
 
 
 index = SearchIndex()

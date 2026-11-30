@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Thème sombre piloté par la classe .dark sur <html> (réglage Clair / Sombre / Système). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --color-brand-50: #eef3f9;

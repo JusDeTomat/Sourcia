@@ -6,6 +6,7 @@ import ChatPage from './pages/Chat'
 import DocumentsPage from './pages/Documents'
 import StatsPage from './pages/Stats'
 import SettingsPage from './pages/Settings'
+import SearchPage from './pages/Search'
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#/, '') || '/'
@@ -75,6 +76,7 @@ function Root() {
   const convMatch = route.match(/^\/c\/(\d+)/)
   if (route === '/documents') page = <DocumentsPage />
   else if (route === '/stats') page = <StatsPage />
+  else if (route === '/search') page = <SearchPage />
   else if (route === '/settings')
     page = <SettingsPage onSaved={(r) => setConfig((c) => ({ ...c, company_name: r.company_name, llm_enabled: r.llm_enabled }))} />
   else

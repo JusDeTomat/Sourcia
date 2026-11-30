@@ -11,6 +11,7 @@ from .. import rag
 from ..db import SessionLocal, get_db
 from ..models import Conversation, Message, now
 from ..security import require_session
+from .search import Scope, allowed_documents
 
 router = APIRouter(prefix="/api", tags=["chat"], dependencies=[Depends(require_session)])
 log = logging.getLogger("docpme.chat")
@@ -22,6 +23,7 @@ def message_out(m: Message) -> dict:
         "role": m.role,
         "content": m.content,
         "citations": m.citations or [],
+        "scope": m.scope,
         "answered": m.answered,
         "rating": m.rating,
         "rating_comment": m.rating_comment,
@@ -58,6 +60,7 @@ def delete_conversation(conv_id: int, db: Session = Depends(get_db)):
 class AskIn(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     conversation_id: int | None = None
+    scope: Scope | None = None
 
 
 def _sse(event: str, data) -> str:
@@ -74,7 +77,9 @@ async def ask(body: AskIn, request: Request, db: Session = Depends(get_db)):
         db.add(conv)
         db.commit()
     history = [{"role": m.role, "content": m.content} for m in conv.messages][-6:]
-    user_msg = Message(conversation_id=conv.id, role="user", content=question)
+    scope = body.scope if body.scope and not body.scope.empty else None
+    allowed = allowed_documents(db, scope)
+    user_msg = Message(conversation_id=conv.id, role="user", content=question, scope=scope.model_dump() if scope else None)
     db.add(user_msg)
     conv.updated_at = now()
     db.commit()
@@ -87,7 +92,7 @@ async def ask(body: AskIn, request: Request, db: Session = Depends(get_db)):
         try:
             query = await rag.standalone_question(question, history)
             with SessionLocal() as s:
-                retrieval = await rag.retrieve(s, query)
+                retrieval = await rag.retrieve(s, query, allowed)
             if retrieval.relevant and retrieval.sources:
                 sources = retrieval.sources
                 yield _sse("sources", [src.as_dict() for src in sources])
@@ -97,7 +102,7 @@ async def ask(body: AskIn, request: Request, db: Session = Depends(get_db)):
                     if await request.is_disconnected():
                         break
             else:
-                answer = rag.NOT_FOUND
+                answer = rag.NOT_FOUND if allowed is None else "Je n'ai pas trouvé cette information dans les documents sélectionnés."
                 yield _sse("token", answer)
         except Exception:  # noqa: BLE001
             log.exception("Erreur pendant la génération")

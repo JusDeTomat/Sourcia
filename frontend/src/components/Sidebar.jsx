@@ -1,4 +1,4 @@
-import { BarChart3, FileText, MessageSquarePlus, Settings, Trash2 } from 'lucide-react'
+import { BarChart3, FileText, MessageSquarePlus, Search, Settings, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import { cx, Logo } from './ui'
 
@@ -72,6 +72,7 @@ export default function Sidebar({ route, config, conversations, onChanged }) {
       </nav>
 
       <div className="space-y-0.5 border-t border-zinc-200 p-3">
+        <NavLink href="#/search" active={route === '/search'} icon={Search}>Recherche</NavLink>
         <NavLink href="#/documents" active={route === '/documents'} icon={FileText}>Documents</NavLink>
         <NavLink href="#/stats" active={route === '/stats'} icon={BarChart3}>Statistiques</NavLink>
         <NavLink href="#/settings" active={route === '/settings'} icon={Settings}>Réglages</NavLink>

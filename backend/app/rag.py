@@ -85,10 +85,10 @@ async def standalone_question(question: str, history: list[dict]) -> str:
         return f"{last_user} {question}"
 
 
-async def retrieve(db: Session, query: str) -> Retrieval:
+async def retrieve(db: Session, query: str, allowed: set[int] | None = None) -> Retrieval:
     s = get_settings()
     qvec = await llm.embed_query(query)
-    hits = index.search(query, qvec, k=s.top_k)
+    hits = index.search(query, qvec, k=s.top_k, allowed=allowed)
     result = Retrieval(query=query)
     if not hits:
         return result

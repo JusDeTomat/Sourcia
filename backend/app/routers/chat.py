@@ -62,13 +62,13 @@ def delete_conversation(conv_id: int, db: Session = Depends(get_db)):
 @router.get("/conversations/{conv_id}/export.md")
 def export_markdown(conv_id: int, db: Session = Depends(get_db)):
     conv = _conversation(db, conv_id)
-    return Response(export.to_markdown(conv, get_settings().company_name), media_type="text/markdown; charset=utf-8")
+    return Response(export.to_markdown(conv, get_settings().company_name or t("default_company")), media_type="text/markdown; charset=utf-8")
 
 
 @router.get("/conversations/{conv_id}/export.pdf")
 def export_pdf(conv_id: int, db: Session = Depends(get_db)):
     conv = _conversation(db, conv_id)
-    return Response(export.to_pdf(conv, get_settings().company_name), media_type="application/pdf")
+    return Response(export.to_pdf(conv, get_settings().company_name or t("default_company")), media_type="application/pdf")
 
 
 class RenameIn(BaseModel):

@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     desktop_token: str = ""  # token that opens the window, generated at every launch
     encryption_key: str = ""  # generated and kept in data_dir when not provided
 
-    company_name: str = "My company"
+    company_name: str = ""  # empty until set in Settings: "your company" in the current language
     language: str = "en"  # "en" or "fr": interface and answers
 
     # Language model: any OpenAI-compatible API (Mistral, Scaleway, Ollama...).

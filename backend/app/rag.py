@@ -103,7 +103,7 @@ def build_messages(question: str, history: list[dict], sources: list[Source]) ->
     s = get_settings()
     extracts = "\n\n".join(f"[{src.n}] {src.label}\n{src.text}" for src in sources)
     messages = [
-        {"role": "system", "content": t("system_prompt", company=s.company_name, not_found=t("not_found"))}
+        {"role": "system", "content": t("system_prompt", company=s.company_name or t("default_company"), not_found=t("not_found"))}
     ]
     for m in history[-6:]:
         messages.append({"role": m["role"], "content": m["content"][:1500]})

@@ -185,7 +185,7 @@ export default function SettingsPage({ onSaved }) {
       <form onSubmit={submit} className="space-y-4">
         <section className="grid gap-4 rounded-xl border border-zinc-200 p-5 sm:grid-cols-2 dark:border-zinc-800">
           <Field label={t('settings.company')}>
-            <Input value={form.company_name} onChange={set('company_name')} required maxLength={120} />
+            <Input value={form.company_name} onChange={set('company_name')} placeholder={t('settings.company_placeholder')} required maxLength={120} />
           </Field>
           <Field label={t('settings.language')} hint={t('settings.language_hint')}>
             <select className={inputClass} value={form.language} onChange={set('language')}>

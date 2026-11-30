@@ -14,7 +14,7 @@ def test_launch_token():
     assert c.get("/api/app").status_code == 401
     assert c.get("/api/open?token=mauvais").status_code == 401
     assert c.get("/api/open?token=jeton-de-test", follow_redirects=False).status_code == 303
-    assert c.get("/api/app").json()["company_name"]
+    assert c.get("/api/app").json()["version"]
 
 
 def test_foreign_host_rejected(admin):

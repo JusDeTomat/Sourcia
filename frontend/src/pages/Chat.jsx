@@ -366,7 +366,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
             {t('chat.heading')}
           </h1>
           <p className="mb-8 text-center text-sm text-zinc-500">
-            {t('chat.subheading', { company: config.company_name })}
+            {t('chat.subheading', { company: config.company_name || t('chat.your_company') })}
           </p>
           <Composer onSend={send} streaming={streaming} large scope={scope} onScope={setScope} />
           <Disclaimer llm={config.llm_enabled} />

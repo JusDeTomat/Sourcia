@@ -1,115 +1,134 @@
 # DocPME
 
-Logiciel de bureau qui répond aux questions des salariés d'une PME à partir des documents internes de
-l'entreprise, en citant toujours ses sources. Tout reste sur l'ordinateur : documents, index et historique.
+**English** · [Français](README.fr.md)
 
-- **Vérifiable** : chaque réponse cite ses passages ; un clic montre le passage surligné dans le document.
-- **Honnête** : si l'information n'est pas dans les documents, DocPME le dit au lieu d'inventer.
-- **Privé** : rien n'est envoyé ailleurs, sauf les passages utiles au service d'IA choisi (européen ou local),
-  et aucun en mode recherche.
+DocPME is a desktop app that answers employees' questions from a company's internal documents, and always
+cites its sources. Everything stays on the computer: documents, index and history.
 
-## Fonctionnalités
+- **Verifiable**: every answer cites its passages; one click shows the passage highlighted in the document.
+- **Honest**: when the information is not in the documents, DocPME says so instead of making something up.
+- **Private**: nothing leaves the computer, except the passages sent to the AI service you chose (European or
+  local), and nothing at all in search mode.
 
-- **Dossiers synchronisés** : suivez un dossier de l'ordinateur (ou un dossier partagé monté) ; les fichiers
-  ajoutés, modifiés ou supprimés sont pris en compte automatiquement.
-- **Import ponctuel** : boîte de dialogue ou glisser-déposer ; une copie chiffrée est gardée.
-- **Questions en français** avec réponse en flux, citations `[n]` cliquables et refus sans source.
-- **Filtre de sources** : limiter une question à des dossiers ou documents précis.
-- **Aperçu intégré** : page PDF avec le passage cité surligné, texte des autres formats.
-- **Recherche plein texte** instantanée, sans IA, avec mots surlignés.
-- **Historique** : conversations épinglées, renommées, filtrées ; questions de suivi.
-- **Export** d'une conversation en PDF ou Markdown, copie d'une réponse avec ses sources.
-- **Statistiques** : questions, taux de réponse, avis, questions sans réponse, documents les plus cités, export CSV.
-- **Confort** : palette de commandes `⌘K`, raccourcis, thème clair / sombre / système, menu natif,
-  fenêtre mémorisée.
+![Answer with its source highlighted in the preview](docs/screenshots/en-answer-preview.jpg)
 
-Formats pris en charge : PDF (texte), DOCX, XLSX, TXT, Markdown — 50 Mo maximum par fichier.
+## Features
 
-### Raccourcis
+- **Synced folders**: sync a folder of the computer (or a mounted shared drive); added, changed or deleted
+  files are picked up automatically.
+- **One-off import**: file dialog or drag and drop; an encrypted copy is kept.
+- **Questions in plain language**, streamed answers, clickable `[n]` citations, refusal when there is no source.
+- **Source filter**: restrict a question to specific folders or documents.
+- **Built-in preview**: PDF page with the cited passage highlighted, full text for other formats.
+- **Instant full-text search**, without AI, with highlighted words.
+- **History**: pinned, renamed and filtered conversations; follow-up questions.
+- **Export** a conversation to PDF or Markdown, copy an answer with its sources.
+- **Statistics**: questions, answer rate, ratings, unanswered questions, most cited documents, CSV export.
+- **Comfort**: `⌘K` command palette, keyboard shortcuts, light / dark / system theme, native menu,
+  remembered window size.
+- **English and French**: interface and answers, chosen in Settings.
 
-| Raccourci | Action |
+Supported formats: PDF (with text), DOCX, XLSX, TXT, Markdown — up to 50 MB per file.
+
+| Synced folders | Full-text search |
 |---|---|
-| `⌘K` | Aller à… (question, document, conversation, action) |
-| `⌘N` | Nouvelle question |
-| `⌘F` | Recherche dans les documents |
+| ![Documents page with a synced folder](docs/screenshots/en-documents.jpg) | ![Search results with highlighted words](docs/screenshots/en-search.jpg) |
+
+| Command palette | Dark theme |
+|---|---|
+| ![Command palette](docs/screenshots/en-palette.jpg) | ![Dark theme with a text preview](docs/screenshots/en-dark.jpg) |
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `⌘K` | Go to… (question, document, conversation, action) |
+| `⌘N` | New question |
+| `⌘F` | Search the documents |
 | `⌘D` | Documents |
-| `⌘,` | Réglages |
+| `⌘,` | Settings |
 
-Sous Windows et Linux, remplacez `⌘` par `Ctrl`.
+On Windows and Linux, use `Ctrl` instead of `⌘`.
 
-## Intelligence artificielle
+## Artificial intelligence
 
-Dans **Réglages**, choisissez :
+![Settings](docs/screenshots/en-settings.jpg)
 
-- **Aucun — mode recherche** : DocPME affiche les passages pertinents, rien ne sort de l'ordinateur.
-- **Mistral AI** (France) ou **Scaleway** (Paris) : clé API à coller, stockée chiffrée.
-- **Ollama** : modèle exécuté sur l'ordinateur (`ollama pull mistral-small3.2` et `ollama pull bge-m3`).
-- **Autre service compatible OpenAI**.
+In **Settings**, choose:
 
-Le bouton **Tester la connexion** vérifie la clé et les modèles. Le modèle d'embeddings (facultatif) ajoute
-la recherche par le sens à la recherche par mots-clés ; le changer relance l'indexation.
+- **None — search mode**: DocPME shows the relevant passages, nothing leaves the computer.
+- **Mistral AI** (France) or **Scaleway** (Paris): paste an API key, stored encrypted.
+- **Ollama**: a model running on the computer (`ollama pull mistral-small3.2` and `ollama pull bge-m3`).
+- **Another OpenAI-compatible service**.
 
-## Installer et construire
+**Test the connection** checks the key and the models. The embedding model (optional) adds search by meaning
+to keyword search; changing it reindexes the documents.
 
-Prérequis : Python 3.12 et Node 20 (ou `uv`).
+## Install and build
+
+Requirements: Python 3.12 and Node 20 (or `uv`).
 
 ```bash
 ./desktop/build.sh            # macOS → dist/DocPME.app, Linux → dist/DocPME/
 ```
 
-Sous Windows : `powershell desktop\build.ps1` → `dist\DocPME\DocPME.exe`. Chaque système se construit sur
-lui-même. L'application n'est pas signée : au premier lancement sur macOS, faites clic droit → Ouvrir.
+On Windows: `powershell desktop\build.ps1` → `dist\DocPME\DocPME.exe`. Each system builds its own version.
+The app is not signed: on macOS, the first time, right-click the app → Open.
 
-Les données sont dans :
+Data location:
 
-| Système | Dossier |
+| System | Folder |
 |---|---|
 | macOS | `~/Library/Application Support/DocPME` |
 | Windows | `%APPDATA%\DocPME` |
 | Linux | `~/.local/share/DocPME` |
 
-Réglages → À propos → **Afficher le dossier des données** l'ouvre directement. Pour sauvegarder DocPME,
-copiez ce dossier (il contient la clé de chiffrement des copies importées).
+Settings → About → **Show the data folder** opens it. To back up DocPME, copy this folder (it holds the
+encryption key of the imported copies).
 
-## Développer
+## Development
 
 ```bash
 cd backend && python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-cd ../frontend && npm install && npm run build      # interface compilée dans backend/static
+cd ../frontend && npm install && npm run build      # interface built into backend/static
 cd .. && backend/.venv/bin/python desktop/docpme_desktop.py
 ```
 
-Tests : `cd backend && .venv/bin/python -m pytest`.
+Tests: `cd backend && .venv/bin/python -m pytest`.
 
-Pour travailler l'interface dans un navigateur : lancez le serveur avec un jeton fixe, ouvrez
-`http://127.0.0.1:8000/api/open?token=dev`, et `npm run dev` dans `frontend/` pour le rechargement à chaud.
+To work on the interface in a browser, start the server with a fixed token, open
+`http://127.0.0.1:8000/api/open?token=dev`, and run `npm run dev` in `frontend/` for hot reload:
 
 ```bash
 cd backend && DOCPME_DESKTOP_TOKEN=dev DOCPME_DATA_DIR=./data .venv/bin/uvicorn app.main:app --host 127.0.0.1
 ```
 
-Jeu de test de qualité (colonnes `question;attendu`, mots-clés séparés par `|` ou `REFUS`) :
+Quality test set (`question;expected` columns, keywords separated by `|`, or `REFUSAL`):
 
 ```bash
-cd backend && DOCPME_DATA_DIR=~/Library/Application\ Support/DocPME .venv/bin/python -m app.cli eval jeu-de-test.csv
+cd backend && DOCPME_DATA_DIR=~/Library/Application\ Support/DocPME .venv/bin/python -m app.cli eval test-set.csv
 ```
+
+Translations live in `frontend/src/i18n/` (interface) and `backend/app/i18n.py` (answers, AI prompts, errors,
+native menu). English is the reference: add a key there first.
 
 ## Architecture
 
 ```
-desktop/docpme_desktop.py   lanceur : serveur local + fenêtre native (pywebview), menu, boîtes de dialogue
+desktop/docpme_desktop.py   launcher: local server + native window (pywebview), menu, file dialogs
 backend/app
-├── main.py                 application FastAPI, protections (hôte local, en-tête anti-CSRF)
-├── sync.py                 synchronisation des dossiers suivis
-├── storage.py              lecture des documents (copie chiffrée ou fichier d'origine)
-├── ingest/                 extraction (PyMuPDF, python-docx, openpyxl), découpage, indexation en tâche de fond
-├── search.py               recherche hybride BM25 + vecteurs, fusion RRF, surlignage
-├── rag.py                  reformulation, recherche, génération sourcée, refus
-├── export.py               export PDF / Markdown
-└── routers/                documents, dossiers, recherche, aperçu, conversations, statistiques, réglages
-frontend/src                React + Tailwind
+├── main.py                 FastAPI app, protections (local host only, anti-CSRF header)
+├── i18n.py                 user-facing text in English and French
+├── sync.py                 synced folders
+├── storage.py              reading documents (encrypted copy or original file)
+├── ingest/                 extraction (PyMuPDF, python-docx, openpyxl), chunking, background indexing
+├── search.py               hybrid search BM25 + vectors, RRF fusion, highlighting
+├── rag.py                  follow-up rewriting, retrieval, grounded generation, refusal
+├── export.py               PDF / Markdown export
+└── routers/                documents, folders, search, preview, conversations, statistics, settings
+frontend/src                React + Tailwind, translations in i18n/
 ```
 
-Sécurité : le serveur n'écoute que sur `127.0.0.1`, sur un port aléatoire ; la fenêtre s'ouvre avec un jeton
-généré à chaque lancement ; toute requête adressée à un autre nom d'hôte est refusée ; les copies importées et
-la clé API sont chiffrées.
+Security: the server only listens on `127.0.0.1`, on a random port; the window opens with a token generated at
+every launch; any request addressed to another host name is refused; imported copies and the API key are
+encrypted.

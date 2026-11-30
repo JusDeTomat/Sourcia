@@ -1,0 +1,89 @@
+# DocPME
+
+[English](README.md) · **Français**
+
+DocPME est un logiciel de bureau qui répond aux questions des salariés d'une PME à partir des documents
+internes de l'entreprise, en citant toujours ses sources. Tout reste sur l'ordinateur : documents, index et
+historique.
+
+- **Vérifiable** : chaque réponse cite ses passages ; un clic montre le passage surligné dans le document.
+- **Honnête** : si l'information n'est pas dans les documents, DocPME le dit au lieu d'inventer.
+- **Privé** : rien ne sort de l'ordinateur, sauf les passages envoyés au service d'IA choisi (européen ou
+  local), et rien du tout en mode recherche.
+
+![Réponse avec sa source surlignée dans l'aperçu](docs/screenshots/fr-answer-preview.jpg)
+
+## Fonctionnalités
+
+- **Dossiers synchronisés** : suivez un dossier de l'ordinateur (ou un dossier partagé monté) ; les fichiers
+  ajoutés, modifiés ou supprimés sont pris en compte automatiquement.
+- **Import ponctuel** : boîte de dialogue ou glisser-déposer ; une copie chiffrée est gardée.
+- **Questions en langage courant**, réponses en flux, citations `[n]` cliquables, refus sans source.
+- **Filtre de sources** : limiter une question à des dossiers ou documents précis.
+- **Aperçu intégré** : page PDF avec le passage cité surligné, texte complet des autres formats.
+- **Recherche plein texte** instantanée, sans IA, avec mots surlignés.
+- **Historique** : conversations épinglées, renommées, filtrées ; questions de suivi.
+- **Export** d'une conversation en PDF ou Markdown, copie d'une réponse avec ses sources.
+- **Statistiques** : questions, taux de réponse, avis, questions sans réponse, documents les plus cités, export CSV.
+- **Confort** : palette de commandes `⌘K`, raccourcis, thème clair / sombre / système, menu natif, fenêtre mémorisée.
+- **Français et anglais** : interface et réponses, au choix dans les Réglages.
+
+Formats pris en charge : PDF (avec texte), DOCX, XLSX, TXT, Markdown — 50 Mo maximum par fichier.
+
+| Dossiers synchronisés | Réglages |
+|---|---|
+| ![Page Documents avec un dossier synchronisé](docs/screenshots/fr-documents.jpg) | ![Réglages](docs/screenshots/fr-settings.jpg) |
+
+D'autres captures (recherche, palette `⌘K`, thème sombre) sont dans le [README anglais](README.md).
+
+### Raccourcis
+
+| Raccourci | Action |
+|---|---|
+| `⌘K` | Aller à… (question, document, conversation, action) |
+| `⌘N` | Nouvelle question |
+| `⌘F` | Recherche dans les documents |
+| `⌘D` | Documents |
+| `⌘,` | Réglages |
+
+Sous Windows et Linux, remplacez `⌘` par `Ctrl`.
+
+## Intelligence artificielle
+
+Dans **Réglages**, choisissez :
+
+- **Aucun — mode recherche** : DocPME affiche les passages pertinents, rien ne sort de l'ordinateur.
+- **Mistral AI** (France) ou **Scaleway** (Paris) : clé API à coller, stockée chiffrée.
+- **Ollama** : modèle exécuté sur l'ordinateur (`ollama pull mistral-small3.2` et `ollama pull bge-m3`).
+- **Autre service compatible OpenAI**.
+
+**Tester la connexion** vérifie la clé et les modèles. Le modèle d'embeddings (facultatif) ajoute la recherche
+par le sens à la recherche par mots-clés ; le changer relance l'indexation.
+
+## Installer et construire
+
+Prérequis : Python 3.12 et Node 20 (ou `uv`).
+
+```bash
+./desktop/build.sh            # macOS → dist/DocPME.app, Linux → dist/DocPME/
+```
+
+Sous Windows : `powershell desktop\build.ps1` → `dist\DocPME\DocPME.exe`. Chaque système construit sa propre
+version. L'application n'est pas signée : au premier lancement sur macOS, faites clic droit → Ouvrir.
+
+Emplacement des données :
+
+| Système | Dossier |
+|---|---|
+| macOS | `~/Library/Application Support/DocPME` |
+| Windows | `%APPDATA%\DocPME` |
+| Linux | `~/.local/share/DocPME` |
+
+Réglages → À propos → **Afficher le dossier des données** l'ouvre directement. Pour sauvegarder DocPME,
+copiez ce dossier (il contient la clé de chiffrement des copies importées).
+
+## Développement
+
+Le code, les commentaires et les messages de commit sont en anglais ; voir la section
+[Development](README.md#development) du README anglais. Les traductions françaises se trouvent dans
+`frontend/src/i18n/fr.js` (interface) et `backend/app/i18n.py` (réponses, consignes de l'IA, erreurs, menu natif).

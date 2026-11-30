@@ -11,7 +11,7 @@ def now() -> datetime:
 
 
 class Folder(Base):
-    """Dossier de l'ordinateur synchronisé : ses fichiers sont indexés et suivis automatiquement."""
+    """Synced folder on the computer: its files are indexed and tracked automatically."""
 
     __tablename__ = "folders"
 
@@ -27,11 +27,11 @@ class Document(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(512))
-    folder: Mapped[str] = mapped_column(String(1024), default="")  # chemin d'affichage
+    folder: Mapped[str] = mapped_column(String(1024), default="")  # display path
     extension: Mapped[str] = mapped_column(String(10))
     size: Mapped[int] = mapped_column(Integer, default=0)
     sha256: Mapped[str] = mapped_column(String(64))
-    # Document importé : copie chiffrée dans data_dir/files. Document synchronisé : lu à sa place d'origine.
+    # Imported document: encrypted copy in data_dir/files. Synced document: read where it lives.
     storage_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_path: Mapped[str | None] = mapped_column(String(2048), nullable=True, index=True)
     source_folder_id: Mapped[int | None] = mapped_column(
@@ -72,7 +72,7 @@ class Conversation(Base):
     __tablename__ = "conversations"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    title: Mapped[str] = mapped_column(String(255), default="Nouvelle question")
+    title: Mapped[str] = mapped_column(String(255), default="New question")
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -90,9 +90,9 @@ class Message(Base):
     role: Mapped[str] = mapped_column(String(20))  # user | assistant
     content: Mapped[str] = mapped_column(Text, default="")
     citations: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    scope: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # filtre de la question
+    scope: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # question scope
     answered: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1 utile, -1 pas utile
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1 useful, -1 not useful
     rating_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)

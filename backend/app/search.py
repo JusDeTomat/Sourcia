@@ -1,7 +1,7 @@
-"""Recherche hybride : BM25 (mots-clés, références exactes) + similarité vectorielle, fusionnées par RRF.
+"""Hybrid search: BM25 (keywords, exact references) + vector similarity, merged with reciprocal rank fusion.
 
-L'index est tenu en mémoire et reconstruit au démarrage depuis la base. Avec une instance par client
-et jusqu'à 5 000 documents, cela reste léger (quelques dizaines de milliers de passages).
+The index lives in memory and is rebuilt from the database at startup. With up to 5,000 documents this stays
+light (a few tens of thousands of passages).
 """
 
 import math
@@ -14,14 +14,8 @@ from dataclasses import dataclass
 import numpy as np
 from sqlalchemy.orm import Session
 
+from .i18n import STOPWORDS, SUFFIXES
 from .models import Chunk
-
-STOPWORDS = set(
-    """a ai au aux avec c ce ces cet cette d dans de des du elle en est et etre il ils j je l la le les
-    leur leurs lui m ma mais me mes moi mon n ne nos notre nous on ou par pas pour qu que quel quelle
-    quelles quels qui s sa sans se ses son sont sur t ta te tes toi ton tu un une vos votre vous y
-    comment combien quoi quand dois doit peut peux faut faire fait est-ce the of and to in is""".split()
-)
 
 TOKEN_RE = re.compile(r"[a-z0-9]+(?:[-_./][a-z0-9]+)*")
 
@@ -34,7 +28,7 @@ def normalize(text: str) -> str:
 def _stem(word: str) -> str:
     if word.isdigit() or len(word) <= 4:
         return word
-    for suffix in ("ements", "ement", "ations", "ation", "euses", "euse", "eurs", "eur", "ees", "es", "s", "x", "e"):
+    for suffix in SUFFIXES:
         if word.endswith(suffix) and len(word) - len(suffix) >= 4:
             return word[: -len(suffix)]
     return word
@@ -46,7 +40,7 @@ def tokenize(text: str) -> list[str]:
         if tok in STOPWORDS:
             continue
         if any(c in tok for c in "-_./"):
-            # Référence composée (AB-1234) : on garde la forme complète et ses parties.
+            # Compound reference (AB-1234): keep the full form and its parts.
             tokens.append(tok)
             tokens.extend(_stem(p) for p in re.split(r"[-_./]", tok) if p and p not in STOPWORDS)
         else:
@@ -59,7 +53,7 @@ class Hit:
     chunk_id: int
     document_id: int
     score: float
-    keyword_coverage: float  # part des termes de la question présents dans le passage
+    keyword_coverage: float  # share of the query terms found in the passage
     similarity: float | None
 
 
@@ -77,7 +71,7 @@ class SearchIndex:
         self._matrix_ids: list[int] = []
         self._dirty = True
 
-    # --- Mise à jour ---------------------------------------------------------------
+    # --- Updates --------------------------------------------------------------------
 
     def load(self, db: Session) -> None:
         with self._lock:
@@ -123,7 +117,7 @@ class SearchIndex:
     def size(self) -> int:
         return len(self._tf)
 
-    # --- Recherche ----------------------------------------------------------------
+    # --- Search ---------------------------------------------------------------------
 
     def _bm25(self, terms: list[str], limit: int, allowed: set[int] | None = None) -> list[tuple[int, float]]:
         n = len(self._tf)
@@ -136,7 +130,7 @@ class SearchIndex:
             if not post:
                 continue
             idf = math.log(1 + (n - len(post) + 0.5) / (len(post) + 0.5))
-            # Les références composées (codes produit) pèsent davantage.
+            # Compound references (product codes) weigh more.
             boost = 2.0 if any(c in term for c in "-_./") or any(ch.isdigit() for ch in term) else 1.0
             for cid in post:
                 if allowed is not None and self._doc[cid] not in allowed:
@@ -164,7 +158,7 @@ class SearchIndex:
         return [(self._matrix_ids[i], float(sims[i])) for i in top]
 
     def search(self, query: str, qvec: np.ndarray | None = None, k: int = 6, allowed: set[int] | None = None) -> list[Hit]:
-        """`allowed` limite la recherche à certains documents (filtre de la question)."""
+        """`allowed` restricts the search to some documents (question scope)."""
         with self._lock:
             terms = tokenize(query)
             unique_terms = set(terms)
@@ -172,7 +166,7 @@ class SearchIndex:
             vec = self._vector(qvec, 40, allowed) if qvec is not None else []
             sims = dict(vec)
 
-            # Fusion par rang réciproque (RRF).
+            # Reciprocal rank fusion (RRF).
             fused: dict[int, float] = {}
             for rank, (cid, _) in enumerate(bm):
                 fused[cid] = fused.get(cid, 0.0) + 1 / (60 + rank)
@@ -187,8 +181,8 @@ class SearchIndex:
                 coverage = sum(1 for t in unique_terms if t in tf) / max(len(unique_terms), 1)
                 hits.append(Hit(cid, self._doc[cid], score, coverage, sims.get(cid)))
 
-            # Reclassement léger : on favorise les passages qui couvrent le plus de termes de la question,
-            # puis on limite à 3 passages par document pour diversifier les sources.
+            # Light reranking: favour passages covering most query terms,
+            # then keep at most 3 passages per document to diversify sources.
             hits.sort(key=lambda h: -(h.score * (1 + h.keyword_coverage)))
             per_doc: Counter = Counter()
             out = []
@@ -202,13 +196,13 @@ class SearchIndex:
             return out
 
     def keyword_search(self, query: str, limit: int = 50, allowed: set[int] | None = None) -> list[tuple[int, int, float]]:
-        """Recherche par mots-clés seule (page Recherche) : (passage, document, score)."""
+        """Keyword-only search (Search page): (passage, document, score)."""
         with self._lock:
             return [(cid, self._doc[cid], score) for cid, score in self._bm25(tokenize(query), limit, allowed)]
 
 
 def highlight_spans(text: str, query: str) -> list[tuple[int, int]]:
-    """Positions des mots du texte qui correspondent à la requête (accents et pluriels ignorés)."""
+    """Positions of the words matching the query (accents and plurals ignored)."""
     terms = set(tokenize(query))
     spans = []
     for m in re.finditer(r"[\w][\w\-./]*", text):

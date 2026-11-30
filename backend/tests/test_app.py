@@ -23,8 +23,8 @@ def _pdf(pages: list[str]) -> bytes:
 
 def _docx() -> bytes:
     d = docx.Document()
-    d.add_heading("Congés payés", level=1)
-    d.add_paragraph("Pour poser un congé, remplissez le formulaire dans l'intranet au moins 15 jours avant.")
+    d.add_heading("Paid leave", level=1)
+    d.add_paragraph("To request leave, fill in the form on the intranet at least 15 days in advance.")
     buf = io.BytesIO()
     d.save(buf)
     return buf.getvalue()
@@ -33,10 +33,10 @@ def _docx() -> bytes:
 def _xlsx() -> bytes:
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "Tarifs"
-    ws.append(["Code", "Produit", "Prix HT", "Délai de livraison"])
-    ws.append(["GX-4410", "Pompe gamme X", 1290, "10 jours ouvrés"])
-    ws.append(["GY-2001", "Pompe gamme Y", 990, "3 semaines"])
+    ws.title = "Prices"
+    ws.append(["Code", "Product", "Price", "Delivery time"])
+    ws.append(["GX-4410", "Pump range X", 1290, "10 working days"])
+    ws.append(["GY-2001", "Pump range Y", 990, "3 weeks"])
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -51,10 +51,11 @@ def _wait_ready(client, n: int):
     raise AssertionError(docs)
 
 
-def _ask(client, question: str, conversation_id=None) -> dict:
+def _ask(client, question: str, conversation_id=None, scope=None) -> dict:
     events = {}
     tokens = ""
-    with client.stream("POST", "/api/chat", json={"question": question, "conversation_id": conversation_id}, headers=H) as r:
+    body = {"question": question, "conversation_id": conversation_id, "scope": scope}
+    with client.stream("POST", "/api/chat", json=body, headers=H) as r:
         assert r.status_code == 200
         event = None
         for line in r.iter_lines():
@@ -70,15 +71,15 @@ def _ask(client, question: str, conversation_id=None) -> dict:
     return events
 
 
-# --- Unitaires ---------------------------------------------------------------------
+# --- Units ---------------------------------------------------------------------------
 
 def test_tokenize_keeps_product_codes():
-    toks = tokenize("Quel est le délai pour la référence GX-4410 ?")
-    assert "gx-4410" in toks and "4410" in toks and "delai" in toks and "le" not in toks
+    toks = tokenize("What is the delivery time for reference GX-4410?")
+    assert "gx-4410" in toks and "4410" in toks and "delivery" in toks and "the" not in toks
 
 
 def test_chunk_sizes():
-    blocks = [Block(("Phrase de test numéro %d. " % i) * 20, page=i // 3 + 1) for i in range(40)]
+    blocks = [Block(("Test sentence number %d. " % i) * 20, page=i // 3 + 1) for i in range(40)]
     passages = chunk(blocks)
     assert len(passages) > 3
     assert all(count_tokens(p.text) <= 900 for p in passages)
@@ -86,14 +87,14 @@ def test_chunk_sizes():
 
 
 def test_extract_formats():
-    blocks, pages = extract(_pdf(["Page un : retours", "Page deux : garantie"]), "pdf")
+    blocks, pages = extract(_pdf(["Page one: returns", "Page two: warranty"]), "pdf")
     assert pages == 2 and {b.page for b in blocks} == {1, 2}
-    assert any("Congés" in (b.section or "") for b in extract(_docx(), "docx")[0])
+    assert any("Paid leave" in (b.section or "") for b in extract(_docx(), "docx")[0])
     rows = extract(_xlsx(), "xlsx")[0]
-    assert any("Code : GX-4410" in b.text and "10 jours" in b.text for b in rows)
+    assert any("Code : GX-4410" in b.text and "10 working days" in b.text for b in rows)
 
 
-# --- Parcours complet --------------------------------------------------------------
+# --- Full flow -------------------------------------------------------------------------
 
 def test_csrf_header_required(admin):
     assert admin.post("/api/documents/import", json={"paths": []}).status_code == 403
@@ -102,88 +103,92 @@ def test_csrf_header_required(admin):
 def test_full_flow(admin):
     c = admin
     pdf = _pdf([
-        "Procédure de retour d'un produit défectueux.\n\nLe client contacte le service après-vente sous 30 jours. "
-        "Le technicien ouvre un ticket de retour et envoie une étiquette prépayée.",
-        "Garantie : tous les produits sont garantis deux ans pièces et main d'œuvre.",
+        "Return procedure for a defective product.\n\nThe customer contacts after-sales service within 30 days. "
+        "The technician opens a return ticket and sends a prepaid shipping label.",
+        "Warranty: all products carry a two-year parts and labour warranty.",
     ])
     files = [
-        ("files", ("retours.pdf", pdf, "application/pdf")),
-        ("files", ("conges.docx", _docx(), "application/octet-stream")),
+        ("files", ("returns.pdf", pdf, "application/pdf")),
+        ("files", ("leave.docx", _docx(), "application/octet-stream")),
         ("files", ("catalogue.xlsx", _xlsx(), "application/octet-stream")),
         ("files", ("photo.png", b"x", "image/png")),
     ]
-    r = c.post("/api/documents/upload", files=files, data={"paths": ["Qualité/retours.pdf", "RH/conges.docx", "catalogue.xlsx", "photo.png"]}, headers=H)
+    paths = ["Quality/returns.pdf", "HR/leave.docx", "catalogue.xlsx", "photo.png"]
+    r = c.post("/api/documents/upload", files=files, data={"paths": paths}, headers=H)
     assert r.status_code == 200, r.text
     assert len(r.json()["created"]) == 3 and r.json()["skipped"] == ["photo.png"]
     docs = _wait_ready(c, 3)
     assert all(d["status"] == "ready" for d in docs), docs
-    assert {d["path"] for d in docs} == {"Qualité/retours.pdf", "RH/conges.docx", "catalogue.xlsx"}
+    assert {d["path"] for d in docs} == {"Quality/returns.pdf", "HR/leave.docx", "catalogue.xlsx"}
 
-    # Réponse sourcée (mode recherche, sans LLM)
-    res = _ask(c, "Quelle est la procédure de retour d'un produit défectueux ?")
+    # Cited answer (search mode, no LLM)
+    res = _ask(c, "What is the return procedure for a defective product?")
     assert res["done"]["answered"] is True
-    assert res["done"]["citations"][0]["document"] == "retours.pdf"
+    assert res["done"]["citations"][0]["document"] == "returns.pdf"
     assert res["done"]["citations"][0]["page"] == 1
 
-    # Référence exacte dans un tableau Excel
-    res = _ask(c, "Délai de livraison GX-4410")
+    # Exact reference in a spreadsheet
+    res = _ask(c, "Delivery time GX-4410")
     assert any(ci["document"] == "catalogue.xlsx" for ci in res["done"]["citations"])
-    assert "10 jours" in res["text"]
+    assert "10 working days" in res["text"]
 
-    # Refus si rien de pertinent
-    res = _ask(c, "Quel est le chiffre d'affaires de la filiale japonaise ?")
+    # Refusal when nothing is relevant
+    res = _ask(c, "What is the revenue of the Japanese subsidiary?")
     assert res["done"]["answered"] is False
-    assert "Je n'ai pas trouvé cette information" in res["text"]
+    assert "I couldn't find this information" in res["text"]
     assert res["done"]["citations"] == []
 
-    # Historique et notation
+    # History and rating
     convs = c.get("/api/conversations").json()
     assert len(convs) == 3
     conv = c.get(f"/api/conversations/{convs[0]['id']}").json()
     msg_id = conv["messages"][-1]["id"]
-    assert c.post(f"/api/messages/{msg_id}/feedback", json={"useful": False, "comment": "à compléter"}, headers=H).status_code == 200
+    feedback = {"useful": False, "comment": "needs more detail"}
+    assert c.post(f"/api/messages/{msg_id}/feedback", json=feedback, headers=H).status_code == 200
 
     stats = c.get("/api/stats").json()
     assert stats["questions"] == 3 and len(stats["unanswered"]) >= 1
-    assert "chiffre d'affaires" in c.get("/api/stats/export/unanswered.csv").text
+    assert stats["unanswered"][0]["reason"] in ("no_answer", "not_useful")
+    assert "Japanese subsidiary" in c.get("/api/stats/export/unanswered.csv").text
 
-    # Suppression : plus de résultat
-    pdf_id = next(d["id"] for d in docs if d["name"] == "retours.pdf")
+    # Deletion: no more results
+    pdf_id = next(d["id"] for d in docs if d["name"] == "returns.pdf")
     assert c.delete(f"/api/documents/{pdf_id}", headers=H).status_code == 200
-    res = _ask(c, "Quelle est la procédure de retour d'un produit défectueux ?")
-    assert all(ci["document"] != "retours.pdf" for ci in res["done"]["citations"])
+    res = _ask(c, "What is the return procedure for a defective product?")
+    assert all(ci["document"] != "returns.pdf" for ci in res["done"]["citations"])
 
 
 def test_llm_answer_with_citations(admin, monkeypatch):
-    """Chemin avec LLM : la réponse est diffusée en flux et seules les sources citées sont gardées."""
+    """With an LLM: the answer is streamed and only the cited sources are kept."""
     from app import llm
     from app.config import get_settings
 
     monkeypatch.setattr(get_settings(), "llm_base_url", "http://llm.test/v1")
 
     async def fake_stream(messages, usage):
-        assert "Extraits des documents" in messages[-1]["content"]
+        assert "Document excerpts" in messages[-1]["content"]
+        assert "in English" in messages[0]["content"]
         usage.update(prompt=120, completion=20)
-        for part in ["Remplissez le formulaire ", "**15 jours** avant [1]."]:
+        for part in ["Fill in the form ", "**15 days** in advance [1]."]:
             yield part
 
     async def fake_complete(messages, max_tokens=200):
-        return "Comment poser un congé ?"
+        return "How do I request leave?"
 
     monkeypatch.setattr(llm, "stream", fake_stream)
     monkeypatch.setattr(llm, "complete", fake_complete)
-    res = _ask(admin, "Comment je pose un congé ?")
+    res = _ask(admin, "How do I request leave?")
     assert res["text"].endswith("[1].")
     assert [ci["n"] for ci in res["done"]["citations"]] == [1]
-    assert res["done"]["citations"][0]["document"] == "conges.docx"
-    # Question de suivi dans le même fil
-    res2 = _ask(admin, "Et combien de jours avant ?", res["meta"]["conversation_id"])
+    assert res["done"]["citations"][0]["document"] == "leave.docx"
+    # Follow-up question in the same thread
+    res2 = _ask(admin, "And how many days before?", res["meta"]["conversation_id"])
     assert res2["meta"]["conversation_id"] == res["meta"]["conversation_id"]
 
 
 def test_preview_and_export(admin):
-    """Aperçu d'un PDF avec le passage surligné, aperçu texte, export Markdown et PDF."""
-    pdf = _pdf(["Consignes d'évacuation : rejoindre le point de rassemblement sur le parking nord."])
+    """PDF preview with the passage highlighted, text preview, Markdown and PDF export."""
+    pdf = _pdf(["Evacuation instructions: go to the assembly point in the north car park."])
     admin.post("/api/documents/upload", files=[("files", ("evacuation.pdf", pdf, "application/pdf"))], headers=H)
     for _ in range(50):
         doc = next((d for d in admin.get("/api/documents").json()["documents"] if d["name"] == "evacuation.pdf"), None)
@@ -193,7 +198,7 @@ def test_preview_and_export(admin):
     p = admin.get(f"/api/documents/{doc['id']}/preview").json()
     assert p["kind"] == "pdf" and p["pages"] == 1
     chunk_id = int(next(iter(p["chunk_pages"])))
-    img = admin.get(f"/api/documents/{doc['id']}/page/1.png", params={"chunk_id": chunk_id, "q": "parking"})
+    img = admin.get(f"/api/documents/{doc['id']}/page/1.png", params={"chunk_id": chunk_id, "q": "car park"})
     assert img.status_code == 200 and img.content[:4] == b"\x89PNG"
     assert admin.get(f"/api/documents/{doc['id']}/page/9.png").status_code == 404
 
@@ -201,16 +206,29 @@ def test_preview_and_export(admin):
     tp = admin.get(f"/api/documents/{xlsx['id']}/preview").json()
     assert tp["kind"] == "text" and "GX-4410" in tp["passages"][0]["text"]
 
-    res = _ask(admin, "Où est le point de rassemblement ?")
+    res = _ask(admin, "Where is the assembly point?")
     conv_id = res["meta"]["conversation_id"]
     md = admin.get(f"/api/conversations/{conv_id}/export.md").text
-    assert md.startswith("# Où est le point de rassemblement") and "evacuation.pdf" in md
+    assert md.startswith("# Where is the assembly point") and "evacuation.pdf" in md
     pdf_out = admin.get(f"/api/conversations/{conv_id}/export.pdf")
     assert pdf_out.content.startswith(b"%PDF")
-    import pymupdf
+    assert "assembly point" in pymupdf.open(stream=pdf_out.content, filetype="pdf")[0].get_text()
 
-    assert "rassemblement" in pymupdf.open(stream=pdf_out.content, filetype="pdf")[0].get_text()
-
-    r = admin.patch(f"/api/conversations/{conv_id}", json={"title": "Évacuation", "pinned": True}, headers=H).json()
-    assert r["title"] == "Évacuation" and r["pinned"]
+    r = admin.patch(f"/api/conversations/{conv_id}", json={"title": "Evacuation", "pinned": True}, headers=H).json()
+    assert r["title"] == "Evacuation" and r["pinned"]
     assert admin.get("/api/conversations").json()[0]["id"] == conv_id
+
+
+def test_french_language(admin, monkeypatch):
+    """Language set to French: accents and French stop words are handled, answers come in French."""
+    from app.config import get_settings
+    from app.i18n import MESSAGES
+
+    monkeypatch.setattr(get_settings(), "language", "fr")
+    toks = tokenize("Quel est le d\u00e9lai de livraison pour la r\u00e9f\u00e9rence GX-4410 ?")
+    assert "gx-4410" in toks and "delai" in toks and "le" not in toks
+
+    res = _ask(admin, "xylophone quantique")
+    assert res["done"]["answered"] is False and res["text"] == MESSAGES["fr"]["not_found"]
+    refused = admin.post("/api/documents/import", json={"paths": []})
+    assert refused.json()["detail"] == MESSAGES["fr"]["request_refused"]

@@ -1,6 +1,6 @@
-"""Tâche de fond d'indexation : un fil d'exécution traite les documents en attente, un par un.
+"""Background indexing: one thread processes pending documents, one at a time.
 
-L'état est stocké en base (statut du document), donc rien n'est perdu en cas de redémarrage.
+The state lives in the database (document status), so nothing is lost on restart.
 """
 
 import logging
@@ -11,6 +11,7 @@ import numpy as np
 from .. import llm, storage
 from ..config import get_settings
 from ..db import SessionLocal
+from ..i18n import t
 from ..models import Chunk, Document, now
 from ..search import index
 from .chunk import chunk
@@ -38,17 +39,17 @@ def process(doc_id: int) -> None:
             blocks, pages = extract(data, doc.extension)
             passages = chunk(blocks)
             if not passages:
-                raise ExtractionError("Aucun texte exploitable.")
+                raise ExtractionError(t("no_usable_text"))
             vectors: list[np.ndarray | None] = [None] * len(passages)
             if s.embeddings_enabled:
                 try:
                     vectors = llm.embed_sync([p.text for p in passages])
                 except Exception as exc:  # noqa: BLE001
-                    raise ExtractionError("Service d'embeddings indisponible, réessayez plus tard.") from exc
+                    raise ExtractionError(t("embeddings_unavailable")) from exc
 
             db.refresh(doc)
             if doc.sha256 != version:
-                return  # remplacé pendant l'indexation : la nouvelle version est déjà en attente
+                return  # replaced while indexing: the new version is already pending
             index.remove_document(doc.id)
             db.query(Chunk).filter_by(document_id=doc.id).delete()
             chunks = [
@@ -67,13 +68,13 @@ def process(doc_id: int) -> None:
             doc.status, doc.error, doc.updated_at = "ready", None, now()
             db.commit()
             index.add_document(chunks)
-            log.info("Indexé : %s (%d passages)", doc.path, len(chunks))
+            log.info("Indexed %s (%d passages)", doc.path, len(chunks))
         except (ExtractionError, storage.MissingFile) as exc:
             doc.status, doc.error, doc.updated_at = "error", str(exc), now()
             db.commit()
         except Exception:  # noqa: BLE001
-            log.exception("Erreur d'indexation %s", doc_id)
-            doc.status, doc.error, doc.updated_at = "error", "Erreur inattendue pendant l'indexation.", now()
+            log.exception("Indexing error %s", doc_id)
+            doc.status, doc.error, doc.updated_at = "error", t("indexing_error"), now()
             db.commit()
 
 

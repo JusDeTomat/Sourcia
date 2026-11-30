@@ -1,4 +1,4 @@
-"""Accès à la fenêtre, protection de l'hôte, import depuis le disque."""
+"""Window access, host protection, import from disk."""
 
 import time
 
@@ -24,21 +24,21 @@ def test_foreign_host_rejected(admin):
 
 
 def test_import_folder(admin, tmp_path):
-    folder = tmp_path / "Procédures"
-    (folder / "sous-dossier").mkdir(parents=True)
-    (folder / "accueil.md").write_text("# Accueil\n\nLe badge d'accès se retire à l'accueil le premier jour.")
-    (folder / "sous-dossier" / "note.txt").write_text("Le parking visiteurs est au niveau -1.")
+    folder = tmp_path / "Procedures"
+    (folder / "subfolder").mkdir(parents=True)
+    (folder / "welcome.md").write_text("# Welcome\n\nPick up your access badge at reception on your first day.")
+    (folder / "subfolder" / "note.txt").write_text("Visitor parking is on level -1.")
     (folder / "image.png").write_bytes(b"x")
-    (folder / ".cache").write_text("caché")
+    (folder / ".cache").write_text("hidden")
     r = admin.post("/api/documents/import", json={"paths": [str(folder)]}, headers=H)
     assert r.status_code == 200, r.text
-    assert sorted(r.json()["created"]) == ["accueil.md", "note.txt"]
+    assert sorted(r.json()["created"]) == ["note.txt", "welcome.md"]
     assert r.json()["skipped"] == ["image.png"]
     for _ in range(50):
         docs = {d["path"]: d for d in admin.get("/api/documents").json()["documents"]}
-        if docs.get("Procédures/sous-dossier/note.txt", {}).get("status") == "ready":
+        if all(docs.get(k, {}).get("status") == "ready" for k in ("Procedures/subfolder/note.txt", "Procedures/welcome.md")):
             break
         time.sleep(0.1)
-    assert docs["Procédures/accueil.md"]["status"] == "ready"
+    assert docs["Procedures/welcome.md"]["status"] == "ready"
     r = admin.post("/api/documents/import", json={"paths": [str(folder)]}, headers=H)
-    assert sorted(r.json()["unchanged"]) == ["accueil.md", "note.txt"]
+    assert sorted(r.json()["unchanged"]) == ["note.txt", "welcome.md"]

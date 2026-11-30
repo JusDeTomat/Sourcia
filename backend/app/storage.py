@@ -1,7 +1,7 @@
-"""Lecture et stockage du contenu des documents.
+"""Reading and storing document contents.
 
-- Document importé : copie chiffrée dans data_dir/files (le fichier d'origine peut disparaître).
-- Document synchronisé : lu directement à son emplacement sur l'ordinateur.
+- Imported document: encrypted copy in data_dir/files (the original file may disappear).
+- Synced document: read directly where it lives on the computer.
 """
 
 import os
@@ -12,6 +12,7 @@ import uuid
 from pathlib import Path
 
 from .config import get_settings
+from .i18n import t
 from .models import Document
 from .security import decrypt, encrypt
 
@@ -35,11 +36,11 @@ def read(doc: Document) -> bytes:
     if doc.source_path:
         path = Path(doc.source_path)
         if not path.is_file():
-            raise MissingFile(f"Fichier introuvable : {doc.source_path}")
+            raise MissingFile(t("file_missing", path=doc.source_path))
         return path.read_bytes()
     path = get_settings().files_dir / (doc.storage_key or "")
     if not doc.storage_key or not path.exists():
-        raise MissingFile("Copie du document introuvable.")
+        raise MissingFile(t("copy_missing"))
     return decrypt(path.read_bytes())
 
 
@@ -53,11 +54,11 @@ def open_with_system(path: Path) -> None:
 
 
 def open_document(doc: Document) -> None:
-    """Ouvre le document dans l'application par défaut (Aperçu, Word, Excel…)."""
+    """Opens the document in the default application (Preview, Word, Excel...)."""
     if doc.source_path and Path(doc.source_path).is_file():
         open_with_system(Path(doc.source_path))
         return
-    target = Path(tempfile.gettempdir()) / "docpme-ouverts" / str(doc.id) / doc.name
+    target = Path(tempfile.gettempdir()) / "docpme-opened" / str(doc.id) / doc.name
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(read(doc))
     open_with_system(target)

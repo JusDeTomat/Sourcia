@@ -40,14 +40,14 @@ def get_db() -> Iterator[Session]:
 
 
 def _archive_old_database() -> None:
-    """Une base d'une version précédente incompatible est mise de côté (jamais supprimée)."""
+    """A database from an incompatible earlier version is moved aside (never deleted)."""
     global engine
     with engine.connect() as conn:
         version = conn.execute(text("PRAGMA user_version")).scalar()
     tables = inspect(engine).get_table_names()
     if not tables or version == SCHEMA_VERSION:
         return
-    target = _settings.data_dir / f"ancienne-version-{datetime.now():%Y%m%d-%H%M%S}"
+    target = _settings.data_dir / f"previous-version-{datetime.now():%Y%m%d-%H%M%S}"
     target.mkdir()
     engine.dispose()
     for name in ("docpme.db", "docpme.db-wal", "docpme.db-shm"):
@@ -55,7 +55,7 @@ def _archive_old_database() -> None:
             shutil.move(_settings.data_dir / name, target / name)
     shutil.move(_settings.files_dir, target / "files")
     _settings.files_dir.mkdir()
-    log.warning("Base d'une version précédente déplacée dans %s", target)
+    log.warning("Database from a previous version moved to %s", target)
 
 
 def init_db() -> None:

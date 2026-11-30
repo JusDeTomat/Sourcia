@@ -25,6 +25,6 @@ def client():
 
 @pytest.fixture(scope="session")
 def admin(client):
-    """Client connecté comme la fenêtre du logiciel."""
+    """Client logged in like the app window."""
     assert client.get("/api/open?token=jeton-de-test", follow_redirects=False).status_code == 303
     return client

@@ -1,7 +1,7 @@
-"""Configuration, lue depuis les variables d'environnement (préfixe DOCPME_).
+"""Configuration, read from environment variables (DOCPME_ prefix).
 
-Le lanceur (desktop/docpme_desktop.py) fixe le dossier de données et le jeton de lancement ;
-le reste se règle depuis la page Réglages (voir routers/settings.py).
+The launcher (desktop/docpme_desktop.py) sets the data folder and the launch token;
+everything else is edited on the Settings page (see routers/settings.py).
 """
 
 from functools import lru_cache
@@ -15,12 +15,13 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="DOCPME_", extra="ignore")
 
     data_dir: Path = Path("./data")
-    desktop_token: str = ""  # jeton d'ouverture de la fenêtre, généré à chaque lancement
-    encryption_key: str = ""  # généré et conservé dans data_dir s'il n'est pas fourni
+    desktop_token: str = ""  # token that opens the window, generated at every launch
+    encryption_key: str = ""  # generated and kept in data_dir when not provided
 
-    company_name: str = "Mon entreprise"
+    company_name: str = "My company"
+    language: str = "en"  # "en" or "fr": interface and answers
 
-    # Modèle de langage : toute API compatible OpenAI (Mistral, Scaleway, Ollama…).
+    # Language model: any OpenAI-compatible API (Mistral, Scaleway, Ollama...).
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_model: str = "mistral-small-latest"
@@ -30,7 +31,7 @@ class Settings(BaseSettings):
     top_k: int = 6
     min_similarity: float = 0.35
     max_file_mb: int = 50
-    sync_interval: int = 30  # secondes entre deux vérifications des dossiers synchronisés
+    sync_interval: int = 30  # seconds between two checks of the synced folders
 
     @property
     def llm_enabled(self) -> bool:

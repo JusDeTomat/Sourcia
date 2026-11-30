@@ -1,4 +1,4 @@
-"""Recherche plein texte dans les documents, et résolution des filtres de question."""
+"""Full-text search in the documents, and resolution of question scopes."""
 
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api", tags=["search"], dependencies=[Depends(require
 
 
 class Scope(BaseModel):
-    """Limite une question ou une recherche à des dossiers synchronisés et/ou des documents."""
+    """Restricts a question or a search to synced folders and/or documents."""
 
     folder_ids: list[int] = Field(default_factory=list)
     document_ids: list[int] = Field(default_factory=list)
@@ -34,7 +34,7 @@ def allowed_documents(db: Session, scope: Scope | None) -> set[int] | None:
 
 
 def _snippet(text: str, query: str, width: int = 280) -> tuple[str, list[tuple[int, int]]]:
-    """Extrait centré sur la première occurrence, avec les positions à surligner."""
+    """Snippet centred on the first match, with the positions to highlight."""
     text = " ".join(text.split())
     spans = highlight_spans(text, query)
     start = 0
@@ -78,7 +78,7 @@ def search(q: str, folder_id: int | None = None, document_id: int | None = None,
 
 @router.get("/scope-options")
 def scope_options(db: Session = Depends(get_db)):
-    """Dossiers et documents proposés dans le filtre de question."""
+    """Folders and documents offered in the question scope picker."""
     from ..models import Folder
 
     return {

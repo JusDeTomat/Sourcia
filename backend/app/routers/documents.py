@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .. import storage
 from ..config import get_settings
 from ..db import get_db
+from ..i18n import t
 from ..ingest import worker
 from ..ingest.extract import SUPPORTED
 from ..models import Document, now
@@ -42,7 +43,7 @@ def extension(name: str) -> str:
 def split_path(raw: str) -> tuple[str, str]:
     parts = [p for p in PurePosixPath(raw.replace("\\", "/")).parts if p not in ("", ".", "..", "/")]
     if not parts:
-        raise HTTPException(400, "Nom de fichier invalide.")
+        raise HTTPException(400, t("invalid_name"))
     return "/".join(parts[:-1])[:1024], parts[-1][:512]
 
 
@@ -51,7 +52,7 @@ def too_big(size: int) -> bool:
 
 
 def ingest_copy(db: Session, raw_path: str, data: bytes) -> str:
-    """Importe (ou remplace) une copie chiffrée. Renvoie created, replaced ou unchanged."""
+    """Imports (or replaces) an encrypted copy. Returns created, replaced or unchanged."""
     folder, name = split_path(raw_path)
     digest = hashlib.sha256(data).hexdigest()
     existing = db.query(Document).filter_by(folder=folder, name=name, source_folder_id=None).first()
@@ -77,7 +78,7 @@ def list_documents(db: Session = Depends(get_db)):
 
 @router.post("/upload")
 async def upload(files: list[UploadFile] = File(...), paths: list[str] = Form(default=[]), db: Session = Depends(get_db)):
-    """Fichiers glissés-déposés dans la fenêtre."""
+    """Files dragged and dropped into the window."""
     result: dict[str, list[str]] = {"created": [], "replaced": [], "unchanged": [], "skipped": [], "too_big": []}
     for i, f in enumerate(files):
         raw = paths[i] if i < len(paths) and paths[i] else (f.filename or "")
@@ -100,7 +101,7 @@ class PathsIn(BaseModel):
 
 
 def collect_files(paths: list[str]) -> list[tuple[Path, str]]:
-    """(fichier, chemin d'affichage) pour des fichiers ou dossiers choisis dans la boîte de dialogue."""
+    """(file, display path) for files or folders picked in the dialog."""
     out: list[tuple[Path, str]] = []
     for raw in paths:
         p = Path(raw).expanduser()
@@ -115,7 +116,7 @@ def collect_files(paths: list[str]) -> list[tuple[Path, str]]:
 
 @router.post("/import")
 def import_paths(body: PathsIn, db: Session = Depends(get_db)):
-    """Import ponctuel (copie) de fichiers ou dossiers choisis sur l'ordinateur."""
+    """One-off import (copy) of files or folders picked on the computer."""
     result: dict[str, list[str]] = {"created": [], "replaced": [], "unchanged": [], "skipped": [], "too_big": []}
     for path, rel in collect_files(body.paths):
         if extension(path.name) not in SUPPORTED:
@@ -132,7 +133,7 @@ def import_paths(body: PathsIn, db: Session = Depends(get_db)):
 def _get(db: Session, doc_id: int) -> Document:
     doc = db.get(Document, doc_id)
     if not doc:
-        raise HTTPException(404, "Document introuvable.")
+        raise HTTPException(404, t("doc_not_found"))
     return doc
 
 
@@ -149,7 +150,7 @@ def retry(doc_id: int, db: Session = Depends(get_db)):
 def delete(doc_id: int, db: Session = Depends(get_db)):
     doc = _get(db, doc_id)
     if doc.source_folder_id:
-        raise HTTPException(400, "Ce document vient d'un dossier synchronisé : retirez-le du dossier ou arrêtez la synchronisation.")
+        raise HTTPException(400, t("synced_no_delete"))
     index.remove_document(doc.id)
     storage.remove(doc.storage_key)
     db.delete(doc)

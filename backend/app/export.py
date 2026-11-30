@@ -1,4 +1,4 @@
-"""Export d'une conversation en Markdown ou en PDF (réponses et sources)."""
+"""Exports a conversation as Markdown or PDF (answers and sources)."""
 
 import html
 import io
@@ -6,26 +6,27 @@ import re
 
 import pymupdf
 
+from .i18n import t
 from .models import Conversation
 from .security import aware
 
 
 def _location(c: dict) -> str:
-    return f"p. {c['page']}" if c.get("page") else (c.get("section") or "")
+    return t("page_short", n=c["page"]) if c.get("page") else (c.get("section") or "")
 
 
 def to_markdown(conv: Conversation, company: str) -> str:
-    out = [f"# {conv.title}", "", f"*Conversation DocPME — {company} — {aware(conv.created_at):%d/%m/%Y}*", ""]
+    out = [f"# {conv.title}", "", f"*{t('export_conversation')} — {company} — {aware(conv.created_at):%Y-%m-%d}*", ""]
     for m in conv.messages:
         if m.role == "user":
             out += [f"## {m.content}", ""]
             continue
         out += [m.content, ""]
         if m.citations:
-            out.append("**Sources**")
+            out.append(f"**{t('export_sources')}**")
             out += [f"{c['n']}. {c['document']}" + (f" — {_location(c)}" if _location(c) else "") for c in m.citations]
             out.append("")
-    out.append("_Réponses générées à partir des documents de l'entreprise. Vérifiez les sources._")
+    out.append(f"_{t('export_footer')}_")
     return "\n".join(out)
 
 
@@ -63,7 +64,7 @@ h1 { font-size: 16pt; margin: 0 0 2pt 0; }
 
 
 def to_pdf(conv: Conversation, company: str) -> bytes:
-    body = [f"<h1>{html.escape(conv.title)}</h1>", f"<div class='meta'>{html.escape(company)} — {aware(conv.created_at):%d/%m/%Y}</div>"]
+    body = [f"<h1>{html.escape(conv.title)}</h1>", f"<div class='meta'>{html.escape(company)} — {aware(conv.created_at):%Y-%m-%d}</div>"]
     for m in conv.messages:
         if m.role == "user":
             body.append(f"<div class='q'>{html.escape(m.content)}</div>")
@@ -73,8 +74,8 @@ def to_pdf(conv: Conversation, company: str) -> bytes:
             srcs = "<br/>".join(
                 html.escape(f"[{c['n']}] {c['document']}" + (f" — {_location(c)}" if _location(c) else "")) for c in m.citations
             )
-            body.append(f"<div class='src'>Sources :<br/>{srcs}</div>")
-    body.append("<div class='foot'>Réponses générées par DocPME à partir des documents de l'entreprise. Vérifiez les sources.</div>")
+            body.append(f"<div class='src'>{t('export_sources')}:<br/>{srcs}</div>")
+    body.append(f"<div class='foot'>{t('export_footer')}</div>")
 
     story = pymupdf.Story(html="".join(body), user_css=CSS)
     buf = io.BytesIO()

@@ -1,8 +1,8 @@
-"""Synchronisation des dossiers de l'ordinateur.
+"""Synced folders on the computer.
 
-Toutes les `sync_interval` secondes (ou à la demande), chaque dossier suivi est parcouru :
-les fichiers nouveaux ou modifiés sont (ré)indexés, ceux qui ont disparu sont retirés de l'index.
-Un fichier n'est relu que si sa date de modification ou sa taille a changé.
+Every `sync_interval` seconds (or on demand) each synced folder is scanned: new or changed files are
+(re)indexed, files that disappeared are removed from the index. A file is only read again when its
+modification time or size changed.
 """
 
 import hashlib
@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .config import get_settings
 from .db import SessionLocal
+from .i18n import t
 from .ingest import worker
 from .ingest.extract import SUPPORTED
 from .models import Document, Folder, now
@@ -43,7 +44,7 @@ def _candidates(root: Path):
     for f in root.rglob("*"):
         rel = f.relative_to(root)
         if any(part.startswith((".", "~$")) for part in rel.parts):
-            continue  # fichiers cachés et fichiers temporaires d'Office
+            continue  # hidden files and Office temporary files
         if f.is_file() and f.suffix.lower().lstrip(".") in SUPPORTED and f.stat().st_size <= limit:
             yield f, rel
 
@@ -56,7 +57,7 @@ def scan(folder_id: int) -> SyncResult:
             return result
         root = Path(folder.path)
         if not root.is_dir():
-            folder.error = "Dossier introuvable (déplacé, renommé ou disque débranché)."
+            folder.error = t("folder_missing_on_disk")
             db.commit()
             result.errors.append(folder.path)
             return result
@@ -87,7 +88,7 @@ def scan(folder_id: int) -> SyncResult:
                 )
                 result.added += 1
         except OSError as exc:
-            folder.error = f"Lecture impossible : {exc.strerror or exc}"
+            folder.error = t("folder_unreadable", error=exc.strerror or exc)
             db.commit()
             result.errors.append(folder.path)
             return result
@@ -102,13 +103,13 @@ def scan(folder_id: int) -> SyncResult:
     if result.added or result.updated:
         worker.notify()
     if result.added or result.updated or result.removed:
-        log.info("Synchronisé %s : +%d ~%d -%d", folder.path, result.added, result.updated, result.removed)
+        log.info("Synced %s: +%d ~%d -%d", folder.path, result.added, result.updated, result.removed)
     return result
 
 
 def scan_all() -> SyncResult:
     total = SyncResult()
-    with _lock:  # un seul parcours à la fois
+    with _lock:  # one scan at a time
         with SessionLocal() as db:
             ids = [f.id for f in db.query(Folder)]
         for folder_id in ids:
@@ -125,7 +126,7 @@ def _loop() -> None:
         try:
             scan_all()
         except Exception:  # noqa: BLE001
-            log.exception("Erreur de synchronisation")
+            log.exception("Sync error")
         _wake.wait(timeout=get_settings().sync_interval)
         _wake.clear()
 

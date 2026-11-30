@@ -1,9 +1,10 @@
-"""Réglages modifiables depuis l'interface (nom de l'entreprise, modèle de langage).
+"""Settings edited from the interface (company name, language, AI service).
 
-Ils sont enregistrés dans data_dir/settings.json, clé API chiffrée.
+Stored in data_dir/settings.json, with the API key encrypted.
 """
 
 import json
+from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,13 +13,14 @@ from sqlalchemy.orm import Session
 
 from ..config import Settings, get_settings
 from ..db import get_db
+from ..i18n import t
 from ..ingest import worker
 from ..models import Document
 from ..security import audit, decrypt, encrypt, require_session
 
 router = APIRouter(prefix="/api/settings", tags=["settings"], dependencies=[Depends(require_session)])
 
-EDITABLE = ("company_name", "llm_base_url", "llm_model", "embedding_model")
+EDITABLE = ("company_name", "language", "llm_base_url", "llm_model", "embedding_model")
 
 
 def _file(s: Settings):
@@ -26,7 +28,7 @@ def _file(s: Settings):
 
 
 def apply_saved_settings() -> None:
-    """Applique au démarrage les réglages enregistrés depuis l'interface."""
+    """Applies the settings saved from the interface at startup."""
     s = get_settings()
     path = _file(s)
     if not path.exists():
@@ -53,6 +55,7 @@ def _save(s: Settings) -> None:
 def _out(s: Settings) -> dict:
     return {
         "company_name": s.company_name,
+        "language": s.language,
         "llm_base_url": s.llm_base_url,
         "llm_model": s.llm_model,
         "embedding_model": s.embedding_model,
@@ -68,10 +71,11 @@ def read():
 
 class SettingsIn(BaseModel):
     company_name: str = Field(min_length=1, max_length=120)
+    language: Literal["en", "fr"] = "en"
     llm_base_url: str = Field(default="", max_length=300)
     llm_model: str = Field(default="", max_length=120)
     embedding_model: str = Field(default="", max_length=120)
-    llm_api_key: str | None = Field(default=None, max_length=500)  # None = inchangée
+    llm_api_key: str | None = Field(default=None, max_length=500)  # None = unchanged
 
 
 @router.put("")
@@ -79,10 +83,11 @@ def update(body: SettingsIn, db: Session = Depends(get_db)):
     s = get_settings()
     url = body.llm_base_url.strip().rstrip("/")
     if url and not url.startswith(("http://", "https://")):
-        raise HTTPException(400, "L'adresse du service doit commencer par https://")
+        raise HTTPException(400, t("url_scheme"))
     previous_embedding = (s.llm_base_url, s.embedding_model) if s.embeddings_enabled else None
 
     s.company_name = body.company_name.strip()
+    s.language = body.language
     s.llm_base_url = url
     s.llm_model = body.llm_model.strip()
     s.embedding_model = body.embedding_model.strip() if url else ""
@@ -90,7 +95,7 @@ def update(body: SettingsIn, db: Session = Depends(get_db)):
         s.llm_api_key = body.llm_api_key.strip()
     _save(s)
 
-    # Les vecteurs dépendent du modèle d'embeddings : on réindexe s'il change.
+    # Vectors depend on the embedding model: reindex when it changes.
     current_embedding = (s.llm_base_url, s.embedding_model) if s.embeddings_enabled else None
     reindex = previous_embedding != current_embedding
     if reindex:
@@ -103,28 +108,28 @@ def update(body: SettingsIn, db: Session = Depends(get_db)):
 
 @router.post("/test")
 async def test_connection():
-    """Vérifie que le modèle de langage (et le modèle d'embeddings) répondent."""
+    """Checks that the language model (and the embedding model) respond."""
     s = get_settings()
     if not s.llm_enabled:
-        raise HTTPException(400, "Aucun service d'IA n'est configuré.")
+        raise HTTPException(400, t("no_ai"))
     headers = {"Authorization": f"Bearer {s.llm_api_key}"} if s.llm_api_key else {}
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             r = await client.post(
                 f"{s.llm_base_url}/chat/completions",
                 headers=headers,
-                json={"model": s.llm_model, "messages": [{"role": "user", "content": "Réponds OK."}], "max_tokens": 5},
+                json={"model": s.llm_model, "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 5},
             )
             if r.status_code in (401, 403):
-                raise HTTPException(400, "Clé API refusée par le service.")
+                raise HTTPException(400, t("key_rejected"))
             if r.status_code >= 400:
-                raise HTTPException(400, f"Le service a répondu une erreur ({r.status_code}). Vérifiez le nom du modèle.")
+                raise HTTPException(400, t("service_error", code=r.status_code))
             if s.embeddings_enabled:
                 e = await client.post(
                     f"{s.llm_base_url}/embeddings", headers=headers, json={"model": s.embedding_model, "input": ["test"]}
                 )
                 if e.status_code >= 400:
-                    raise HTTPException(400, f"Modèle d'embeddings refusé ({e.status_code}). Vérifiez son nom.")
+                    raise HTTPException(400, t("embedding_rejected", code=e.status_code))
     except httpx.HTTPError as exc:
-        raise HTTPException(400, "Service injoignable. Vérifiez l'adresse et votre connexion.") from exc
+        raise HTTPException(400, t("service_unreachable")) from exc
     return {"ok": True}

@@ -1,4 +1,4 @@
-"""Aperçu intégré : pages PDF rendues avec le passage surligné, texte des autres formats."""
+"""Built-in preview: PDF pages rendered with the passage highlighted, text for other formats."""
 
 import re
 
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import storage
 from ..db import get_db
+from ..i18n import t
 from ..models import Chunk, Document
 from ..security import require_session
 
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/api/documents", tags=["preview"], dependencies=[Depe
 def _document(db: Session, doc_id: int) -> Document:
     doc = db.get(Document, doc_id)
     if not doc:
-        raise HTTPException(404, "Document introuvable.")
+        raise HTTPException(404, t("doc_not_found"))
     return doc
 
 
@@ -39,7 +40,7 @@ def preview(doc_id: int, db: Session = Depends(get_db)):
 
 
 def _lines_to_find(text: str) -> list[str]:
-    """Fragments du passage à retrouver sur la page (les lignes du PDF ne coïncident pas toujours)."""
+    """Fragments of the passage to look for on the page (PDF lines do not always match)."""
     out = []
     for line in text.split("\n"):
         words = line.split()
@@ -54,14 +55,14 @@ def _lines_to_find(text: str) -> list[str]:
 def page_image(doc_id: int, page: int, chunk_id: int | None = None, q: str = "", db: Session = Depends(get_db)):
     doc = _document(db, doc_id)
     if doc.extension != "pdf":
-        raise HTTPException(400, "Aperçu en image réservé aux PDF.")
+        raise HTTPException(400, t("pdf_only"))
     try:
         data = storage.read(doc)
     except storage.MissingFile as exc:
         raise HTTPException(404, str(exc)) from exc
     with pymupdf.open(stream=data, filetype="pdf") as pdf:
         if not 1 <= page <= pdf.page_count:
-            raise HTTPException(404, "Page inexistante.")
+            raise HTTPException(404, t("page_not_found"))
         p = pdf[page - 1]
         if chunk_id:
             chunk = db.get(Chunk, chunk_id)

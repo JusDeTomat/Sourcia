@@ -1,4 +1,4 @@
-"""Dossiers synchronisés : ajout, modification, suppression détectés automatiquement."""
+"""Synced folders: additions, changes and deletions are detected automatically."""
 
 import os
 import time
@@ -20,26 +20,26 @@ def _wait(c, folder_id, predicate):
 
 
 def test_synced_folder_lifecycle(admin, tmp_path):
-    root = tmp_path / "Classeur partagé"
-    (root / "RH").mkdir(parents=True)
-    (root / "RH" / "mutuelle.txt").write_text("La mutuelle d'entreprise prend en charge 60 % de la cotisation.")
-    (root / "~$brouillon.docx").write_bytes(b"x")  # fichier temporaire d'Office : ignoré
+    root = tmp_path / "Shared drive"
+    (root / "HR").mkdir(parents=True)
+    (root / "HR" / "insurance.txt").write_text("The company health insurance covers 60 % of the premium.")
+    (root / "~$draft.docx").write_bytes(b"x")  # Office temporary file: ignored
     (root / "photo.jpg").write_bytes(b"x")
 
     r = admin.post("/api/folders", json={"path": str(root)}, headers=H)
     assert r.status_code == 200, r.text
     folder = r.json()
-    assert folder["documents"] == 1 and folder["name"] == "Classeur partagé"
-    docs = _wait(admin, folder["id"], lambda d: d.get("mutuelle.txt", {}).get("status") == "ready")
-    assert docs["mutuelle.txt"]["synced"] and docs["mutuelle.txt"]["path"] == "Classeur partagé/RH/mutuelle.txt"
+    assert folder["documents"] == 1 and folder["name"] == "Shared drive"
+    docs = _wait(admin, folder["id"], lambda d: d.get("insurance.txt", {}).get("status") == "ready")
+    assert docs["insurance.txt"]["synced"] and docs["insurance.txt"]["path"] == "Shared drive/HR/insurance.txt"
 
-    # Un sous-dossier ou le même dossier ne peut pas être ajouté deux fois
-    assert admin.post("/api/folders", json={"path": str(root / "RH")}, headers=H).status_code == 409
+    # A subfolder or the same folder cannot be added twice
+    assert admin.post("/api/folders", json={"path": str(root / "HR")}, headers=H).status_code == 409
 
-    # Ajout + modification + suppression sur le disque
-    (root / "tickets.md").write_text("# Tickets restaurant\n\nLes tickets restaurant valent 10 euros.")
-    f = root / "RH" / "mutuelle.txt"
-    f.write_text("La mutuelle d'entreprise prend en charge 75 % de la cotisation.")
+    # Addition + change + deletion on disk
+    (root / "vouchers.md").write_text("# Meal vouchers\n\nMeal vouchers are worth 10 euros.")
+    f = root / "HR" / "insurance.txt"
+    f.write_text("The company health insurance covers 75 % of the premium.")
     os.utime(f, (time.time() + 5, time.time() + 5))
     r = admin.post("/api/folders/sync", headers=H).json()
     assert (r["added"], r["updated"], r["removed"]) == (1, 1, 0)
@@ -47,25 +47,25 @@ def test_synced_folder_lifecycle(admin, tmp_path):
 
     from .test_app import _ask
 
-    res = _ask(admin, "Quelle part de la mutuelle est prise en charge ?")
+    res = _ask(admin, "How much of the health insurance premium is covered?")
     assert "75 %" in res["text"] and "60 %" not in res["text"]
 
-    # Un document synchronisé ne se supprime pas depuis DocPME
-    doc_id = _docs(admin, folder["id"])["tickets.md"]["id"]
+    # A synced document cannot be deleted from DocPME
+    doc_id = _docs(admin, folder["id"])["vouchers.md"]["id"]
     assert admin.delete(f"/api/documents/{doc_id}", headers=H).status_code == 400
 
-    (root / "tickets.md").unlink()
+    (root / "vouchers.md").unlink()
     assert admin.post("/api/folders/sync", headers=H).json()["removed"] == 1
-    assert set(_docs(admin, folder["id"])) == {"mutuelle.txt"}
+    assert set(_docs(admin, folder["id"])) == {"insurance.txt"}
 
-    # Arrêt du suivi : documents retirés, fichiers intacts
+    # Stop syncing: documents removed, files untouched
     assert admin.delete(f"/api/folders/{folder['id']}", headers=H).status_code == 200
     assert _docs(admin, folder["id"]) == {}
     assert f.exists()
 
 
 def test_missing_folder_reported(admin, tmp_path):
-    root = tmp_path / "Clé USB"
+    root = tmp_path / "USB drive"
     root.mkdir()
     folder = admin.post("/api/folders", json={"path": str(root)}, headers=H).json()
     root.rmdir()

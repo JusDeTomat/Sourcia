@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from .. import sync
 from ..db import get_db
+from ..i18n import t
 from ..models import Document, Folder
 from ..search import index
 from ..security import audit, require_session
@@ -44,15 +45,15 @@ class FolderIn(BaseModel):
 def add_folder(body: FolderIn, db: Session = Depends(get_db)):
     path = Path(body.path).expanduser().resolve()
     if not path.is_dir():
-        raise HTTPException(400, "Ce dossier n'existe pas.")
+        raise HTTPException(400, t("folder_does_not_exist"))
     if path == Path.home() or len(path.parts) <= 2:
-        raise HTTPException(400, "Choisissez un dossier plus précis que le dossier personnel ou la racine du disque.")
+        raise HTTPException(400, t("folder_too_broad"))
     for other in db.query(Folder):
         o = Path(other.path)
         if path == o or o in path.parents:
-            raise HTTPException(409, f"Ce dossier est déjà suivi (dans « {o.name} »).")
+            raise HTTPException(409, t("folder_already_synced", name=o.name))
         if path in o.parents:
-            raise HTTPException(409, f"« {o.name} » est déjà suivi : retirez-le avant d'ajouter le dossier parent.")
+            raise HTTPException(409, t("folder_parent_conflict", name=o.name))
     folder = Folder(path=str(path))
     db.add(folder)
     db.commit()
@@ -70,10 +71,10 @@ def sync_now(db: Session = Depends(get_db)):
 
 @router.delete("/{folder_id}")
 def remove_folder(folder_id: int, db: Session = Depends(get_db)):
-    """Arrête de suivre le dossier : ses documents sont retirés de DocPME (les fichiers ne sont pas touchés)."""
+    """Stops syncing the folder: its documents leave DocPME (the files themselves are untouched)."""
     folder = db.get(Folder, folder_id)
     if not folder:
-        raise HTTPException(404, "Dossier introuvable.")
+        raise HTTPException(404, t("folder_not_found"))
     for doc in db.query(Document).filter_by(source_folder_id=folder.id):
         index.remove_document(doc.id)
         db.delete(doc)

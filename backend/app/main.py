@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import sync
 from .db import SessionLocal, init_db
+from .i18n import t
 from .ingest import worker
 from .routers import chat, documents, folders, preview, search, settings, stats, system
 from .search import index
@@ -37,7 +38,7 @@ async def lifespan(_: FastAPI):
     settings.apply_saved_settings()
     with SessionLocal() as db:
         index.load(db)
-    log.info("Index chargé : %d passages", index.size)
+    log.info("Index loaded: %d passages", index.size)
     worker.start()
     sync.start()
     yield
@@ -50,12 +51,12 @@ app = FastAPI(title="DocPME", lifespan=lifespan, docs_url=None, redoc_url=None, 
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
-    # Le serveur ne répond qu'à la fenêtre du logiciel : adresse locale (anti « DNS rebinding »)
-    # et en-tête propre à l'interface pour toute modification (anti CSRF).
+    # The server only answers the app window: local address (against DNS rebinding)
+    # and an interface-specific header on every change (against CSRF).
     if request.headers.get("host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
-        return JSONResponse({"detail": "Requête refusée."}, status_code=403)
+        return JSONResponse({"detail": t("request_refused")}, status_code=403)
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-requested-with") != "docpme":
-        return JSONResponse({"detail": "Requête refusée."}, status_code=403)
+        return JSONResponse({"detail": t("request_refused")}, status_code=403)
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -66,7 +67,7 @@ async def protect(request: Request, call_next):
 async def validation_error(_: Request, exc: RequestValidationError):
     first = exc.errors()[0] if exc.errors() else {}
     msg = str(first.get("msg", "")).removeprefix("Value error, ")
-    return JSONResponse({"detail": msg or "Vérifiez les informations saisies."}, status_code=422)
+    return JSONResponse({"detail": msg or t("check_input")}, status_code=422)
 
 
 for r in (system.router, settings.router, folders.router, documents.router, preview.router, search.router, chat.router, stats.router):

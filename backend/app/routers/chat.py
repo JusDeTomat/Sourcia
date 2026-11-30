@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import export, rag
 from ..config import get_settings
+from ..i18n import t
 from ..db import SessionLocal, get_db
 from ..models import Conversation, Message, now
 from ..security import require_session
@@ -35,7 +36,7 @@ def message_out(m: Message) -> dict:
 def _conversation(db: Session, conv_id: int) -> Conversation:
     conv = db.get(Conversation, conv_id)
     if not conv:
-        raise HTTPException(404, "Conversation introuvable.")
+        raise HTTPException(404, t("conversation_not_found"))
     return conv
 
 
@@ -131,12 +132,12 @@ async def ask(body: AskIn, request: Request, db: Session = Depends(get_db)):
                     if await request.is_disconnected():
                         break
             else:
-                answer = rag.NOT_FOUND if allowed is None else "Je n'ai pas trouvé cette information dans les documents sélectionnés."
+                answer = t("not_found") if allowed is None else t("not_found_scope")
                 yield _sse("token", answer)
         except Exception:  # noqa: BLE001
-            log.exception("Erreur pendant la génération")
+            log.exception("Error while generating the answer")
             failed = True
-            answer = answer or "Le service de réponse est momentanément indisponible. Réessayez dans un instant."
+            answer = answer or t("service_unavailable")
             yield _sse("error", answer)
 
         refused = rag.is_refusal(answer) or not sources
@@ -173,7 +174,7 @@ class FeedbackIn(BaseModel):
 def feedback(msg_id: int, body: FeedbackIn, db: Session = Depends(get_db)):
     msg = db.get(Message, msg_id)
     if not msg or msg.role != "assistant":
-        raise HTTPException(404, "Réponse introuvable.")
+        raise HTTPException(404, t("answer_not_found"))
     msg.rating = 1 if body.useful else -1
     msg.rating_comment = (body.comment or "").strip() or None
     db.commit()

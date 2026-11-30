@@ -1,7 +1,7 @@
-"""Client minimal pour toute API compatible OpenAI (Mistral, Scaleway, OVHcloud, Ollama, vLLM…).
+"""Minimal client for any OpenAI-compatible API (Mistral, Scaleway, OVHcloud, Ollama, vLLM...).
 
-Aucun appel n'est fait si DOCPME_LLM_BASE_URL est vide : l'application fonctionne alors en
-« mode recherche » (réponses extractives, sans IA générative).
+No call is made when no service is configured: the app then runs in "search mode" (extractive answers,
+no generative AI).
 """
 
 import json
@@ -40,7 +40,7 @@ def embed_sync(texts: list[str]) -> list[np.ndarray]:
                 json={"model": s.embedding_model, "input": batch},
             )
             if r.status_code >= 400:
-                raise LLMError(f"Embeddings : erreur {r.status_code} {r.text[:200]}")
+                raise LLMError(f"Embeddings: error {r.status_code} {r.text[:200]}")
             data = sorted(r.json()["data"], key=lambda d: d["index"])
             out.extend(np.asarray(d["embedding"], dtype=np.float32) for d in data)
     return out
@@ -60,7 +60,7 @@ async def embed_query(text: str) -> np.ndarray | None:
             r.raise_for_status()
             return np.asarray(r.json()["data"][0]["embedding"], dtype=np.float32)
     except Exception:  # noqa: BLE001
-        log.exception("Embedding de la question impossible ; recherche par mots-clés uniquement")
+        log.exception("Could not embed the question; falling back to keyword search")
         return None
 
 
@@ -73,12 +73,12 @@ async def complete(messages: list[dict], max_tokens: int = 200) -> str:
             json={"model": s.llm_model, "messages": messages, "temperature": 0, "max_tokens": max_tokens},
         )
         if r.status_code >= 400:
-            raise LLMError(f"LLM : erreur {r.status_code}")
+            raise LLMError(f"LLM: error {r.status_code}")
         return r.json()["choices"][0]["message"]["content"].strip()
 
 
 async def stream(messages: list[dict], usage: dict) -> AsyncIterator[str]:
-    """Génère la réponse morceau par morceau. `usage` reçoit le nombre de tokens consommés."""
+    """Yields the answer piece by piece. `usage` receives the token counts."""
     s = get_settings()
     payload = {
         "model": s.llm_model,
@@ -93,7 +93,7 @@ async def stream(messages: list[dict], usage: dict) -> AsyncIterator[str]:
         ) as r:
             if r.status_code >= 400:
                 body = (await r.aread())[:300]
-                raise LLMError(f"LLM : erreur {r.status_code} {body!r}")
+                raise LLMError(f"LLM: error {r.status_code} {body!r}")
             async for line in r.aiter_lines():
                 if not line.startswith("data:"):
                     continue

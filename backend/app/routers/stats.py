@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..i18n import t
 from ..models import Document, Message
 from ..security import aware, require_session
 
@@ -15,7 +16,7 @@ router = APIRouter(prefix="/api/stats", tags=["stats"], dependencies=[Depends(re
 
 
 def _pairs(db: Session, since: datetime):
-    """Couples (question, réponse) sur la période."""
+    """(question, answer) pairs over the period."""
     msgs = db.query(Message).filter(Message.created_at >= since).order_by(Message.conversation_id, Message.id)
     last_q: dict[int, Message] = {}
     for m in msgs:
@@ -59,7 +60,7 @@ def stats(days: int = 30, db: Session = Depends(get_db)):
             {
                 "question": q.content,
                 "date": q.created_at,
-                "reason": "Pas de réponse" if a.answered is False else "Jugée pas utile",
+                "reason": "no_answer" if a.answered is False else "not_useful",
                 "comment": a.rating_comment,
             }
             for q, a in reversed(unanswered[-50:])
@@ -74,7 +75,7 @@ def stats(days: int = 30, db: Session = Depends(get_db)):
 
 def _csv(rows: list[list], filename: str) -> StreamingResponse:
     buf = io.StringIO()
-    buf.write("﻿")  # BOM pour l'ouverture correcte dans Excel
+    buf.write("﻿")  # BOM so that Excel opens the file correctly
     w = csv.writer(buf, delimiter=";")
     w.writerows(rows)
     return StreamingResponse(
@@ -87,13 +88,13 @@ def _csv(rows: list[list], filename: str) -> StreamingResponse:
 @router.get("/export/questions.csv")
 def export_questions(days: int = 90, db: Session = Depends(get_db)):
     since = datetime.now(UTC) - timedelta(days=days)
-    rows = [["date", "question", "reponse_trouvee", "note", "commentaire", "sources", "temps_ms"]]
+    rows = [t("csv_questions").split(";")]
     for q, a in _pairs(db, since):
         rows.append([
             aware(q.created_at).strftime("%Y-%m-%d %H:%M"),
             q.content,
-            "oui" if a.answered else "non",
-            {1: "utile", -1: "pas utile"}.get(a.rating, ""),
+            t("yes") if a.answered else t("no"),
+            {1: t("useful"), -1: t("not_useful")}.get(a.rating, ""),
             a.rating_comment or "",
             ", ".join(sorted({c["document"] for c in a.citations or []})),
             a.latency_ms or "",
@@ -104,13 +105,13 @@ def export_questions(days: int = 90, db: Session = Depends(get_db)):
 @router.get("/export/unanswered.csv")
 def export_unanswered(days: int = 90, db: Session = Depends(get_db)):
     since = datetime.now(UTC) - timedelta(days=days)
-    rows = [["date", "question", "motif", "commentaire"]]
+    rows = [t("csv_unanswered").split(";")]
     for q, a in _pairs(db, since):
         if a.answered is False or a.rating == -1:
             rows.append([
                 aware(q.created_at).strftime("%Y-%m-%d %H:%M"),
                 q.content,
-                "pas de réponse" if a.answered is False else "jugée pas utile",
+                t("reason_no_answer") if a.answered is False else t("reason_not_useful"),
                 a.rating_comment or "",
             ])
-    return _csv(rows, "docpme-questions-sans-reponse.csv")
+    return _csv(rows, "docpme-unanswered-questions.csv")

@@ -1,4 +1,4 @@
-"""Recherche plein texte et filtre des questions sur un dossier ou un document."""
+"""Full-text search and question scopes on a folder or a document."""
 
 import json
 import time
@@ -23,11 +23,11 @@ def _ask(c, question, scope=None):
 
 
 def _setup(c, tmp_path):
-    a, b = tmp_path / "Atelier", tmp_path / "Bureau"
+    a, b = tmp_path / "Workshop", tmp_path / "Office"
     a.mkdir()
     b.mkdir()
-    (a / "securite.txt").write_text("Le port des chaussures de sécurité est obligatoire dans l'atelier.")
-    (b / "horaires.txt").write_text("Les bureaux sont ouverts de 8 h à 18 h. Chaussures de ville acceptées.")
+    (a / "safety.txt").write_text("Wearing safety shoes is mandatory in the workshop.")
+    (b / "hours.txt").write_text("The offices are open from 8 am to 6 pm. Ordinary shoes are fine.")
     fa = c.post("/api/folders", json={"path": str(a)}, headers=H).json()
     fb = c.post("/api/folders", json={"path": str(b)}, headers=H).json()
     for _ in range(60):
@@ -41,25 +41,25 @@ def _setup(c, tmp_path):
 def test_search_and_scope(admin, tmp_path):
     fa, fb = _setup(admin, tmp_path)
 
-    r = admin.get("/api/search", params={"q": "chaussures sécurité"}).json()
+    r = admin.get("/api/search", params={"q": "safety shoes"}).json()
     names = [g["document"] for g in r["results"]]
-    assert names[0] == "securite.txt" and "horaires.txt" in names
+    assert names[0] == "safety.txt" and "hours.txt" in names
     m = r["results"][0]["matches"][0]
     highlighted = [m["snippet"][a:b] for a, b in m["highlights"]]
-    assert "chaussures" in highlighted and "sécurité" in highlighted
+    assert "shoes" in highlighted and "safety" in highlighted
 
-    only_b = admin.get("/api/search", params={"q": "chaussures", "folder_id": fb["id"]}).json()
-    assert [g["document"] for g in only_b["results"]] == ["horaires.txt"]
+    only_b = admin.get("/api/search", params={"q": "shoes", "folder_id": fb["id"]}).json()
+    assert [g["document"] for g in only_b["results"]] == ["hours.txt"]
     assert admin.get("/api/search", params={"q": "x"}).json()["total"] == 0
 
     opts = admin.get("/api/scope-options").json()
-    assert {"Atelier", "Bureau"} <= {f["name"] for f in opts["folders"]}
+    assert {"Workshop", "Office"} <= {f["name"] for f in opts["folders"]}
 
-    # La même question, limitée au dossier Bureau, ne cite que lui
-    res = _ask(admin, "chaussures de sécurité obligatoires ?", {"folder_ids": [fb["id"]]})
-    assert {c["document"] for c in res["done"]["citations"]} <= {"horaires.txt"}
-    res = _ask(admin, "Quels sont les horaires des bureaux ?", {"folder_ids": [fa["id"]]})
-    assert res["done"]["answered"] is False and "documents sélectionnés" in res["text"]
+    # The same question, restricted to the Office folder, only cites it
+    res = _ask(admin, "Are safety shoes mandatory?", {"folder_ids": [fb["id"]]})
+    assert {c["document"] for c in res["done"]["citations"]} <= {"hours.txt"}
+    res = _ask(admin, "What are the office opening hours?", {"folder_ids": [fa["id"]]})
+    assert res["done"]["answered"] is False and "selected documents" in res["text"]
     conv = admin.get(f"/api/conversations/{res['meta']['conversation_id']}").json()
     assert conv["messages"][0]["scope"] == {"folder_ids": [fa["id"]], "document_ids": []}
 

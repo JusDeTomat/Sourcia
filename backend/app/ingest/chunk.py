@@ -1,4 +1,4 @@
-"""Découpage en passages de 300 à 800 tokens environ, avec chevauchement."""
+"""Splitting into passages of roughly 300 to 800 tokens, with overlap."""
 
 import re
 from dataclasses import dataclass
@@ -18,12 +18,12 @@ class Passage:
 
 
 def count_tokens(text: str) -> int:
-    # Approximation suffisante pour le français : ~1,3 token par mot.
+    # Good enough approximation for English and French: ~1.3 tokens per word.
     return int(len(text.split()) * 1.3) + 1
 
 
 def _split_long(text: str) -> list[str]:
-    """Coupe un bloc trop long en phrases, puis en mots si nécessaire."""
+    """Splits a block that is too long into sentences, then words if needed."""
     if count_tokens(text) <= MAX_TOKENS:
         return [text]
     sentences = re.split(r"(?<=[.!?;:])\s+", text)
@@ -52,7 +52,7 @@ def chunk(blocks: list[Block]) -> list[Passage]:
     passages: list[Passage] = []
     cur: list[Block] = []
     size = 0
-    fresh = False  # le passage en cours contient-il autre chose que du chevauchement ?
+    fresh = False  # does the current passage hold more than the overlap?
 
     def flush(keep_overlap: bool) -> None:
         nonlocal cur, size, fresh
@@ -79,7 +79,7 @@ def chunk(blocks: list[Block]) -> list[Passage]:
         if cur and fresh and (size + t > MAX_TOKENS or size >= TARGET_TOKENS or boundary):
             flush(keep_overlap=not boundary)
         elif cur and not fresh and (page_change or section_change):
-            cur, size = [], 0  # pas de chevauchement entre pages ou sections
+            cur, size = [], 0  # no overlap across pages or sections
         cur.append(b)
         size += t
         fresh = True

@@ -1,4 +1,4 @@
-"""Accès à la fenêtre (jeton de lancement → cookie de session), chiffrement des fichiers, journal."""
+"""Window access (launch token -> session cookie), file encryption, audit log."""
 
 import hmac
 import secrets
@@ -9,15 +9,16 @@ from fastapi import HTTPException, Request
 from sqlalchemy.orm import Session
 
 from .config import get_settings
+from .i18n import t
 from .models import AuditLog
 
 COOKIE_NAME = "docpme_session"
-SESSION_ID = secrets.token_urlsafe(32)  # valable tant que le logiciel est ouvert
+SESSION_ID = secrets.token_urlsafe(32)  # valid while the app is running
 _fernet = Fernet(get_settings().encryption_key.encode())
 
 
 def aware(dt: datetime) -> datetime:
-    """SQLite renvoie des dates sans fuseau : on les considère en UTC."""
+    """SQLite returns naive datetimes: treat them as UTC."""
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
@@ -28,7 +29,7 @@ def check_launch_token(token: str) -> bool:
 
 def require_session(request: Request) -> None:
     if not hmac.compare_digest(request.cookies.get(COOKIE_NAME, ""), SESSION_ID):
-        raise HTTPException(401, "Session expirée.")
+        raise HTTPException(401, t("session_expired"))
 
 
 def encrypt(data: bytes) -> bytes:

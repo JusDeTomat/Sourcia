@@ -1,11 +1,11 @@
-"""Outils en ligne de commande.
+"""Command-line tools.
 
-    python -m app.cli ask "Quelle est la procédure de retour ?"
-    python -m app.cli eval questions.csv      # jeu de test : colonnes question;attendu
-    python -m app.cli reindex                 # réindexe tous les documents
+    python -m app.cli ask "What is the return procedure?"
+    python -m app.cli eval questions.csv      # test set: question;expected columns
+    python -m app.cli reindex                 # reindexes every document
 
-Pour `eval`, la colonne « attendu » contient des mots-clés séparés par « | » qui doivent apparaître
-dans la réponse, ou « REFUS » si l'assistant doit répondre qu'il n'a pas trouvé l'information.
+For `eval`, the "expected" column holds keywords separated by "|" that must appear in the answer,
+or "REFUSAL" when the assistant must say it could not find the information.
 """
 
 import asyncio
@@ -15,6 +15,7 @@ import time
 
 from . import rag
 from .db import SessionLocal, init_db
+from .i18n import t
 from .ingest import worker
 from .models import Document
 from .search import index, normalize
@@ -25,7 +26,7 @@ async def _ask(question: str) -> tuple[str, list[rag.Source], float]:
     with SessionLocal() as db:
         retrieval = await rag.retrieve(db, question)
     if not (retrieval.relevant and retrieval.sources):
-        return rag.NOT_FOUND, [], time.monotonic() - started
+        return t("not_found"), [], time.monotonic() - started
     answer = ""
     async for delta in rag.answer_stream(question, [], retrieval.sources, {}):
         answer += delta
@@ -40,11 +41,11 @@ def _load() -> None:
 
 def cmd_ask(question: str) -> None:
     _load()
-    answer, sources, t = asyncio.run(_ask(question))
+    answer, sources, elapsed = asyncio.run(_ask(question))
     print(answer, "\n")
     for s in sources:
         print(f"  [{s.n}] {s.label}")
-    print(f"\n({t:.1f} s)")
+    print(f"\n({elapsed:.1f} s)")
 
 
 def cmd_eval(path: str) -> None:
@@ -53,17 +54,17 @@ def cmd_eval(path: str) -> None:
         rows = list(csv.DictReader(f, delimiter=";"))
     ok = 0
     for row in rows:
-        q, expected = row["question"], row.get("attendu", "").strip()
-        answer, _, t = asyncio.run(_ask(q))
-        if expected.upper() == "REFUS":
+        q, expected = row["question"], row.get("expected", "").strip()
+        answer, _, elapsed = asyncio.run(_ask(q))
+        if expected.upper() == "REFUSAL":
             good = rag.is_refusal(answer)
         else:
             good = not rag.is_refusal(answer) and all(
                 normalize(k.strip()) in normalize(answer) for k in expected.split("|") if k.strip()
             )
         ok += good
-        print(f"{'✓' if good else '✗'} ({t:4.1f} s) {q}")
-    print(f"\n{ok}/{len(rows)} bonnes réponses ({ok / max(len(rows), 1):.0%})")
+        print(f"{'OK ' if good else 'BAD'} ({elapsed:4.1f} s) {q}")
+    print(f"\n{ok}/{len(rows)} correct answers ({ok / max(len(rows), 1):.0%})")
 
 
 def cmd_reindex() -> None:
@@ -73,7 +74,7 @@ def cmd_reindex() -> None:
     for i in ids:
         worker.process(i)
         print(".", end="", flush=True)
-    print(f"\n{len(ids)} documents réindexés.")
+    print(f"\n{len(ids)} documents reindexed.")
 
 
 if __name__ == "__main__":

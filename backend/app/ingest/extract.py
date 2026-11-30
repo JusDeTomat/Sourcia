@@ -1,8 +1,10 @@
-"""Extraction du texte des documents, en conservant la page (PDF) ou la section (DOCX, XLSX, MD)."""
+"""Text extraction, keeping the page (PDF) or the section (DOCX, XLSX, MD) of every block."""
 
 import io
 import re
 from dataclasses import dataclass
+
+from ..i18n import t
 
 SUPPORTED = {"pdf", "docx", "xlsx", "txt", "md"}
 
@@ -13,7 +15,7 @@ class ExtractionError(Exception):
 
 @dataclass
 class Block:
-    """Un paragraphe (ou une ligne de tableau) avec sa localisation."""
+    """A paragraph (or a table row) with its location."""
 
     text: str
     page: int | None = None
@@ -21,7 +23,7 @@ class Block:
 
 
 def extract(data: bytes, extension: str) -> tuple[list[Block], int]:
-    """Renvoie les blocs de texte et le nombre de pages (0 si non applicable)."""
+    """Returns the text blocks and the page count (0 when not applicable)."""
     ext = extension.lower()
     try:
         if ext == "pdf":
@@ -35,8 +37,8 @@ def extract(data: bytes, extension: str) -> tuple[list[Block], int]:
     except ExtractionError:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise ExtractionError(f"Fichier illisible ou corrompu ({exc.__class__.__name__}).") from exc
-    raise ExtractionError(f"Format non pris en charge : .{ext}")
+        raise ExtractionError(t("corrupt_file", error=exc.__class__.__name__)) from exc
+    raise ExtractionError(t("unsupported_format", ext=ext))
 
 
 def _paragraphs(text: str) -> list[str]:
@@ -45,7 +47,7 @@ def _paragraphs(text: str) -> list[str]:
     out = []
     for p in parts:
         p = re.sub(r"[ \t]+", " ", p)
-        p = re.sub(r"-\n(\w)", r"\1", p)  # césures de fin de ligne
+        p = re.sub(r"-\n(\w)", r"\1", p)  # end-of-line hyphenation
         p = re.sub(r"\s*\n\s*", " ", p).strip()
         if p:
             out.append(p)
@@ -58,13 +60,13 @@ def _pdf(data: bytes) -> tuple[list[Block], int]:
     blocks: list[Block] = []
     with pymupdf.open(stream=data, filetype="pdf") as doc:
         if doc.needs_pass:
-            raise ExtractionError("PDF protégé par mot de passe.")
+            raise ExtractionError(t("pdf_password"))
         pages = doc.page_count
         for i, page in enumerate(doc, start=1):
             for para in _paragraphs(page.get_text("text", sort=True)):
                 blocks.append(Block(para, page=i))
     if not blocks:
-        raise ExtractionError("Aucun texte détecté : document scanné ou image. Fournissez une version texte.")
+        raise ExtractionError(t("pdf_no_text"))
     return blocks, pages
 
 
@@ -84,7 +86,7 @@ def _docx(data: bytes) -> list[Block]:
             if not text:
                 continue
             style = (p.style.name or "").lower() if p.style is not None else ""
-            if style.startswith(("heading", "titre", "title")):
+            if style.startswith(("heading", "title", "titre")):  # English and French Word style names
                 section = text[:255]
             blocks.append(Block(text, section=section))
         elif tag == "tbl":
@@ -92,7 +94,7 @@ def _docx(data: bytes) -> list[Block]:
             rows = [[c.text.strip() for c in r.cells] for r in table.rows]
             blocks.extend(Block(line, section=section) for line in _table_lines(rows))
     if not blocks:
-        raise ExtractionError("Document vide.")
+        raise ExtractionError(t("empty_document"))
     return blocks
 
 
@@ -107,15 +109,15 @@ def _xlsx(data: bytes) -> list[Block]:
             cells = ["" if v is None else str(v).strip() for v in row]
             if any(cells):
                 rows.append(cells)
-        blocks.extend(Block(line, section=f"Feuille « {ws.title} »") for line in _table_lines(rows))
+        blocks.extend(Block(line, section=t("sheet", name=ws.title)) for line in _table_lines(rows))
     wb.close()
     if not blocks:
-        raise ExtractionError("Classeur vide.")
+        raise ExtractionError(t("empty_workbook"))
     return blocks
 
 
 def _table_lines(rows: list[list[str]]) -> list[str]:
-    """Chaque ligne devient « En-tête : valeur | … », pour que les codes et tarifs restent lisibles."""
+    """Each row becomes "Header: value | ...", so codes and prices stay readable."""
     if not rows:
         return []
     header = rows[0]
@@ -164,5 +166,5 @@ def _text(data: bytes, markdown: bool) -> list[Block]:
         else:
             blocks.append(Block(re.sub(r"\s+", " ", " ".join(lines)).strip()))
     if not blocks:
-        raise ExtractionError("Fichier vide.")
+        raise ExtractionError(t("empty_file"))
     return blocks

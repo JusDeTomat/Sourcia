@@ -3,11 +3,12 @@ import logging
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import rag
+from .. import export, rag
+from ..config import get_settings
 from ..db import SessionLocal, get_db
 from ..models import Conversation, Message, now
 from ..security import require_session
@@ -40,8 +41,8 @@ def _conversation(db: Session, conv_id: int) -> Conversation:
 
 @router.get("/conversations")
 def list_conversations(db: Session = Depends(get_db)):
-    convs = db.query(Conversation).order_by(Conversation.updated_at.desc()).limit(200)
-    return [{"id": c.id, "title": c.title, "updated_at": c.updated_at} for c in convs]
+    convs = db.query(Conversation).order_by(Conversation.pinned.desc(), Conversation.updated_at.desc()).limit(300)
+    return [{"id": c.id, "title": c.title, "pinned": c.pinned, "updated_at": c.updated_at} for c in convs]
 
 
 @router.get("/conversations/{conv_id}")
@@ -55,6 +56,34 @@ def delete_conversation(conv_id: int, db: Session = Depends(get_db)):
     db.delete(_conversation(db, conv_id))
     db.commit()
     return {"ok": True}
+
+
+@router.get("/conversations/{conv_id}/export.md")
+def export_markdown(conv_id: int, db: Session = Depends(get_db)):
+    conv = _conversation(db, conv_id)
+    return Response(export.to_markdown(conv, get_settings().company_name), media_type="text/markdown; charset=utf-8")
+
+
+@router.get("/conversations/{conv_id}/export.pdf")
+def export_pdf(conv_id: int, db: Session = Depends(get_db)):
+    conv = _conversation(db, conv_id)
+    return Response(export.to_pdf(conv, get_settings().company_name), media_type="application/pdf")
+
+
+class RenameIn(BaseModel):
+    title: str = Field(default="", max_length=255)
+    pinned: bool | None = None
+
+
+@router.patch("/conversations/{conv_id}")
+def update_conversation(conv_id: int, body: RenameIn, db: Session = Depends(get_db)):
+    conv = _conversation(db, conv_id)
+    if body.title.strip():
+        conv.title = body.title.strip()
+    if body.pinned is not None:
+        conv.pinned = body.pinned
+    db.commit()
+    return {"id": conv.id, "title": conv.title, "pinned": conv.pinned, "updated_at": conv.updated_at}
 
 
 class AskIn(BaseModel):

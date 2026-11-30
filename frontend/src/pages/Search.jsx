@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FileText, FolderSync, Search as SearchIcon } from 'lucide-react'
 import { api } from '../api'
 import { cx, Page, Spinner } from '../components/ui'
-import { openDocument } from '../native'
+import { usePreview } from '../components/Preview'
 
 function Highlighted({ text, spans }) {
   const out = []
@@ -27,6 +27,7 @@ export default function SearchPage({ initialQuery = '' }) {
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const inputRef = useRef(null)
+  const preview = usePreview()
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -108,7 +109,7 @@ export default function SearchPage({ initialQuery = '' }) {
               {g.matches.map((m) => (
                 <li key={m.chunk_id}>
                   <button
-                    onClick={() => openDocument(g.document_id)}
+                    onClick={() => preview.open({ documentId: g.document_id, chunkId: m.chunk_id, page: m.page, name: g.document, query })}
                     className="block w-full px-4 py-3 text-left text-sm leading-relaxed text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
                   >
                     <span className={cx('mb-1 block text-xs text-zinc-400')}>{m.page ? `Page ${m.page}` : m.section || 'Extrait'}</span>

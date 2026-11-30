@@ -179,3 +179,38 @@ def test_llm_answer_with_citations(admin, monkeypatch):
     # Question de suivi dans le même fil
     res2 = _ask(admin, "Et combien de jours avant ?", res["meta"]["conversation_id"])
     assert res2["meta"]["conversation_id"] == res["meta"]["conversation_id"]
+
+
+def test_preview_and_export(admin):
+    """Aperçu d'un PDF avec le passage surligné, aperçu texte, export Markdown et PDF."""
+    pdf = _pdf(["Consignes d'évacuation : rejoindre le point de rassemblement sur le parking nord."])
+    admin.post("/api/documents/upload", files=[("files", ("evacuation.pdf", pdf, "application/pdf"))], headers=H)
+    for _ in range(50):
+        doc = next((d for d in admin.get("/api/documents").json()["documents"] if d["name"] == "evacuation.pdf"), None)
+        if doc and doc["status"] == "ready":
+            break
+        time.sleep(0.1)
+    p = admin.get(f"/api/documents/{doc['id']}/preview").json()
+    assert p["kind"] == "pdf" and p["pages"] == 1
+    chunk_id = int(next(iter(p["chunk_pages"])))
+    img = admin.get(f"/api/documents/{doc['id']}/page/1.png", params={"chunk_id": chunk_id, "q": "parking"})
+    assert img.status_code == 200 and img.content[:4] == b"\x89PNG"
+    assert admin.get(f"/api/documents/{doc['id']}/page/9.png").status_code == 404
+
+    xlsx = next(d for d in admin.get("/api/documents").json()["documents"] if d["extension"] == "xlsx")
+    tp = admin.get(f"/api/documents/{xlsx['id']}/preview").json()
+    assert tp["kind"] == "text" and "GX-4410" in tp["passages"][0]["text"]
+
+    res = _ask(admin, "Où est le point de rassemblement ?")
+    conv_id = res["meta"]["conversation_id"]
+    md = admin.get(f"/api/conversations/{conv_id}/export.md").text
+    assert md.startswith("# Où est le point de rassemblement") and "evacuation.pdf" in md
+    pdf_out = admin.get(f"/api/conversations/{conv_id}/export.pdf")
+    assert pdf_out.content.startswith(b"%PDF")
+    import pymupdf
+
+    assert "rassemblement" in pymupdf.open(stream=pdf_out.content, filetype="pdf")[0].get_text()
+
+    r = admin.patch(f"/api/conversations/{conv_id}", json={"title": "Évacuation", "pinned": True}, headers=H).json()
+    assert r["title"] == "Évacuation" and r["pinned"]
+    assert admin.get("/api/conversations").json()[0]["id"] == conv_id

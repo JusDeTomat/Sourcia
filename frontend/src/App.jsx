@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Spinner, ToastProvider } from './components/ui'
+import { PreviewProvider } from './components/Preview'
 import Sidebar from './components/Sidebar'
 import ChatPage from './pages/Chat'
 import DocumentsPage from './pages/Documents'
@@ -96,7 +97,11 @@ function Root() {
   return (
     <div className="flex h-full">
       <Sidebar route={route} config={config} conversations={conversations} onChanged={refreshConversations} />
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">{page}</main>
+      <main className="min-w-0 flex-1 overflow-hidden">
+        <PreviewProvider>
+          <div className="flex h-full flex-col">{page}</div>
+        </PreviewProvider>
+      </main>
     </div>
   )
 }

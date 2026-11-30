@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from . import sync
 from .db import SessionLocal, init_db
 from .ingest import worker
-from .routers import chat, documents, folders, search, settings, stats, system
+from .routers import chat, documents, folders, preview, search, settings, stats, system
 from .search import index
 
 
@@ -69,7 +69,7 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": msg or "Vérifiez les informations saisies."}, status_code=422)
 
 
-for r in (system.router, settings.router, folders.router, documents.router, search.router, chat.router, stats.router):
+for r in (system.router, settings.router, folders.router, documents.router, preview.router, search.router, chat.router, stats.router):
     app.include_router(r)
 
 

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, ExternalLink, FileText, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { ArrowUp, Check, Copy, Download, FileText, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { api, streamChat } from '../api'
-import { DocLink } from '../native'
+import { saveBase64, saveText } from '../native'
 import Markdown from '../components/Markdown'
+import { usePreview } from '../components/Preview'
 import ScopePicker, { EMPTY_SCOPE } from '../components/ScopePicker'
 import { Button, cx, Spinner, useToast } from '../components/ui'
 
@@ -11,79 +12,83 @@ function location(src) {
   return src.section || ''
 }
 
-function Sources({ sources, openN, onToggle }) {
+function Sources({ sources, active, onOpen }) {
   if (!sources?.length) return null
   return (
     <div className="mt-4">
       <h3 className="mb-2 text-xs font-medium text-zinc-500">Sources</h3>
-      <ul className="space-y-1.5">
-        {sources.map((s) => {
-          const open = openN === s.n
-          return (
-            <li key={s.n} id={`src-${s.chunk_id}`} className={cx('rounded-lg border transition-colors', open ? 'border-brand-100 bg-brand-50/40' : 'border-zinc-200')}>
-              <button
-                type="button"
-                onClick={() => onToggle(open ? null : s.n)}
-                aria-expanded={open}
-                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm"
-              >
-                <span className="flex size-5 shrink-0 items-center justify-center rounded bg-brand-50 text-[0.7rem] font-semibold text-brand-700">{s.n}</span>
-                <FileText className="size-4 shrink-0 text-zinc-400" aria-hidden />
-                <span className="min-w-0 flex-1 truncate font-medium text-zinc-800">{s.document}</span>
-                {location(s) && <span className="shrink-0 text-xs text-zinc-500">{location(s)}</span>}
-              </button>
-              {open && (
-                <div className="border-t border-zinc-200/70 px-3 pb-3 pt-2">
-                  <p className="max-h-60 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-zinc-600">{s.text}</p>
-                  <DocLink documentId={s.document_id} className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline">
-                    Ouvrir le document <ExternalLink className="size-3.5" aria-hidden />
-                  </DocLink>
-                </div>
+      <ul className="flex flex-wrap gap-1.5">
+        {sources.map((s) => (
+          <li key={s.n}>
+            <button
+              type="button"
+              onClick={() => onOpen(s)}
+              title={`Voir le passage dans « ${s.document} »`}
+              className={cx(
+                'flex max-w-72 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-colors',
+                active === s.chunk_id
+                  ? 'border-brand-500 bg-brand-50 dark:bg-brand-700/20'
+                  : 'border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900',
               )}
-            </li>
-          )
-        })}
+            >
+              <span className="flex size-5 shrink-0 items-center justify-center rounded bg-brand-50 text-[0.7rem] font-semibold text-brand-700 dark:bg-brand-700/40 dark:text-brand-100">{s.n}</span>
+              <FileText className="size-3.5 shrink-0 text-zinc-400" aria-hidden />
+              <span className="min-w-0 truncate">{s.document}</span>
+              {location(s) && <span className="shrink-0 text-xs text-zinc-500">{location(s)}</span>}
+            </button>
+          </li>
+        ))}
       </ul>
     </div>
   )
 }
 
-function Feedback({ message, onRated }) {
+function asPlainText(message) {
+  const sources = (message.citations || []).map((c) => `[${c.n}] ${c.document}${location(c) ? ` — ${location(c)}` : ''}`)
+  return message.content.replace(/\*\*/g, '') + (sources.length ? `\n\nSources :\n${sources.join('\n')}` : '')
+}
+
+function Actions({ message, onRated }) {
   const [asking, setAsking] = useState(false)
   const [comment, setComment] = useState('')
+  const [copied, setCopied] = useState(false)
   const toast = useToast()
 
   const rate = async (useful, text) => {
     try {
-      const m = await api.post(`/api/messages/${message.id}/feedback`, { useful, comment: text || null })
-      onRated(m)
+      onRated(await api.post(`/api/messages/${message.id}/feedback`, { useful, comment: text || null }))
       setAsking(false)
-      if (!useful && text) toast('Merci, votre remarque a été transmise à l’administrateur.')
+      if (!useful && text) toast('Merci, la remarque apparaîtra dans les statistiques.')
     } catch (e) {
       toast(e.message, 'error')
     }
   }
 
+  const copy = async () => {
+    await navigator.clipboard.writeText(asPlainText(message))
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  const btn = 'rounded-md p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800'
   return (
     <div className="mt-3">
-      <div className="flex items-center gap-1 text-zinc-400">
-        <span className="mr-1 text-xs">Cette réponse vous a aidé ?</span>
-        <button
-          aria-label="Utile"
-          aria-pressed={message.rating === 1}
-          onClick={() => rate(true)}
-          className={cx('rounded-md p-1.5 hover:bg-zinc-100', message.rating === 1 ? 'text-emerald-600' : 'hover:text-zinc-700')}
-        >
+      <div className="flex items-center gap-0.5 text-zinc-400">
+        <button aria-label="Copier la réponse" title="Copier la réponse" onClick={copy} className={cx(btn, 'hover:text-zinc-700')}>
+          {copied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4" />}
+        </button>
+        <button aria-label="Utile" title="Utile" aria-pressed={message.rating === 1} onClick={() => rate(true)} className={cx(btn, message.rating === 1 ? 'text-emerald-600' : 'hover:text-zinc-700')}>
           <ThumbsUp className="size-4" />
         </button>
         <button
           aria-label="Pas utile"
+          title="Pas utile"
           aria-pressed={message.rating === -1}
           onClick={() => {
             setAsking(true)
             rate(false)
           }}
-          className={cx('rounded-md p-1.5 hover:bg-zinc-100', message.rating === -1 ? 'text-red-600' : 'hover:text-zinc-700')}
+          className={cx(btn, message.rating === -1 ? 'text-red-600' : 'hover:text-zinc-700')}
         >
           <ThumbsDown className="size-4" />
         </button>
@@ -102,7 +107,7 @@ function Feedback({ message, onRated }) {
             onChange={(e) => setComment(e.target.value)}
             placeholder="Qu’est-ce qui manquait ? (facultatif)"
             aria-label="Commentaire"
-            className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none dark:border-zinc-700"
           />
           <Button variant="secondary" type="submit" className="py-1.5">Envoyer</Button>
         </form>
@@ -112,15 +117,18 @@ function Feedback({ message, onRated }) {
 }
 
 function AssistantMessage({ message, onRated }) {
-  const [openN, setOpenN] = useState(null)
+  const preview = usePreview()
+  const [active, setActive] = useState(null)
   const sources = message.pending ? message.sources : message.citations
   const lookup = message.sources?.length ? message.sources : message.citations
 
+  const show = (src) => {
+    setActive(src.chunk_id)
+    preview.open({ documentId: src.document_id, chunkId: src.chunk_id, page: src.page, name: src.document })
+  }
   const cite = (n) => {
     const src = (lookup || []).find((s) => s.n === n)
-    if (!src) return
-    setOpenN(n)
-    setTimeout(() => document.getElementById(`src-${src.chunk_id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50)
+    if (src) show(src)
   }
 
   return (
@@ -128,7 +136,7 @@ function AssistantMessage({ message, onRated }) {
       <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white" aria-hidden>
         <Sparkles className="size-3.5" />
       </div>
-      <div className="min-w-0 flex-1 text-[0.95rem] leading-relaxed text-zinc-800" aria-busy={message.pending}>
+      <div className="min-w-0 flex-1 text-[0.95rem] leading-relaxed text-zinc-800 dark:text-zinc-200" aria-busy={message.pending}>
         {message.pending && !message.content ? (
           <p className="flex items-center gap-2 text-sm text-zinc-500">
             <Spinner className="size-4" /> Recherche dans vos documents…
@@ -139,9 +147,50 @@ function AssistantMessage({ message, onRated }) {
           </div>
         )}
         {message.error && <p className="mt-2 text-sm text-red-700">{message.error}</p>}
-        {!message.pending && <Sources sources={sources} openN={openN} onToggle={setOpenN} />}
-        {!message.pending && message.id && <Feedback message={message} onRated={onRated} />}
+        {!message.pending && <Sources sources={sources} active={active} onOpen={show} />}
+        {!message.pending && message.id && <Actions message={message} onRated={onRated} />}
       </div>
+    </div>
+  )
+}
+
+function ExportMenu({ conversationId, title }) {
+  const [open, setOpen] = useState(false)
+  const toast = useToast()
+  const safe = (title || 'conversation').replace(/[\\/:*?"<>|]/g, '').slice(0, 60)
+
+  const exportAs = async (kind) => {
+    setOpen(false)
+    try {
+      const res = await fetch(`/api/conversations/${conversationId}/export.${kind}`)
+      if (kind === 'md') await saveText(`${safe}.md`, await res.text())
+      else {
+        const bytes = new Uint8Array(await res.arrayBuffer())
+        let binary = ''
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        await saveBase64(`${safe}.pdf`, btoa(binary))
+      }
+    } catch (e) {
+      toast(e.message, 'error')
+    }
+  }
+
+  const item = 'block w-full px-3 py-2 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800'
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+      >
+        <Download className="size-3.5" /> Exporter
+      </button>
+      {open && (
+        <div className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900" onMouseLeave={() => setOpen(false)}>
+          <button className={item} onClick={() => exportAs('pdf')}>Document PDF</button>
+          <button className={item} onClick={() => exportAs('md')}>Texte Markdown</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -325,11 +374,16 @@ export default function ChatPage({ conversationId, config, onConversationChange,
           stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
         }}
       >
-        <div className="mx-auto max-w-3xl space-y-8 px-4 py-8">
+        {convRef.current && !streaming && (
+          <div className="sticky top-0 z-10 flex justify-end bg-gradient-to-b from-white via-white/90 to-transparent px-4 pb-3 pt-2 dark:from-zinc-950 dark:via-zinc-950/90">
+            <ExportMenu conversationId={convRef.current} title={messages[0]?.content} />
+          </div>
+        )}
+        <div className="mx-auto max-w-3xl space-y-8 px-4 pb-8 pt-2">
           {messages.map((m, i) =>
             m.role === 'user' ? (
               <div key={i} className="flex justify-end">
-                <p className="max-w-[85%] whitespace-pre-line rounded-2xl bg-zinc-100 px-4 py-2.5 text-[0.95rem]">{m.content}</p>
+                <p className="max-w-[85%] whitespace-pre-line rounded-2xl bg-zinc-100 px-4 py-2.5 text-[0.95rem] dark:bg-zinc-800">{m.content}</p>
               </div>
             ) : (
               <AssistantMessage
@@ -341,7 +395,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
           )}
         </div>
       </div>
-      <div className="border-t border-zinc-100 bg-white px-4 pb-3 pt-3">
+      <div className="border-t border-zinc-100 bg-white px-4 pb-3 pt-3 dark:border-zinc-800 dark:bg-zinc-950">
         <div className="mx-auto max-w-3xl">
           <Composer onSend={send} onStop={() => abortRef.current?.abort()} streaming={streaming} scope={scope} onScope={setScope} />
           <Disclaimer llm={config.llm_enabled} />

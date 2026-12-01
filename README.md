@@ -16,6 +16,8 @@ cites its sources. Everything stays on the computer: documents, index and histor
 
 - **Synced folders**: sync a folder of the computer (or a mounted shared drive); added, changed or deleted
   files are picked up automatically.
+- **Cloud storage**: iCloud Drive, Google Drive, OneDrive, Dropbox and Box folders kept on the computer by their
+  apps are detected and synced in one click; files stay with the provider's app, no account to connect.
 - **One-off import**: file dialog or drag and drop; an encrypted copy is kept.
 - **Questions in plain language**, streamed answers, clickable `[n]` citations, refusal when there is no source.
 - **Source filter**: restrict a question to specific folders or documents.
@@ -37,6 +39,9 @@ Supported formats, up to 50 MB per file:
 Synced folders are read at any depth. Hidden files, Office temporary files, app bundles (.app, .framework),
 `node_modules`, `__MACOSX`, lock files and minified files are skipped, and files that may hold secrets (`.env`,
 keys, `credentials.json`…) are never read.
+
+Cloud files kept "online only" are fetched too: iCloud Drive is asked to download them (they are indexed at the
+next sync, within a minute), and the other providers download a file as soon as Sourcia reads it.
 
 | Synced folders | Full-text search |
 |---|---|
@@ -160,6 +165,7 @@ backend/app
 ├── main.py                 FastAPI app, protections (local host only, anti-CSRF header)
 ├── i18n.py                 user-facing text in English and French
 ├── sync.py                 synced folders
+├── cloud.py                cloud drives on the computer
 ├── storage.py              reading documents (encrypted copy or original file)
 ├── ingest/                 extraction (PyMuPDF, python-docx, openpyxl), chunking, background indexing
 ├── search.py               hybrid search BM25 + vectors, RRF fusion, highlighting

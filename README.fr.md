@@ -17,6 +17,9 @@ historique.
 
 - **Dossiers synchronisés** : suivez un dossier de l'ordinateur (ou un dossier partagé monté) ; les fichiers
   ajoutés, modifiés ou supprimés sont pris en compte automatiquement.
+- **Stockage cloud** : les dossiers iCloud Drive, Google Drive, OneDrive, Dropbox et Box gardés sur l'ordinateur
+  par leurs applications sont détectés et suivis en un clic ; les fichiers restent dans l'application du
+  fournisseur, aucun compte à connecter.
 - **Import ponctuel** : boîte de dialogue ou glisser-déposer ; une copie chiffrée est gardée.
 - **Questions en langage courant**, réponses en flux, citations `[n]` cliquables, refus sans source.
 - **Filtre de sources** : limiter une question à des dossiers ou documents précis.
@@ -39,6 +42,10 @@ Les dossiers synchronisés sont lus à toutes les profondeurs. Les fichiers cach
 d'Office, l'intérieur des applications (.app, .framework), `node_modules`, `__MACOSX`, les fichiers de
 verrouillage et les fichiers minifiés sont ignorés ; les fichiers pouvant contenir des secrets (`.env`, clés,
 `credentials.json`…) ne sont jamais lus.
+
+Les fichiers cloud gardés « en ligne uniquement » sont aussi récupérés : iCloud Drive est invité à les
+télécharger (ils sont indexés à la synchronisation suivante, en moins d'une minute) et les autres fournisseurs
+téléchargent un fichier dès que Sourcia le lit.
 
 | Dossiers synchronisés | Réglages |
 |---|---|

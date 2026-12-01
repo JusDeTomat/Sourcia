@@ -7,8 +7,8 @@ function bridge() {
 }
 
 /** "Open" dialog: returns the paths of the chosen files or folders. */
-export async function pickPaths(folder) {
-  return (await (await bridge()).pick(folder)) || []
+export async function pickPaths(folder, directory = '') {
+  return (await (await bridge()).pick(folder, directory)) || []
 }
 
 /** "Save as" dialog for text (CSV, Markdown...). */

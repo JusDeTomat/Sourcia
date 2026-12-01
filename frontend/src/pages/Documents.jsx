@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  AlertCircle, CheckCircle2, FileText, FolderSync, MoreHorizontal, RefreshCw, Search, Trash2, Upload, UploadCloud, X,
+  AlertCircle, CheckCircle2, Cloud, FileText, FolderSync, MoreHorizontal, RefreshCw, Search, Trash2, Upload, UploadCloud, X,
 } from 'lucide-react'
 import { api } from '../api'
 import { DocLink, pickPaths } from '../native'
@@ -91,6 +91,10 @@ function RowMenu({ doc, onRetry, onDelete }) {
 function FolderRow({ folder, onRemove }) {
   const state = folder.error ? (
     <span className="text-red-600">{folder.error}</span>
+  ) : folder.scanning ? (
+    <span className="text-amber-700 dark:text-amber-400">{t('documents.scanning')}</span>
+  ) : folder.downloading ? (
+    <span className="text-amber-700 dark:text-amber-400">{t('cloud.downloading', { count: folder.downloading })}</span>
   ) : folder.pending ? (
     <span className="text-amber-700 dark:text-amber-400">{t('documents.indexing', { ready: folder.ready, total: folder.documents })}</span>
   ) : (
@@ -99,10 +103,13 @@ function FolderRow({ folder, onRemove }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-700/30 dark:text-brand-100">
-        <FolderSync className="size-4" aria-hidden />
+        {folder.cloud ? <Cloud className="size-4" aria-hidden /> : <FolderSync className="size-4" aria-hidden />}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">{folder.name}</div>
+        <div className="truncate text-sm font-medium">
+          {folder.name}
+          {folder.cloud && folder.cloud.label !== folder.name && <span className="ml-2 text-xs font-normal text-zinc-400">{folder.cloud.label}</span>}
+        </div>
         <div className="truncate text-xs text-zinc-500" title={folder.path}>{state}</div>
       </div>
       <button
@@ -117,9 +124,43 @@ function FolderRow({ folder, onRemove }) {
   )
 }
 
+/** Cloud folders found on the computer (iCloud Drive, Google Drive, OneDrive, Dropbox, Box) not synced yet. */
+function CloudSection({ clouds, busy, onSyncAll, onPick }) {
+  const available = clouds.filter((c) => !c.synced)
+  if (!available.length) return null
+  return (
+    <section className="mb-6 rounded-xl border border-zinc-200 dark:border-zinc-800">
+      <div className="border-b border-zinc-100 px-4 py-2.5 dark:border-zinc-800">
+        <h2 className="text-sm font-medium">{t('cloud.title')}</h2>
+        <p className="mt-0.5 text-xs text-zinc-500">{t('cloud.help')}</p>
+      </div>
+      <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        {available.map((c) => (
+          <li key={c.path} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+              <Cloud className="size-4" aria-hidden />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium">{c.label}</div>
+              <div className="truncate text-xs text-zinc-400" title={c.path}>{c.path}</div>
+            </div>
+            <Button variant="secondary" className="px-2.5 py-1.5 text-xs" disabled={!!busy} onClick={() => onPick(c.path)}>
+              {t('cloud.pick')}
+            </Button>
+            <Button className="px-2.5 py-1.5 text-xs" disabled={!!busy} onClick={() => onSyncAll(c.path)}>
+              {t('cloud.sync_all')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export default function DocumentsPage() {
   const [data, setData] = useState(null)
   const [folders, setFolders] = useState([])
+  const [clouds, setClouds] = useState([])
   const [query, setQuery] = useState('')
   const [onlyErrors, setOnlyErrors] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -129,9 +170,10 @@ export default function DocumentsPage() {
 
   const load = useCallback(async () => {
     try {
-      const [d, f] = await Promise.all([api.get('/api/documents'), api.get('/api/folders')])
+      const [d, f, c] = await Promise.all([api.get('/api/documents'), api.get('/api/folders'), api.get('/api/folders/cloud')])
       setData(d)
       setFolders(f)
+      setClouds(c)
     } catch (e) {
       toast(e.message, 'error')
     }
@@ -141,7 +183,9 @@ export default function DocumentsPage() {
     load()
   }, [load])
 
-  const indexing = data?.documents.some((d) => d.status === 'pending' || d.status === 'processing')
+  const indexing =
+    data?.documents.some((d) => d.status === 'pending' || d.status === 'processing') ||
+    folders.some((f) => f.scanning || f.downloading)
   useEffect(() => {
     const t = setInterval(load, indexing ? 1500 : 15000)
     return () => clearInterval(t)
@@ -159,13 +203,19 @@ export default function DocumentsPage() {
     }
   }
 
-  const addFolder = () =>
+  const addFolder = (directory = '') =>
     run(t('documents.adding_folder'), async () => {
-      const paths = await pickPaths(true)
+      const paths = await pickPaths(true, directory)
       for (const path of paths) {
         const f = await api.post('/api/folders', { path })
-        toast(t('documents.folder_added', { name: f.name, count: f.documents }))
+        toast(t('documents.folder_added', { name: f.name }))
       }
+    })
+
+  const syncPath = (path) =>
+    run(t('documents.adding_folder'), async () => {
+      const f = await api.post('/api/folders', { path })
+      toast(t('documents.folder_added', { name: f.name }))
     })
 
   const importFiles = () =>
@@ -251,7 +301,7 @@ export default function DocumentsPage() {
           <Button variant="secondary" onClick={importFiles} disabled={!!busy}>
             <Upload className="size-4" /> {t('documents.import_files')}
           </Button>
-          <Button onClick={addFolder} disabled={!!busy}>
+          <Button onClick={() => addFolder()} disabled={!!busy}>
             <FolderSync className="size-4" /> {t('documents.follow_folder')}
           </Button>
         </PageHeader>
@@ -262,9 +312,16 @@ export default function DocumentsPage() {
           </p>
         )}
 
+        <CloudSection clouds={clouds} busy={busy} onSyncAll={(path) => syncPath(path)} onPick={(path) => addFolder(path)} />
+        {!clouds.length && !docs.length && !folders.length && (
+          <p className="mb-4 flex items-center gap-2 text-sm text-zinc-500">
+            <Cloud className="size-4 shrink-0" aria-hidden /> {t('cloud.none')}
+          </p>
+        )}
+
         {!docs.length && !folders.length ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            <button onClick={addFolder} className="rounded-xl border border-zinc-200 p-6 text-left hover:border-brand-500 hover:bg-brand-50/40 dark:border-zinc-800 dark:hover:bg-zinc-900">
+            <button onClick={() => addFolder()} className="rounded-xl border border-zinc-200 p-6 text-left hover:border-brand-500 hover:bg-brand-50/40 dark:border-zinc-800 dark:hover:bg-zinc-900">
               <FolderSync className="mb-3 size-6 text-brand-600 dark:text-brand-100" />
               <div className="font-medium">{t('documents.follow_folder')}</div>
               <p className="mt-1 text-sm text-zinc-500">

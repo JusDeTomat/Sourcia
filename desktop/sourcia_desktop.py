@@ -64,13 +64,14 @@ class Bridge:
     def __init__(self) -> None:
         self._window = None
 
-    def pick(self, folder: bool) -> list[str]:
+    def pick(self, folder: bool, directory: str = "") -> list[str]:
+        """`directory`: where the dialog opens (e.g. inside a cloud folder)."""
         import webview
 
         from app.i18n import t
 
         if folder:
-            result = self._window.create_file_dialog(webview.FileDialog.FOLDER, allow_multiple=True)
+            result = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=directory, allow_multiple=True)
         else:
             result = self._window.create_file_dialog(
                 webview.FileDialog.OPEN,

@@ -52,6 +52,27 @@ def system_language() -> str:
     return "fr" if any(c.lower().startswith("fr") for c in candidates if c) else "en"
 
 
+ICON = Path(__file__).resolve().parent / "assets" / "icon.png"
+
+
+def app_identity() -> None:
+    """From the sources the process is "Python": show Sourcia's name and icon in the menu bar, the Dock and the
+    app switcher (Cmd+Tab). The packaged app gets them from its bundle."""
+    if getattr(sys, "frozen", False) or sys.platform != "darwin":
+        return
+    try:
+        from AppKit import NSApplication, NSImage
+        from Foundation import NSBundle
+
+        info = NSBundle.mainBundle().infoDictionary()
+        info["CFBundleName"] = info["CFBundleDisplayName"] = APP_NAME
+        image = NSImage.alloc().initWithContentsOfFile_(str(ICON))
+        if image:
+            NSApplication.sharedApplication().setApplicationIconImage_(image)
+    except Exception:  # noqa: BLE001 - cosmetic only
+        pass
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -211,7 +232,14 @@ def main() -> None:
     bridge._window = window
     window.events.closing += lambda: save_geometry(folder, window)
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
-    webview.start(private_mode=False, storage_path=str(folder / "webview"), menu=build_menu(window))
+    app_identity()
+    # icon: the window icon on Linux (macOS and Windows take it from the app).
+    webview.start(
+        private_mode=False,
+        storage_path=str(folder / "webview"),
+        menu=build_menu(window),
+        icon=str(ICON) if ICON.exists() else None,
+    )
     server.should_exit = True
 
 

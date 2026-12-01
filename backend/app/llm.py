@@ -51,7 +51,8 @@ async def embed_query(text: str) -> np.ndarray | None:
     if not s.embeddings_enabled:
         return None
     try:
-        async with httpx.AsyncClient(timeout=15) as client:
+        # A local model (Ollama) may take a while to load on the first question: use the LLM timeout.
+        async with httpx.AsyncClient(timeout=s.llm_timeout) as client:
             r = await client.post(
                 _url(s.llm_base_url, "/embeddings"),
                 headers=_headers(s.llm_api_key),

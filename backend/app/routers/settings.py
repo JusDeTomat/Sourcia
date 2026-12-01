@@ -102,6 +102,12 @@ def update(body: SettingsIn, db: Session = Depends(get_db)):
         db.query(Document).update({"status": "pending", "error": None})
         db.commit()
         worker.notify()
+    else:
+        # Documents that failed while the service was unreachable get another chance, and passages
+        # indexed without vectors are completed.
+        db.query(Document).filter_by(status="error").update({"status": "pending", "error": None})
+        db.commit()
+        worker.resume_backfill()
     audit(db, "settings_updated", f"llm={url} model={s.llm_model} emb={s.embedding_model}")
     return _out(s) | {"reindexing": reindex}
 
@@ -113,8 +119,17 @@ async def test_connection():
     if not s.llm_enabled:
         raise HTTPException(400, t("no_ai"))
     headers = {"Authorization": f"Bearer {s.llm_api_key}"} if s.llm_api_key else {}
+    local = "localhost:11434" in s.llm_base_url or "127.0.0.1:11434" in s.llm_base_url
+
+    def missing(response: httpx.Response, model: str) -> HTTPException | None:
+        """The service does not know this model (Ollama: not downloaded yet)."""
+        if response.status_code == 404 or "not found" in response.text.lower():
+            return HTTPException(400, t("model_missing_ollama" if local else "model_missing", model=model))
+        return None
+
     try:
-        async with httpx.AsyncClient(timeout=20) as client:
+        # A local model may take a while to load the first time: use the LLM timeout.
+        async with httpx.AsyncClient(timeout=s.llm_timeout) as client:
             r = await client.post(
                 f"{s.llm_base_url}/chat/completions",
                 headers=headers,
@@ -122,12 +137,16 @@ async def test_connection():
             )
             if r.status_code in (401, 403):
                 raise HTTPException(400, t("key_rejected"))
+            if err := missing(r, s.llm_model):
+                raise err
             if r.status_code >= 400:
                 raise HTTPException(400, t("service_error", code=r.status_code))
             if s.embeddings_enabled:
                 e = await client.post(
                     f"{s.llm_base_url}/embeddings", headers=headers, json={"model": s.embedding_model, "input": ["test"]}
                 )
+                if err := missing(e, s.embedding_model):
+                    raise err
                 if e.status_code >= 400:
                     raise HTTPException(400, t("embedding_rejected", code=e.status_code))
     except httpx.HTTPError as exc:

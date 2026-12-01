@@ -5,6 +5,7 @@ The state lives in the database (document status), so nothing is lost on restart
 
 import logging
 import threading
+import time
 
 import numpy as np
 
@@ -61,7 +62,8 @@ def process(doc_id: int) -> None:
                 try:
                     vectors = llm.embed_sync([p.text for p in passages])
                 except Exception as exc:  # noqa: BLE001
-                    raise ExtractionError(t("embeddings_unavailable")) from exc
+                    # Keyword search still works: index now, vectors are added later by backfill_embeddings().
+                    log.warning("Embeddings unavailable for %s (%s); indexed for keyword search only", doc.path, exc)
 
             db.refresh(doc)
             if doc.sha256 != version:
@@ -94,6 +96,41 @@ def process(doc_id: int) -> None:
             db.commit()
 
 
+_backfill_paused_until = 0.0
+
+
+def backfill_embeddings(batch: int = 64) -> int:
+    """Adds the missing vectors of passages indexed while the embedding service was unavailable.
+    Returns the number of passages embedded (0 when there is nothing to do or the service still fails)."""
+    global _backfill_paused_until
+    s = get_settings()
+    if not s.embeddings_enabled or time.monotonic() < _backfill_paused_until:
+        return 0
+    with SessionLocal() as db:
+        chunks = db.query(Chunk).filter(Chunk.embedding.is_(None)).limit(batch).all()
+        if not chunks:
+            return 0
+        try:
+            vectors = llm.embed_sync([c.text for c in chunks])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Embedding service still unavailable (%s); next try in 5 minutes", exc)
+            _backfill_paused_until = time.monotonic() + 300
+            return 0
+        for c, v in zip(chunks, vectors, strict=True):
+            c.embedding = v.astype(np.float32).tobytes()
+        db.commit()
+        index.set_vectors({c.id: c.embedding for c in chunks})
+    log.info("Added vectors to %d passages", len(chunks))
+    return len(chunks)
+
+
+def resume_backfill() -> None:
+    """Called when the AI settings change: retry the embedding service right away."""
+    global _backfill_paused_until
+    _backfill_paused_until = 0.0
+    notify()
+
+
 def _loop() -> None:
     while not _stop.is_set():
         with SessionLocal() as db:
@@ -105,6 +142,11 @@ def _loop() -> None:
         if doc:
             process(doc_id)
             continue
+        try:
+            if backfill_embeddings():
+                continue
+        except Exception:  # noqa: BLE001
+            log.exception("Embedding backfill failed")
         _wake.wait(timeout=5)
         _wake.clear()
 

@@ -225,6 +225,18 @@ class SearchIndex:
                 self._vec[cid] = v / n
         self._dirty = True
 
+    def set_vectors(self, vectors: dict[int, bytes]) -> None:
+        """Adds or replaces the vectors of already indexed passages."""
+        with self._lock:
+            for cid, emb in vectors.items():
+                if cid not in self._tf or not emb:
+                    continue
+                v = np.frombuffer(emb, dtype=np.float32)
+                n = np.linalg.norm(v)
+                if n > 0:
+                    self._vec[cid] = v / n
+            self._dirty = True
+
     @property
     def size(self) -> int:
         return len(self._tf)

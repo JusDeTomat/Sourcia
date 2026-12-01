@@ -66,6 +66,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "service_error": "The service returned an error ({code}). Check the model name.",
         "embedding_rejected": "Embedding model rejected ({code}). Check its name.",
         "service_unreachable": "Service unreachable. Check the address and your connection.",
+        "model_missing": "The service does not know the model “{model}”. Check its name.",
+        "model_missing_ollama": "The model “{model}” is not installed in Ollama. Run: ollama pull {model}",
         # Access
         "session_expired": "Session expired.",
         "invalid_token": "Invalid token.",
@@ -153,6 +155,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "service_error": "Le service a répondu une erreur ({code}). Vérifiez le nom du modèle.",
         "embedding_rejected": "Modèle d'embeddings refusé ({code}). Vérifiez son nom.",
         "service_unreachable": "Service injoignable. Vérifiez l'adresse et votre connexion.",
+        "model_missing": "Le service ne connaît pas le modèle « {model} ». Vérifiez son nom.",
+        "model_missing_ollama": "Le modèle « {model} » n'est pas installé dans Ollama. Lancez : ollama pull {model}",
         "session_expired": "Session expirée.",
         "invalid_token": "Jeton invalide.",
         "request_refused": "Requête refusée.",

@@ -31,7 +31,17 @@ def app_info():
         "llm_enabled": s.llm_enabled,
         "data_dir": str(s.data_dir.resolve()),
         "server": s.server,
+        # The welcome assistant is shown at the first start, not to someone who already has documents.
+        "onboarded": s.onboarded or _has_documents(),
     }
+
+
+def _has_documents() -> bool:
+    from ..db import SessionLocal
+    from ..models import Document, Folder
+
+    with SessionLocal() as db:
+        return db.query(Document.id).first() is not None or db.query(Folder.id).first() is not None
 
 
 @router.post("/app/reveal-data", dependencies=[Depends(require_session)])

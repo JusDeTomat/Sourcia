@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, FolderOpen, Monitor, Moon, Plug, Sun } from 'lucide-react'
+import { CheckCircle2, FolderOpen, Monitor, Moon, Plug, Sparkles, Sun } from 'lucide-react'
 import { getTheme, setTheme } from '../theme'
 import { api } from '../api'
 import { Button, cx, ErrorText, Field, Input, inputClass, Page, PageHeader, Spinner, useToast } from '../components/ui'
@@ -84,11 +84,19 @@ function About({ info }) {
       <h2 className="mb-2 font-semibold">{t('settings.about')}</h2>
       <p className="text-zinc-500">{t('settings.about_text', { version: info.version })}</p>
       <p className="mt-2 break-all font-mono text-xs text-zinc-500">{info.data_dir}</p>
-      {!info.server && (
-        <Button variant="secondary" className="mt-3" onClick={() => api.post('/api/app/reveal-data')}>
-          <FolderOpen className="size-4" /> {t('settings.show_data')}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {!info.server && (
+          <Button variant="secondary" onClick={() => api.post('/api/app/reveal-data')}>
+            <FolderOpen className="size-4" /> {t('settings.show_data')}
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          onClick={() => api.post('/api/settings/onboarding', { done: false }).then(() => window.location.reload())}
+        >
+          <Sparkles className="size-4" /> {t('settings.welcome_again')}
         </Button>
-      )}
+      </div>
     </section>
   )
 }

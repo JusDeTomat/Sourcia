@@ -47,23 +47,26 @@ export default function Markdown({ text, onCite }) {
   for (const raw of lines) {
     const line = raw.trimEnd()
     const bullet = line.match(/^\s*[-*•]\s+(.*)/)
-    const numbered = line.match(/^\s*\d+[.)]\s+(.*)/)
+    const numbered = line.match(/^\s*(\d+)[.)]\s+(.*)/)
     const heading = line.match(/^#{1,4}\s+(.*)/)
     if (bullet || numbered) {
       flushPara()
       const type = bullet ? 'ul' : 'ol'
       if (!list || list.type !== type) {
         flushList()
-        list = { type, items: [] }
+        list = { type, items: [], start: numbered ? Number(numbered[1]) : 1 }
       }
-      list.items.push((bullet || numbered)[1])
+      list.items.push(bullet ? bullet[1] : numbered[2])
     } else if (heading) {
       flushPara()
       flushList()
       blocks.push({ type: 'h3', text: heading[1] })
     } else if (!line.trim()) {
+      // A blank line between two items does not end the list ("1. …", "", "2. …").
       flushPara()
-      flushList()
+    } else if (list && /^\s/.test(raw) && !para.length) {
+      // Indented line: continuation of the last item.
+      list.items[list.items.length - 1] += ` ${line.trim()}`
     } else {
       flushList()
       para.push(line.trim())
@@ -79,7 +82,7 @@ export default function Markdown({ text, onCite }) {
         if (b.type === 'h3') return <h3 key={i}>{inline(b.text, onCite, i)}</h3>
         const Tag = b.type
         return (
-          <Tag key={i}>
+          <Tag key={i} start={b.type === 'ol' && b.start !== 1 ? b.start : undefined}>
             {b.items.map((it, j) => (
               <li key={j}>{inline(it, onCite, `${i}-${j}`)}</li>
             ))}

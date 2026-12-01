@@ -21,7 +21,7 @@ from ..security import audit, decrypt, encrypt, require_session
 
 router = APIRouter(prefix="/api/settings", tags=["settings"], dependencies=[Depends(require_session)])
 
-EDITABLE = ("company_name", "language", "llm_base_url", "llm_model", "embedding_model")
+EDITABLE = ("company_name", "language", "llm_base_url", "llm_model", "embedding_model", "onboarded")
 
 
 def _file(s: Settings):
@@ -112,6 +112,60 @@ def update(body: SettingsIn, db: Session = Depends(get_db)):
     return _out(s) | {"reindexing": reindex}
 
 
+class OnboardingIn(BaseModel):
+    done: bool = True
+
+
+@router.post("/onboarding")
+def onboarding(body: OnboardingIn):
+    """The welcome assistant was completed or skipped (False shows it again)."""
+    s = get_settings()
+    s.onboarded = body.done
+    _save(s)
+    return {"onboarded": s.onboarded}
+
+
+# Ollama answers on the computer, or on the host when Sourcia runs in Docker.
+OLLAMA_HOSTS = ("localhost", "127.0.0.1", "host.docker.internal")
+# Preferred models, best first: answers in French and English that follow the sources, on 16 GB of memory.
+CHAT_MODELS = ("qwen2.5:7b", "qwen2.5", "qwen3:8b", "mistral-nemo", "llama3.1:8b", "mistral", "gemma2:9b", "llama3.2")
+EMBEDDING_MODELS = ("bge-m3", "nomic-embed-text", "mxbai-embed-large", "snowflake-arctic-embed")
+
+
+def _pick(installed: list[str], preferred: tuple[str, ...]) -> str | None:
+    for name in preferred:
+        for model in installed:
+            if model == name or model == f"{name}:latest" or (":" not in name and model.startswith(f"{name}:")):
+                return model
+    return None
+
+
+@router.get("/ollama")
+async def ollama():
+    """Whether Ollama runs here, its models, and the ones Sourcia would use."""
+    hosts = ("host.docker.internal",) if get_settings().server else ("127.0.0.1",)
+    for host in hosts:
+        try:
+            async with httpx.AsyncClient(timeout=2) as client:
+                tags = (await client.get(f"http://{host}:11434/api/tags")).json()
+        except (httpx.HTTPError, ValueError):
+            continue
+        installed = sorted(m["name"] for m in tags.get("models", []))
+        embedding = _pick(installed, EMBEDDING_MODELS)
+        chat = _pick([m for m in installed if m != embedding], CHAT_MODELS)
+        chat = chat or next((m for m in installed if "embed" not in m and m != embedding and "bge" not in m), None)
+        return {
+            "running": True,
+            "base_url": f"http://{host}:11434/v1",
+            "models": installed,
+            "chat": chat,
+            "embedding": embedding,
+            "suggested_chat": CHAT_MODELS[0],
+            "suggested_embedding": EMBEDDING_MODELS[0],
+        }
+    return {"running": False, "suggested_chat": CHAT_MODELS[0], "suggested_embedding": EMBEDDING_MODELS[0]}
+
+
 @router.post("/test")
 async def test_connection():
     """Checks that the language model (and the embedding model) respond."""
@@ -119,7 +173,7 @@ async def test_connection():
     if not s.llm_enabled:
         raise HTTPException(400, t("no_ai"))
     headers = {"Authorization": f"Bearer {s.llm_api_key}"} if s.llm_api_key else {}
-    local = "localhost:11434" in s.llm_base_url or "127.0.0.1:11434" in s.llm_base_url
+    local = any(f"{host}:11434" in s.llm_base_url for host in OLLAMA_HOSTS)
 
     def missing(response: httpx.Response, model: str) -> HTTPException | None:
         """The service does not know this model (Ollama: not downloaded yet)."""

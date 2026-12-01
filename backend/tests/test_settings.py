@@ -37,3 +37,21 @@ def test_settings_roundtrip(admin, monkeypatch):
     # Back to search mode
     admin.put("/api/settings", json=body | {"llm_base_url": "", "llm_api_key": ""}, headers=H)
     (s.data_dir / "settings.json").unlink()
+
+
+def test_ollama_models_are_picked():
+    from app.routers.settings import CHAT_MODELS, EMBEDDING_MODELS, _pick
+
+    installed = ["bge-m3:latest", "llama3.2:latest", "qwen2.5:7b"]
+    assert _pick(installed, CHAT_MODELS) == "qwen2.5:7b"
+    assert _pick(installed, EMBEDDING_MODELS) == "bge-m3:latest"
+    assert _pick(["mistral:latest"], CHAT_MODELS) == "mistral:latest"
+    assert _pick(["phi3:mini"], CHAT_MODELS) is None
+
+
+def test_onboarding(admin):
+    assert admin.get("/api/app").json()["onboarded"] is True  # documents already there: no assistant
+    assert admin.post("/api/settings/onboarding", json={"done": False}, headers=H).json() == {"onboarded": False}
+    assert admin.post("/api/settings/onboarding", json={"done": True}, headers=H).json() == {"onboarded": True}
+    r = admin.get("/api/settings/ollama").json()
+    assert "running" in r and r["suggested_chat"] == "qwen2.5:7b"

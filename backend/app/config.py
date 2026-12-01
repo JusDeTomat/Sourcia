@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     allowed_hosts: str = ""  # names or addresses the server answers to besides localhost, comma-separated
     encryption_key: str = ""  # generated and kept in data_dir when not provided
 
+    onboarded: bool = False  # the welcome assistant was completed or skipped
     company_name: str = ""  # empty until set in Settings: "your company" in the current language
     language: str = "en"  # "en" or "fr": interface and answers
 

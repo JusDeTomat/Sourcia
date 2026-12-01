@@ -7,7 +7,7 @@ export function cx(...classes) {
 }
 
 const variants = {
-  primary: 'bg-brand-700 text-white hover:bg-brand-600 disabled:bg-zinc-300',
+  primary: 'bg-brand-700 text-white hover:bg-brand-600 disabled:bg-zinc-300 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500',
   secondary: 'bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 disabled:text-zinc-400 dark:bg-zinc-950 dark:text-zinc-200 dark:border-zinc-800 dark:hover:bg-zinc-900',
   ghost: 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
   danger: 'bg-white text-red-700 border border-red-200 hover:bg-red-50 dark:bg-zinc-950',

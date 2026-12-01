@@ -12,6 +12,7 @@ import DocumentsPage from './pages/Documents'
 import StatsPage from './pages/Stats'
 import SettingsPage from './pages/Settings'
 import SearchPage from './pages/Search'
+import Welcome from './components/Welcome'
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#/, '') || '/'
@@ -57,18 +58,24 @@ function Root() {
     api.get('/api/conversations').then(setConversations).catch(() => {})
   }, [])
 
+  const loadConfig = useCallback(
+    () =>
+      api
+        .get('/api/app')
+        .then((c) => {
+          setLanguage(c.language)
+          platform.server = !!c.server
+          setConfig(c)
+        })
+        .catch(() => {}),
+    [],
+  )
+
   useEffect(() => {
     api.onUnauthorized = () => setExpired(true)
-    api
-      .get('/api/app')
-      .then((c) => {
-        setLanguage(c.language)
-        platform.server = !!c.server
-        setConfig(c)
-      })
-      .catch(() => {})
+    loadConfig()
     refreshConversations()
-  }, [refreshConversations])
+  }, [loadConfig, refreshConversations])
 
   useEffect(
     () =>
@@ -112,6 +119,14 @@ function Root() {
     return (
       <div className="flex h-full items-center justify-center">
         <Spinner />
+      </div>
+    )
+  }
+
+  if (!config.onboarded) {
+    return (
+      <div className="h-full" key={config.language}>
+        <Welcome onDone={() => { navigate('/'); loadConfig() }} />
       </div>
     )
   }

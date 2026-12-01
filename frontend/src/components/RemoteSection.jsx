@@ -1,6 +1,6 @@
 /** Online cloud storage through rclone: connect an account, pick one of its folders, follow it. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronRight, CloudCog, Folder, Globe, Loader2 } from 'lucide-react'
+import { ChevronRight, CloudCog, Folder, Globe, Loader2, X } from 'lucide-react'
 import { api } from '../api'
 import { Button, Modal, Spinner, useToast } from './ui'
 import { t } from '../i18n'
@@ -69,9 +69,30 @@ function FolderBrowser({ account, onFollow, onClose }) {
   )
 }
 
-export default function RemoteSection({ busy, onFollowed }) {
+function DisconnectDialog({ account, folders, onConfirm, onClose }) {
+  return (
+    <Modal title={t('remote.disconnect_title', { name: account.label })} onClose={onClose}>
+      <p className="text-sm text-zinc-600 dark:text-zinc-300">
+        {folders.length
+          ? t('remote.disconnect_folders', { count: folders.length, names: folders.map((f) => t('remote.quote', { name: f.name })).join(', ') })
+          : t('remote.disconnect_no_folder')}{' '}
+        {t('remote.disconnect_cloud_untouched')}
+      </p>
+      <p className="mt-2 text-xs text-zinc-500">
+        {account.own ? t('remote.disconnect_own', { name: account.name }) : t('remote.disconnect_hidden', { name: account.name })}
+      </p>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose} autoFocus>{t('ui.cancel')}</Button>
+        <Button variant="danger" onClick={onConfirm}>{t('remote.disconnect')}</Button>
+      </div>
+    </Modal>
+  )
+}
+
+export default function RemoteSection({ busy, folders = [], onFollowed }) {
   const [info, setInfo] = useState(null)
   const [browsing, setBrowsing] = useState(null)
+  const [removing, setRemoving] = useState(null)
   const toast = useToast()
 
   const load = useCallback(() => api.get('/api/remote').then(setInfo).catch(() => {}), [])
@@ -101,6 +122,18 @@ export default function RemoteSection({ busy, onFollowed }) {
       const job = await api.post('/api/remote/connect', { type })
       started.current = true
       setInfo({ ...info, job })
+    } catch (e) {
+      toast(e.message, 'error')
+    }
+  }
+
+  const disconnect = async (account) => {
+    setRemoving(null)
+    try {
+      await api.del(`/api/remote/${encodeURIComponent(account.name)}`)
+      toast(t('remote.disconnected', { name: account.label }))
+      load()
+      onFollowed()
     } catch (e) {
       toast(e.message, 'error')
     }
@@ -142,9 +175,36 @@ export default function RemoteSection({ busy, onFollowed }) {
               <Button variant="secondary" className="px-2.5 py-1.5 text-xs" disabled={!!busy} onClick={() => setBrowsing(r)}>
                 {t('cloud.pick')}
               </Button>
+              <button
+                onClick={() => setRemoving(r)}
+                disabled={!!busy}
+                aria-label={t('remote.disconnect_named', { name: `${r.label} (${r.name})` })}
+                title={t('remote.disconnect')}
+                className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800"
+              >
+                <X className="size-4" />
+              </button>
             </li>
           ))}
         </ul>
+      )}
+
+      {info.hidden?.length > 0 && (
+        <p className="border-t border-zinc-100 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">
+          {t('remote.hidden_accounts')}{' '}
+          {info.hidden.map((name, i) => (
+            <span key={name}>
+              {i > 0 && ', '}
+              <button
+                className="text-brand-700 underline dark:text-brand-100"
+                onClick={() => api.post(`/api/remote/${encodeURIComponent(name)}/show`).then(load).catch((e) => toast(e.message, 'error'))}
+                title={t('remote.show_again')}
+              >
+                {name}
+              </button>
+            </span>
+          ))}
+        </p>
       )}
 
       {info.installed && (
@@ -177,6 +237,14 @@ export default function RemoteSection({ busy, onFollowed }) {
         </div>
       )}
 
+      {removing && (
+        <DisconnectDialog
+          account={removing}
+          folders={folders.filter((f) => f.remote?.remote === removing.name)}
+          onConfirm={() => disconnect(removing)}
+          onClose={() => setRemoving(null)}
+        />
+      )}
       {browsing && <FolderBrowser account={browsing} onFollow={follow} onClose={() => setBrowsing(null)} />}
     </section>
   )

@@ -94,6 +94,9 @@ Sourcia rejoint les clouds qui ne sont pas sur l'ordinateur grâce à [rclone](h
   copiés (ni programmes, ni secrets), et Google Docs, Sheets et Slides sont lus comme des fichiers Office. La
   copie n'est pas chiffrée, comme les fichiers d'un dossier synchronisé.
 - Sourcia n'écrit jamais dans le cloud : arrêter de suivre un dossier supprime seulement sa copie locale.
+- **Déconnecter** (✕ à côté d'un compte) : ses dossiers suivis quittent Sourcia avec leurs copies locales. Un
+  compte connecté depuis Sourcia est aussi retiré de rclone ; un compte de votre propre configuration rclone y
+  reste et est seulement masqué (on peut le réafficher depuis la même section).
 
 ## Serveur (Docker)
 

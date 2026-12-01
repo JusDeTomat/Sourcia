@@ -356,7 +356,7 @@ export default function DocumentsPage() {
         )}
 
         <CloudSection clouds={clouds} busy={busy} onSyncAll={(path) => syncPath(path)} onPick={(path) => addFolder(path)} />
-        <RemoteSection busy={busy} onFollowed={load} />
+        <RemoteSection busy={busy} folders={folders} onFollowed={load} />
         {!clouds.length && !docs.length && !folders.length && (
           <p className="mb-4 flex items-center gap-2 text-sm text-zinc-500">
             <Cloud className="size-4 shrink-0" aria-hidden /> {t('cloud.none')}

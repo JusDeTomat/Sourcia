@@ -95,6 +95,9 @@ installed (`brew install rclone`, `winget install Rclone.Rclone` or `sudo apt in
   folder.
 - Sourcia never writes to the cloud: deleting a copied file in Sourcia's folder is undone at the next refresh,
   and stopping to follow a folder only deletes its local copy.
+- **Disconnect** (✕ next to an account): its followed folders leave Sourcia with their local copies. An account
+  connected from Sourcia is also removed from rclone; an account of your own rclone configuration stays there
+  and is only hidden (it can be shown again from the same section).
 
 ## Server (Docker)
 

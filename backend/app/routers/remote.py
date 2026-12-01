@@ -8,8 +8,9 @@ from .. import remote
 from ..config import get_settings
 from ..db import get_db
 from ..i18n import t
+from ..models import Folder
 from ..security import audit, require_session
-from .folders import follow
+from .folders import follow, unfollow
 
 router = APIRouter(prefix="/api/remote", tags=["remote"], dependencies=[Depends(require_session)])
 
@@ -25,10 +26,11 @@ def overview():
     s = get_settings()
     installed = remote.binary() is not None
     try:
-        accounts = remote.remotes() if installed else []
+        accounts = remote.accounts() if installed else []
+        hidden = remote.hidden() if installed else []
         error = None
     except remote.RemoteError as exc:
-        accounts, error = [], _error(exc).detail
+        accounts, hidden, error = [], [], _error(exc).detail
     return {
         "installed": installed,
         "install_hint": remote.install_hint(),
@@ -36,6 +38,7 @@ def overview():
         "can_connect": installed and not s.server,
         "connectable": [{"type": k, "label": v} for k, v in remote.CONNECTABLE.items()],
         "remotes": accounts,
+        "hidden": hidden,
         "job": remote.connect_job(),
         "error": error,
     }
@@ -84,3 +87,26 @@ def follow_remote(body: FollowIn, db: Session = Depends(get_db)):
         raise
     remote.trigger()  # first copy, now that the folder exists: its scan follows the copy
     return out
+
+
+@router.delete("/{name}")
+def disconnect(name: str, db: Session = Depends(get_db)):
+    """Removes a cloud account from Sourcia: its followed folders leave Sourcia with their local copies.
+    Nothing is deleted in the cloud."""
+    copies = {str(p.resolve()) for p in remote.followed_by(name)}
+    try:
+        remote.disconnect(name)
+    except remote.RemoteError as exc:
+        raise _error(exc) from exc
+    for folder in db.query(Folder).all():
+        if folder.path in copies:
+            unfollow(db, folder)
+    audit(db, "remote_disconnected", name)
+    return {"ok": True, "folders": len(copies)}
+
+
+@router.post("/{name}/show")
+def show(name: str):
+    """Shows again an account of the user's rclone that was disconnected (hidden) in Sourcia."""
+    remote.show(name)
+    return {"ok": True}

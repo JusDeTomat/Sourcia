@@ -114,6 +114,11 @@ def remove_folder(folder_id: int, db: Session = Depends(get_db)):
     folder = db.get(Folder, folder_id)
     if not folder:
         raise HTTPException(404, t("folder_not_found"))
+    unfollow(db, folder)
+    return {"ok": True}
+
+
+def unfollow(db: Session, folder: Folder) -> None:
     for doc in db.query(Document).filter_by(source_folder_id=folder.id):
         index.remove_document(doc.id)
         db.delete(doc)
@@ -121,4 +126,3 @@ def remove_folder(folder_id: int, db: Session = Depends(get_db)):
     db.commit()
     remote.forget(Path(folder.path))
     audit(db, "folder_removed", folder.path)
-    return {"ok": True}

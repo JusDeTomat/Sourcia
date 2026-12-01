@@ -114,6 +114,62 @@ def remotes() -> list[dict]:
     return out
 
 
+def _accounts_file() -> Path:
+    return get_settings().data_dir / "cloud-accounts.json"
+
+
+def _accounts() -> dict[str, list[str]]:
+    """Accounts connected from Sourcia ("created") and accounts of the user's rclone hidden from Sourcia."""
+    try:
+        data = json.loads(_accounts_file().read_text())
+    except (OSError, ValueError):
+        data = {}
+    return {"created": data.get("created", []), "hidden": data.get("hidden", [])}
+
+
+def _save_accounts(data: dict[str, list[str]]) -> None:
+    _accounts_file().write_text(json.dumps(data, indent=2))
+
+
+def accounts() -> list[dict]:
+    """The accounts shown in Sourcia, with `own` when Sourcia connected it (and may remove it from rclone)."""
+    data = _accounts()
+    return [r | {"own": r["name"] in data["created"]} for r in remotes() if r["name"] not in data["hidden"]]
+
+
+def followed_by(name: str) -> list[Path]:
+    """Local copies of the folders followed in an account."""
+    return [mirrors_dir() / mirror_id for mirror_id, e in _load().items() if e["remote"] == name]
+
+
+def disconnect(name: str) -> None:
+    """Removes an account from Sourcia. An account connected from Sourcia is also removed from rclone's
+    configuration; an account of the user's own rclone is only hidden (other tools may use it)."""
+    _remote(name)
+    data = _accounts()
+    if name in data["created"]:
+        r = _run("config", "delete", name)
+        if r.returncode:
+            raise RemoteError("rclone_failed", _last_error(r.stderr))
+        data["created"].remove(name)
+    elif name not in data["hidden"]:
+        data["hidden"].append(name)
+    _save_accounts(data)
+    log.info("Disconnected %s", name)
+
+
+def hidden() -> list[str]:
+    """Accounts of the user's rclone hidden from Sourcia, that still exist."""
+    names = {r["name"] for r in remotes()}
+    return [n for n in _accounts()["hidden"] if n in names]
+
+
+def show(name: str) -> None:
+    data = _accounts()
+    data["hidden"] = [n for n in data["hidden"] if n != name]
+    _save_accounts(data)
+
+
 def _remote(name: str) -> dict:
     found = next((r for r in remotes() if r["name"] == name), None)
     if not found:
@@ -197,6 +253,10 @@ def connect(kind: str) -> dict:
         except RemoteError:
             created = False
         if created:
+            data = _accounts()
+            data["created"].append(job.name)
+            data["hidden"] = [n for n in data["hidden"] if n != job.name]
+            _save_accounts(data)
             job.state = "done"
             log.info("Connected %s as %s", kind, job.name)
             return

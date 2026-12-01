@@ -25,6 +25,7 @@ def cloud_drive(tmp_path, monkeypatch):
     config = tmp_path / "rclone.conf"
     config.write_text(f"[team]\ntype = alias\nremote = {drive}\n")
     monkeypatch.setenv("RCLONE_CONFIG", str(config))
+    remote._accounts_file().unlink(missing_ok=True)  # each test starts with a fresh rclone configuration
     return drive
 
 
@@ -39,7 +40,10 @@ def _wait(admin, folder_id, predicate):
 
 def test_follow_a_cloud_folder(admin, cloud_drive):
     overview = admin.get("/api/remote").json()
-    assert overview["installed"] and {"name": "team", "type": "alias", "label": "Alias"} in overview["remotes"]
+    assert (
+        overview["installed"]
+        and {"name": "team", "type": "alias", "label": "Alias", "own": False} in overview["remotes"]
+    )
     assert admin.get("/api/remote/dirs", params={"remote_name": "team"}).json()["dirs"] == ["HR", "Sales"]
 
     r = admin.post("/api/remote/folders", json={"remote": "team", "path": "Sales"}, headers=H)
@@ -101,3 +105,35 @@ def test_connect_an_account(admin, cloud_drive, monkeypatch):
     assert job["state"] == "done", job
     assert "alias" in {r["name"] for r in admin.get("/api/remote").json()["remotes"]}
     assert admin.post("/api/remote/connect", json={"type": "s3"}, headers=H).status_code == 400
+
+
+def test_disconnect_accounts(admin, cloud_drive, monkeypatch):
+    """An account connected from Sourcia leaves rclone; one of the user's own rclone is only hidden."""
+    monkeypatch.setitem(remote.CONNECTABLE, "alias", "Alias")
+    monkeypatch.setitem(remote.CONNECT_OPTIONS, "alias", ["remote", str(cloud_drive)])
+    admin.post("/api/remote/connect", json={"type": "alias"}, headers=H)
+    for _ in range(100):
+        if admin.get("/api/remote").json()["job"]["state"] != "running":
+            break
+        time.sleep(0.05)
+    own = {r["name"]: r["own"] for r in admin.get("/api/remote").json()["remotes"]}
+    assert own == {"alias": True, "team": False}
+
+    folder = admin.post("/api/remote/folders", json={"remote": "team", "path": "Sales"}, headers=H).json()
+    _wait(admin, folder["id"], lambda f: f["documents"] == 2)
+    mirror = remote.followed_by("team")[0]
+
+    r = admin.delete("/api/remote/team", headers=H)
+    assert r.status_code == 200 and r.json()["folders"] == 1
+    assert all(f["id"] != folder["id"] for f in admin.get("/api/folders").json())
+    assert not mirror.exists() and (cloud_drive / "Sales" / "offer.md").exists()  # the cloud is untouched
+    assert "team" in (cloud_drive.parent / "rclone.conf").read_text()  # still in the user's rclone
+    assert {r["name"] for r in admin.get("/api/remote").json()["remotes"]} == {"alias"}
+    assert admin.get("/api/remote").json()["hidden"] == ["team"]
+
+    assert admin.delete("/api/remote/alias", headers=H).status_code == 200
+    assert "[alias]" not in (cloud_drive.parent / "rclone.conf").read_text()
+    assert admin.get("/api/remote").json()["remotes"] == []
+    admin.post("/api/remote/team/show", headers=H)
+    assert [r["name"] for r in admin.get("/api/remote").json()["remotes"]] == ["team"]
+    assert admin.delete("/api/remote/alias", headers=H).status_code == 400

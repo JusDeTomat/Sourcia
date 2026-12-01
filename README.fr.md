@@ -20,6 +20,8 @@ historique.
 - **Stockage cloud** : les dossiers iCloud Drive, Google Drive, OneDrive, Dropbox et Box gardés sur l'ordinateur
   par leurs applications sont détectés et suivis en un clic ; les fichiers restent dans l'application du
   fournisseur, aucun compte à connecter.
+- **Clouds en ligne**, sans l'application du fournisseur : Google Drive, OneDrive, Dropbox, Box, pCloud en un
+  clic, et S3, WebDAV / Nextcloud, SFTP… grâce à [rclone](https://rclone.org) (voir plus bas).
 - **Import ponctuel** : boîte de dialogue ou glisser-déposer ; une copie chiffrée est gardée.
 - **Questions en langage courant**, réponses en flux, citations `[n]` cliquables, refus sans source.
 - **Filtre de sources** : limiter une question à des dossiers ou documents précis.
@@ -76,6 +78,45 @@ Dans **Réglages**, choisissez :
 
 **Tester la connexion** vérifie la clé et les modèles. Le modèle d'embeddings (facultatif) ajoute la recherche
 par le sens à la recherche par mots-clés ; le changer relance l'indexation.
+
+## Clouds en ligne (rclone)
+
+Sourcia rejoint les clouds qui ne sont pas sur l'ordinateur grâce à [rclone](https://rclone.org), à installer
+(`brew install rclone`, `winget install Rclone.Rclone` ou `sudo apt install rclone`).
+
+- **Connecter** : sur la page Documents, cliquez sur Google Drive, OneDrive, Dropbox, Box ou pCloud. rclone
+  ouvre la page de connexion du fournisseur dans le navigateur ; les identifiants restent dans la
+  configuration de rclone et Sourcia ne les voit jamais (Google Drive est connecté en lecture seule). Les
+  comptes déjà configurés avec `rclone config` (S3, WebDAV, Nextcloud, SFTP, SMB…) apparaissent aussi.
+- **Suivre un dossier** : « Choisir un dossier… » parcourt le compte ; le dossier choisi est copié, dans un
+  seul sens, dans `cloud/` du dossier de données, puis indexé comme un dossier de l'ordinateur. La copie est
+  rafraîchie toutes les 15 minutes et par « Synchroniser maintenant » ; seuls les formats pris en charge sont
+  copiés (ni programmes, ni secrets), et Google Docs, Sheets et Slides sont lus comme des fichiers Office. La
+  copie n'est pas chiffrée, comme les fichiers d'un dossier synchronisé.
+- Sourcia n'écrit jamais dans le cloud : arrêter de suivre un dossier supprime seulement sa copie locale.
+
+## Serveur (Docker)
+
+Pour un NAS ou un ordinateur partagé, Sourcia tourne aussi en serveur, avec l'interface dans un navigateur :
+
+```bash
+docker compose up -d --build
+docker compose logs sourcia     # affiche le lien d'accès : http://localhost:8000/api/open?token=…
+```
+
+- Les dossiers à suivre sont montés en lecture seule dans `/documents` (`SOURCIA_DOCUMENTS=/chemin/des/documents`)
+  et choisis par leur chemin sur le serveur ; on peut aussi importer des fichiers depuis le navigateur.
+- `docker-compose.yml` n'écoute que sur cet ordinateur. Sur un NAS : `SOURCIA_BIND=0.0.0.0` et
+  `SOURCIA_ALLOWED_HOSTS=nas.local,192.168.1.20` (les noms tapés dans la barre d'adresse).
+- Toutes les personnes qui ont le lien d'accès partagent le même espace, comme dans le logiciel. Le jeton est
+  dans `.access_token` du volume de données : supprimez-le et redémarrez pour révoquer les liens déjà donnés.
+- Un Ollama qui tourne sur la machine hôte répond à `http://host.docker.internal:11434/v1` (Réglages).
+- rclone est inclus dans l'image, avec sa configuration dans le volume de données. Ajoutez un compte avec
+  `docker compose exec -it sourcia rclone config` (répondez « No » à la question du navigateur et suivez
+  rclone), ou copiez une configuration faite sur un ordinateur :
+  `docker compose exec -T sourcia sh -c 'cat > /data/rclone.conf' < ~/.config/rclone/rclone.conf`.
+
+Sans Docker : `uv run --directory backend python -m app.serve --host 0.0.0.0`.
 
 ## Installer et construire
 

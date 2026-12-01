@@ -18,6 +18,8 @@ cites its sources. Everything stays on the computer: documents, index and histor
   files are picked up automatically.
 - **Cloud storage**: iCloud Drive, Google Drive, OneDrive, Dropbox and Box folders kept on the computer by their
   apps are detected and synced in one click; files stay with the provider's app, no account to connect.
+- **Online cloud storage**, without the provider's app: Google Drive, OneDrive, Dropbox, Box, pCloud in one
+  click, and S3, WebDAV / Nextcloud, SFTP… through [rclone](https://rclone.org) (see below).
 - **One-off import**: file dialog or drag and drop; an encrypted copy is kept.
 - **Questions in plain language**, streamed answers, clickable `[n]` citations, refusal when there is no source.
 - **Source filter**: restrict a question to specific folders or documents.
@@ -76,6 +78,46 @@ In **Settings**, choose:
 
 **Test the connection** checks the key and the models. The embedding model (optional) adds search by meaning
 to keyword search; changing it reindexes the documents.
+
+## Online cloud storage (rclone)
+
+Sourcia reaches the clouds that are not on the computer through [rclone](https://rclone.org), which has to be
+installed (`brew install rclone`, `winget install Rclone.Rclone` or `sudo apt install rclone`).
+
+- **Connect**: on the Documents page, click Google Drive, OneDrive, Dropbox, Box or pCloud. rclone opens the
+  provider's sign-in page in the browser; the credentials stay in rclone's configuration and Sourcia never sees
+  them (Google Drive is connected read-only). The accounts already set up with `rclone config` (S3, WebDAV,
+  Nextcloud, SFTP, SMB…) are listed too.
+- **Follow a folder**: "Choose a folder…" browses the account; the chosen folder is copied, one way, into
+  `cloud/` in the data folder, then indexed like a folder of the computer. The copy is refreshed every
+  15 minutes and by "Sync now"; only the supported formats are copied (no programs, no secrets), and Google
+  Docs, Sheets and Slides are read as Office files. The copy is not encrypted, like the files of a synced
+  folder.
+- Sourcia never writes to the cloud: deleting a copied file in Sourcia's folder is undone at the next refresh,
+  and stopping to follow a folder only deletes its local copy.
+
+## Server (Docker)
+
+For a NAS or a shared computer, Sourcia also runs as a server whose interface opens in a browser:
+
+```bash
+docker compose up -d --build
+docker compose logs sourcia     # prints the access link: http://localhost:8000/api/open?token=…
+```
+
+- The folders to sync are mounted read-only at `/documents` (`SOURCIA_DOCUMENTS=/path/to/documents`) and
+  chosen by their path on the server; files can also be imported from the browser.
+- `docker-compose.yml` listens on this computer only. On a NAS: `SOURCIA_BIND=0.0.0.0` and
+  `SOURCIA_ALLOWED_HOSTS=nas.local,192.168.1.20` (the names people type in the address bar).
+- Everyone with the access link shares the same space, as in the desktop app. The token is in
+  `.access_token` in the data volume: delete it and restart to revoke the links already shared.
+- An Ollama running on the host is reachable at `http://host.docker.internal:11434/v1` (Settings).
+- rclone is in the image, with its configuration in the data volume. Add an account with
+  `docker compose exec -it sourcia rclone config` (answer "No" to the web browser question and follow rclone's
+  instructions), or copy a configuration made on a computer:
+  `docker compose exec -T sourcia sh -c 'cat > /data/rclone.conf' < ~/.config/rclone/rclone.conf`.
+
+Without Docker: `uv run --directory backend python -m app.serve --host 0.0.0.0`.
 
 ## Install and build
 
@@ -168,6 +210,8 @@ backend/app
 ├── i18n.py                 user-facing text in English and French
 ├── sync.py                 synced folders
 ├── cloud.py                cloud drives on the computer
+├── remote.py               online clouds through rclone (read-only copies)
+├── serve.py                server mode (Docker, NAS)
 ├── storage.py              reading documents (encrypted copy or original file)
 ├── ingest/                 extraction (PyMuPDF, python-docx, openpyxl), chunking, background indexing
 ├── search.py               hybrid search BM25 + vectors, RRF fusion, highlighting

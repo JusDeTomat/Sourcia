@@ -1,0 +1,22 @@
+# Sourcia as a server: `docker compose up -d`, then open the link printed by `docker compose logs sourcia`.
+services:
+  sourcia:
+    build: .
+    image: sourcia
+    restart: unless-stopped
+    ports:
+      # 127.0.0.1: this computer only. On a NAS, set SOURCIA_BIND=0.0.0.0 and list its names in SOURCIA_ALLOWED_HOSTS.
+      - "${SOURCIA_BIND:-127.0.0.1}:${SOURCIA_PORT:-8000}:8000"
+    environment:
+      SOURCIA_ALLOWED_HOSTS: ${SOURCIA_ALLOWED_HOSTS:-}  # e.g. nas.local,192.168.1.20
+      SOURCIA_PUBLIC_PORT: ${SOURCIA_PORT:-8000}
+      SOURCIA_LANGUAGE: ${SOURCIA_LANGUAGE:-en}
+      # An Ollama running on the host is reachable at http://host.docker.internal:11434/v1 (set it in Settings).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - sourcia-data:/data  # database, encrypted copies, rclone configuration, cloud copies
+      - ${SOURCIA_DOCUMENTS:-./documents}:/documents:ro  # the folders to sync, read-only
+
+volumes:
+  sourcia-data:

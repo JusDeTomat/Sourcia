@@ -11,6 +11,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import cloud
 from .config import get_settings
 from .db import SessionLocal
 from .i18n import t
@@ -22,7 +23,7 @@ from .search import index
 log = logging.getLogger("sourcia.sync")
 _wake = threading.Event()
 _stop = threading.Event()
-_lock = threading.Lock()
+_lock = threading.RLock()  # one scan at a time: a folder scanned twice at once would index its files twice
 
 
 @dataclass
@@ -39,11 +40,20 @@ class SyncResult:
         self.errors += other.errors
 
 
-def _candidates(root: Path):
-    yield from walk(root, get_settings().max_file_mb * 1024 * 1024)
+# Files of each synced folder that are still only in the cloud (being downloaded by the provider's app).
+cloud_pending: dict[int, int] = {}
+
+
+def _candidates(root: Path, placeholders: list[Path] | None = None):
+    yield from walk(root, get_settings().max_file_mb * 1024 * 1024, placeholders=placeholders)
 
 
 def scan(folder_id: int) -> SyncResult:
+    with _lock:
+        return _scan(folder_id)
+
+
+def _scan(folder_id: int) -> SyncResult:
     result = SyncResult()
     with SessionLocal() as db:
         folder = db.get(Folder, folder_id)
@@ -56,10 +66,14 @@ def scan(folder_id: int) -> SyncResult:
             result.errors.append(folder.path)
             return result
 
+        provider = cloud.provider_of(root)
+        # The root of a cloud drive is shown under the provider's name ("iCloud Drive", not "com~apple~CloudDocs").
+        root_name = provider.label if provider and provider.path.resolve() == root.resolve() else root.name
         existing = {d.source_path: d for d in db.query(Document).filter_by(source_folder_id=folder.id)}
         seen: set[str] = set()
+        placeholders: list[Path] = []
         try:
-            for f, rel in _candidates(root):
+            for f, rel in _candidates(root, placeholders):
                 key = str(f)
                 seen.add(key)
                 st = f.stat()
@@ -73,7 +87,7 @@ def scan(folder_id: int) -> SyncResult:
                         doc.sha256, doc.status, doc.error, doc.updated_at = digest, "pending", None, now()
                         result.updated += 1
                     continue
-                display = "/".join([root.name, *rel.parts[:-1]])
+                display = "/".join([root_name, *rel.parts[:-1]])
                 db.add(
                     Document(
                         name=f.name, folder=display, extension=f.suffix.lower().lstrip("."), size=st.st_size,
@@ -86,6 +100,18 @@ def scan(folder_id: int) -> SyncResult:
             db.commit()
             result.errors.append(folder.path)
             return result
+
+        # Files kept online only: ask for their download, and keep the ones already indexed (a file that iCloud
+        # evicted to save space is still a document of the folder).
+        for placeholder in placeholders:
+            real = str(placeholder.with_name(cloud.ICLOUD_PLACEHOLDER.match(placeholder.name).group("name")))
+            seen.add(real)
+            if real not in existing:
+                cloud.request_download(placeholder)
+        cloud_pending[folder.id] = sum(
+            1 for p in placeholders
+            if str(p.with_name(cloud.ICLOUD_PLACEHOLDER.match(p.name).group("name"))) not in existing
+        )
 
         for key, doc in existing.items():
             if key not in seen:
@@ -103,7 +129,7 @@ def scan(folder_id: int) -> SyncResult:
 
 def scan_all() -> SyncResult:
     total = SyncResult()
-    with _lock:  # one scan at a time
+    with _lock:
         with SessionLocal() as db:
             ids = [f.id for f in db.query(Folder)]
         for folder_id in ids:

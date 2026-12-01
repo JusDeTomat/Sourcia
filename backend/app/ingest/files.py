@@ -4,6 +4,7 @@ Used by synced folders and by imports, so both see the same files.
 """
 
 import os
+import re
 from collections.abc import Iterator
 from fnmatch import fnmatch
 from pathlib import Path
@@ -45,13 +46,22 @@ def is_supported(name: str) -> bool:
     return not is_excluded(name) and "." in lower and lower.rsplit(".", 1)[1] in SUPPORTED
 
 
-def walk(root: Path, max_bytes: int, unsupported: bool = False) -> Iterator[tuple[Path, Path]]:
+ICLOUD_PLACEHOLDER = re.compile(r"^\.(?P<name>.+)\.icloud$")
+
+
+def walk(root: Path, max_bytes: int, unsupported: bool = False, placeholders: list[Path] | None = None) -> Iterator[tuple[Path, Path]]:
     """(file, path relative to root) of every readable file under root, at any depth.
     Noise folders are not even entered, so a project with node_modules or .git stays fast.
-    With `unsupported`, files in other formats are listed too (an import reports them as skipped)."""
+    With `unsupported`, files in other formats are listed too (an import reports them as skipped).
+    iCloud files kept online only (`.name.icloud`) are added to `placeholders` when their format is supported."""
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         dirnames[:] = sorted(d for d in dirnames if not _skip_dir(d))
         for name in sorted(filenames):
+            cloud_only = ICLOUD_PLACEHOLDER.match(name)
+            if cloud_only:
+                if placeholders is not None and is_supported(cloud_only.group("name")):
+                    placeholders.append(Path(dirpath) / name)
+                continue
             if is_excluded(name) or not (unsupported or is_supported(name)):
                 continue
             path = Path(dirpath) / name

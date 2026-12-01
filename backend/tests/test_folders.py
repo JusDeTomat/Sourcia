@@ -3,7 +3,7 @@
 import os
 import time
 
-from .conftest import H
+from .conftest import H, wait_scanned
 
 
 def _docs(c, folder_id):
@@ -28,7 +28,7 @@ def test_synced_folder_lifecycle(admin, tmp_path):
 
     r = admin.post("/api/folders", json={"path": str(root)}, headers=H)
     assert r.status_code == 200, r.text
-    folder = r.json()
+    folder = wait_scanned(admin, r.json()["id"])
     assert folder["documents"] == 1 and folder["name"] == "Shared drive"
     docs = _wait(admin, folder["id"], lambda d: d.get("insurance.txt", {}).get("status") == "ready")
     assert docs["insurance.txt"]["synced"] and docs["insurance.txt"]["path"] == "Shared drive/HR/insurance.txt"
@@ -67,7 +67,7 @@ def test_synced_folder_lifecycle(admin, tmp_path):
 def test_missing_folder_reported(admin, tmp_path):
     root = tmp_path / "USB drive"
     root.mkdir()
-    folder = admin.post("/api/folders", json={"path": str(root)}, headers=H).json()
+    folder = wait_scanned(admin, admin.post("/api/folders", json={"path": str(root)}, headers=H).json()["id"])
     root.rmdir()
     listed = admin.post("/api/folders/sync", headers=H).json()["folders"]
     assert next(f for f in listed if f["id"] == folder["id"])["error"]

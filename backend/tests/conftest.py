@@ -28,3 +28,15 @@ def admin(client):
     """Client logged in like the app window."""
     assert client.get("/api/open?token=jeton-de-test", follow_redirects=False).status_code == 303
     return client
+
+
+def wait_scanned(client, folder_id: int) -> dict:
+    """Synced folders are scanned in the background: wait for the first scan."""
+    import time
+
+    for _ in range(100):
+        folder = next(f for f in client.get("/api/folders").json() if f["id"] == folder_id)
+        if not folder["scanning"]:
+            return folder
+        time.sleep(0.05)
+    raise AssertionError(folder)

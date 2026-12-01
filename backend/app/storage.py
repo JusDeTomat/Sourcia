@@ -36,6 +36,13 @@ def read(doc: Document) -> bytes:
     if doc.source_path:
         path = Path(doc.source_path)
         if not path.is_file():
+            placeholder = path.with_name(f".{path.name}.icloud")
+            if placeholder.exists():
+                # Evicted by iCloud to save space: download it again.
+                from .cloud import request_download
+
+                request_download(placeholder)
+                raise MissingFile(t("cloud_downloading", name=path.name))
             raise MissingFile(t("file_missing", path=doc.source_path))
         return path.read_bytes()
     path = get_settings().files_dir / (doc.storage_key or "")

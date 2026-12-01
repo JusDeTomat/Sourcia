@@ -1,11 +1,14 @@
 """Full-text search in the documents, and resolution of question scopes."""
 
-from fastapi import APIRouter, Depends
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..i18n import t
 from ..models import Chunk, Document
 from ..search import highlight_spans, index
 from ..security import require_session
@@ -52,6 +55,8 @@ def _snippet(text: str, query: str, width: int = 280) -> tuple[str, list[tuple[i
 
 @router.get("/search")
 def search(q: str, folder_id: int | None = None, document_id: int | None = None, db: Session = Depends(get_db)):
+    if not index.ready:
+        raise HTTPException(503, t("index_loading"))
     q = q.strip()
     if len(q) < 2:
         return {"query": q, "total": 0, "results": []}
@@ -90,11 +95,10 @@ def search(q: str, folder_id: int | None = None, document_id: int | None = None,
 def scope_options(db: Session = Depends(get_db)):
     """Folders and documents offered in the question scope picker."""
     from ..models import Folder
+    from ..sync import display_name
 
     return {
-        "folders": [
-            {"id": f.id, "name": f.path.rstrip("/").rsplit("/", 1)[-1]} for f in db.query(Folder).order_by(Folder.path)
-        ],
+        "folders": [{"id": f.id, "name": display_name(Path(f.path))} for f in db.query(Folder).order_by(Folder.path)],
         "documents": [
             {"id": d.id, "name": d.name, "folder": d.folder}
             for d in db.query(Document).filter_by(status="ready").order_by(Document.name)

@@ -5,6 +5,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .. import storage
@@ -75,11 +76,33 @@ def ingest_copy(db: Session, raw_path: str, data: bytes) -> str:
     return "created"
 
 
+PAGE_SIZE = 200
+
+
 @router.get("")
-def list_documents(db: Session = Depends(get_db)):
-    docs = db.query(Document).order_by(Document.folder, Document.name).all()
+def list_documents(
+    q: str = "", status: str = "", offset: int = 0, limit: int = PAGE_SIZE, db: Session = Depends(get_db)
+):
+    """A page of documents (filtered by name or folder, and by status), with the counts of the whole library:
+    a library of thousands of documents is never sent at once."""
+    counts = dict(db.query(Document.status, func.count()).group_by(Document.status).all())
+    query = db.query(Document)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        query = query.filter(or_(Document.name.ilike(like), Document.folder.ilike(like)))
+    if status:
+        query = query.filter(Document.status == status)
+    total = query.count()
+    page = query.order_by(Document.folder, Document.name).offset(max(offset, 0)).limit(min(max(limit, 1), 1000))
     return {
-        "documents": [doc_out(d) for d in docs],
+        "documents": [doc_out(d) for d in page],
+        "total": total,
+        "counts": {
+            "all": sum(counts.values()),
+            "ready": counts.get("ready", 0),
+            "pending": counts.get("pending", 0) + counts.get("processing", 0),
+            "error": counts.get("error", 0),
+        },
         "supported": sorted(SUPPORTED),
         "max_file_mb": get_settings().max_file_mb,
     }

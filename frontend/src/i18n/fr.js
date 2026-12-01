@@ -71,6 +71,8 @@ export default {
   "documents.scanning": "Recherche des documents…",
   "documents.server_path_help": "Chemin du dossier sur le serveur, par exemple un volume monté dans Docker comme /documents/Comptabilité.",
   "documents.server_path_title": "Suivre un dossier du serveur",
+  "documents.show_more": "Afficher plus",
+  "documents.shown_of": "{shown} sur {total} affichés",
   "documents.skipped_one": "{count} ignoré (format non pris en charge)",
   "documents.skipped_other": "{count} ignorés (format non pris en charge)",
   "documents.status_error": "Erreur",

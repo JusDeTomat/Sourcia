@@ -71,6 +71,8 @@ export default {
   "documents.scanning": "Looking for documents…",
   "documents.server_path_help": "Path of the folder on the server, for example a volume mounted in Docker such as /documents/Accounting.",
   "documents.server_path_title": "Sync a folder of the server",
+  "documents.show_more": "Show more",
+  "documents.shown_of": "{shown} of {total} shown",
   "documents.skipped_one": "{count} skipped (unsupported format)",
   "documents.skipped_other": "{count} skipped (unsupported format)",
   "documents.status_error": "Error",

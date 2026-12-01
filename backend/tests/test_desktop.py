@@ -18,7 +18,7 @@ def test_launch_token():
 
 
 def test_foreign_host_rejected(admin):
-    other = TestClient(app, base_url="http://attaquant.example")
+    other = TestClient(app, base_url="http://attacker.example")
     other.cookies = admin.cookies
     assert other.get("/api/app").status_code == 403
 

@@ -16,6 +16,8 @@ const STATUS = {
   error: { label: 'documents.status_error', className: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300' },
 }
 
+const PAGE = 200 // documents shown at a time
+
 function timeAgo(value) {
   if (!value) return t('time.never')
   const d = new Date(String(value).match(/Z|[+-]\d\d:\d\d$/) ? value : value + 'Z')
@@ -134,6 +136,14 @@ export default function DocumentsPage() {
   const [clouds, setClouds] = useState([])
   const [query, setQuery] = useState('')
   const [onlyErrors, setOnlyErrors] = useState(false)
+  const [limit, setLimit] = useState(PAGE)
+  // The filter is applied by the server (libraries of thousands of documents): wait for a pause in typing.
+  const [filter, setFilter] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setFilter(query.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [query])
+  useEffect(() => setLimit(PAGE), [filter, onlyErrors])
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(null)
   const [confirm, setConfirm] = useState(null)
@@ -141,21 +151,26 @@ export default function DocumentsPage() {
 
   const load = useCallback(async () => {
     try {
-      const [d, f, c] = await Promise.all([api.get('/api/documents'), api.get('/api/folders'), api.get('/api/folders/cloud')])
+      const params = new URLSearchParams({ q: filter, status: onlyErrors ? 'error' : '', limit })
+      const [d, f, c] = await Promise.all([
+        api.get(`/api/documents?${params}`),
+        api.get('/api/folders'),
+        api.get('/api/folders/cloud'),
+      ])
       setData(d)
       setFolders(f)
       setClouds(c)
     } catch (e) {
       toast(e.message, 'error')
     }
-  }, [toast])
+  }, [toast, filter, onlyErrors, limit])
 
   useEffect(() => {
     load()
   }, [load])
 
   const indexing =
-    data?.documents.some((d) => d.status === 'pending' || d.status === 'processing') ||
+    data?.counts.pending > 0 ||
     folders.some((f) => f.scanning || f.downloading || f.remote?.pulling)
   useEffect(() => {
     const t = setInterval(load, indexing ? 1500 : 15000)
@@ -250,11 +265,10 @@ export default function DocumentsPage() {
     )
   }
 
-  const docs = data.documents
-  const errors = docs.filter((d) => d.status === 'error').length
-  const ready = docs.filter((d) => d.status === 'ready').length
-  const q = query.trim().toLowerCase()
-  const shown = docs.filter((d) => (!onlyErrors || d.status === 'error') && (!q || d.path.toLowerCase().includes(q)))
+  const { counts } = data
+  const errors = counts.error
+  const shown = data.documents
+  const hasDocuments = counts.all > 0
 
   return (
     <Page>
@@ -277,7 +291,7 @@ export default function DocumentsPage() {
 
         <PageHeader
           title={t('nav.documents')}
-          subtitle={docs.length ? t('documents.ready_count', { count: ready, total: docs.length }) : t('documents.subtitle_empty')}
+          subtitle={hasDocuments ? t('documents.ready_count', { count: counts.ready, total: counts.all }) : t('documents.subtitle_empty')}
         >
           <Button variant="secondary" onClick={importFiles} disabled={!!busy}>
             <Upload className="size-4" /> {t('documents.import_files')}
@@ -331,7 +345,7 @@ export default function DocumentsPage() {
           onFollowed={load}
         />
 
-        {!docs.length && !folders.length ? (
+        {!hasDocuments && !folders.length ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <button onClick={() => addFolder()} className="rounded-xl border border-zinc-200 p-6 text-left hover:border-brand-500 hover:bg-brand-50/40 dark:border-zinc-800 dark:hover:bg-zinc-900">
               <FolderSync className="mb-3 size-6 text-brand-600 dark:text-brand-100" />
@@ -432,6 +446,14 @@ export default function DocumentsPage() {
                   )}
                 </tbody>
               </table>
+              {data.total > shown.length && (
+                <div className="flex items-center justify-center gap-3 border-t border-zinc-100 px-4 py-3 text-sm text-zinc-500 dark:border-zinc-800">
+                  {t('documents.shown_of', { shown: shown.length, total: data.total })}
+                  <Button variant="secondary" className="px-2.5 py-1.5 text-xs" onClick={() => setLimit(limit + PAGE)}>
+                    {t('documents.show_more')}
+                  </Button>
+                </div>
+              )}
             </div>
           </>
         )}

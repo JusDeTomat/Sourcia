@@ -1,5 +1,6 @@
 import json
 import logging
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -34,16 +35,21 @@ log = logging.getLogger("sourcia")
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    init_db()
-    settings.apply_saved_settings()
+def _load_and_start() -> None:
     with SessionLocal() as db:
         index.load(db)
     log.info("Index loaded: %d passages", index.size)
     worker.start()
     sync.start()
     remote.start()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    settings.apply_saved_settings()
+    # A large library takes a few seconds to load: the window opens meanwhile, only search waits.
+    threading.Thread(target=_load_and_start, name="sourcia-start", daemon=True).start()
     yield
     remote.stop()
     sync.stop()
@@ -90,7 +96,7 @@ for r in (
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "passages": index.size}
+    return {"ok": True, "ready": index.ready, "passages": index.size}
 
 
 if (STATIC_DIR / "index.html").exists():

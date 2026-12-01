@@ -1,7 +1,7 @@
 """Hybrid search: BM25 (keywords, exact references) + vector similarity, merged with reciprocal rank fusion.
 
-The index lives in memory and is rebuilt from the database at startup. With up to 5,000 documents this stays
-light (a few tens of thousands of passages).
+The index lives in memory and is rebuilt from the database at startup (15,000 documents, about 65,000 passages:
+a few seconds and a few hundred MB).
 """
 
 import math
@@ -11,6 +11,7 @@ import threading
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 from sqlalchemy.orm import Session
@@ -21,11 +22,18 @@ from .models import Chunk, Document
 TOKEN_RE = re.compile(r"[a-z0-9]+(?:[-_./][a-z0-9]+)*")
 
 
+# Combining marks left by NFKD decomposition (accents): "é" -> "e" + U+0301.
+COMBINING_RE = re.compile("[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]")
+
+
 def normalize(text: str) -> str:
-    text = unicodedata.normalize("NFKD", text.lower())
-    return "".join(c for c in text if not unicodedata.combining(c))
+    text = text.lower()
+    if text.isascii():
+        return text
+    return COMBINING_RE.sub("", unicodedata.normalize("NFKD", text))
 
 
+@lru_cache(maxsize=500_000)  # the vocabulary is small next to the number of words indexed
 def _stem(word: str) -> str:
     if word.isdigit() or len(word) <= 3:
         return word
@@ -39,24 +47,32 @@ def _stem(word: str) -> str:
 
 
 CAMEL_RE = re.compile(r"[A-Za-z][a-z0-9]*[A-Z][A-Za-z0-9]*")
+CAMEL_HINT = re.compile(r"[a-z0-9][A-Z]")  # cheap test: most texts have no camelCase identifier
+SEPARATORS_RE = re.compile(r"[-_./]")
+
+
+@lru_cache(maxsize=500_000)
+def _terms(tok: str) -> tuple[str, ...]:
+    """Index terms of one normalised token (cached: the same words come back all the time)."""
+    if tok in STOPWORDS:
+        return ()
+    if tok.isalnum():
+        return (_stem(tok),)
+    # Compound reference (AB-1234): keep the full form and its parts. Compounds made of words only
+    # ("e-mail", "doit-il", "after-sales") are just their words.
+    parts = tuple(_stem(p) for p in SEPARATORS_RE.split(tok) if p and p not in STOPWORDS)
+    return (tok, *parts) if any(c.isdigit() for c in tok) else parts
 
 
 def tokenize(text: str) -> list[str]:
     tokens: list[str] = []
     # Code identifiers in camelCase (getUserName): their words are searchable too.
-    for ident in CAMEL_RE.findall(text):
-        tokens.extend(_stem(normalize(w)) for w in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", ident) if len(w) > 1)
+    if CAMEL_HINT.search(text):
+        for ident in CAMEL_RE.findall(text):
+            words = re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", ident)
+            tokens.extend(_stem(normalize(w)) for w in words if len(w) > 1)
     for tok in TOKEN_RE.findall(normalize(text)):
-        if tok in STOPWORDS:
-            continue
-        if any(c in tok for c in "-_./"):
-            # Compound reference (AB-1234): keep the full form and its parts. Compounds made of words only
-            # ("e-mail", "doit-il", "after-sales") are just their words.
-            if any(c.isdigit() for c in tok):
-                tokens.append(tok)
-            tokens.extend(_stem(p) for p in re.split(r"[-_./]", tok) if p and p not in STOPWORDS)
-        else:
-            tokens.append(_stem(tok))
+        tokens.extend(_terms(tok))
     return tokens
 
 
@@ -142,6 +158,7 @@ class SearchIndex:
         self._tf: dict[int, Counter] = {}
         self._len: dict[int, int] = {}
         self._doc: dict[int, int] = {}
+        self._chunks_of: dict[int, list[int]] = {}  # document -> its passages
         self._postings: dict[str, set[int]] = {}
         self._families: dict[str, set[str]] = {}  # first letters -> indexed words
         self._by_initial: dict[str, set[str]] = {}  # first letter -> indexed words (spelling correction)
@@ -152,14 +169,19 @@ class SearchIndex:
 
     # --- Updates --------------------------------------------------------------------
 
+    ready = False  # False until the index has been loaded from the database at startup
+
     def load(self, db: Session) -> None:
         with self._lock:
+            lock = self._lock
             self.__init__()
+            self._lock = lock
             q = db.query(Chunk.id, Chunk.document_id, Chunk.text, Chunk.embedding, Chunk.section, Document.name).join(
                 Document
             )
             for cid, did, text, emb, section, name in q.yield_per(2000):
                 self._add(cid, did, text, emb, section, name)
+            self.ready = True
 
     def add_document(self, chunks: list[Chunk], title: str = "") -> None:
         with self._lock:
@@ -168,7 +190,7 @@ class SearchIndex:
 
     def remove_document(self, document_id: int) -> None:
         with self._lock:
-            for cid in [c for c, d in self._doc.items() if d == document_id]:
+            for cid in self._chunks_of.pop(document_id, []):
                 for term in self._tf[cid]:
                     s = self._postings.get(term)
                     if s:
@@ -223,6 +245,7 @@ class SearchIndex:
         self._tf[cid] = tf
         self._len[cid] = len(tokens)
         self._doc[cid] = did
+        self._chunks_of.setdefault(did, []).append(cid)
         for term in tf:
             if term not in self._postings:
                 key = self._family_key(term)

@@ -19,7 +19,11 @@ BASE = "http://127.0.0.1:8765"
 
 @pytest.fixture(scope="session")
 def client():
+    import time
+
     with TestClient(app, base_url=BASE) as c:
+        while not c.get("/api/health").json()["ready"]:  # the index loads in the background
+            time.sleep(0.01)
         yield c
 
 

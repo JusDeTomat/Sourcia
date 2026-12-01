@@ -236,3 +236,16 @@ def test_french_language(admin, monkeypatch):
     assert res["done"]["answered"] is False and res["text"] == MESSAGES["fr"]["not_found"]
     refused = admin.post("/api/documents/import", json={"paths": []})
     assert refused.json()["detail"] == MESSAGES["fr"]["request_refused"]
+
+
+def test_document_list_is_paged(admin):
+    everything = admin.get("/api/documents").json()
+    assert everything["counts"]["all"] == len(everything["documents"]) == everything["total"]
+    page = admin.get("/api/documents", params={"limit": 2, "offset": 1}).json()
+    assert [d["id"] for d in page["documents"]] == [d["id"] for d in everything["documents"][1:3]]
+    assert page["total"] == everything["total"]
+    name = everything["documents"][0]["name"]
+    found = admin.get("/api/documents", params={"q": name.upper()[:6]}).json()
+    assert name in [d["name"] for d in found["documents"]] and found["total"] <= everything["total"]
+    errors = admin.get("/api/documents", params={"status": "error"}).json()
+    assert errors["total"] == everything["counts"]["error"]

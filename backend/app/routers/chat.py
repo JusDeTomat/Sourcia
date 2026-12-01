@@ -12,6 +12,7 @@ from ..config import get_settings
 from ..db import SessionLocal, get_db
 from ..i18n import t
 from ..models import Conversation, Message, now
+from ..search import index
 from ..security import require_session
 from .search import Scope, allowed_documents
 
@@ -104,6 +105,8 @@ def _sse(event: str, data) -> str:
 
 @router.post("/chat")
 async def ask(body: AskIn, request: Request, db: Session = Depends(get_db)):
+    if not index.ready:
+        raise HTTPException(503, t("index_loading"))
     question = body.question.strip()
     if body.conversation_id:
         conv = _conversation(db, body.conversation_id)

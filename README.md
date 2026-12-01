@@ -79,7 +79,7 @@ to keyword search; changing it reindexes the documents.
 
 ## Install and build
 
-Requirements: Python 3.12 and Node 20 (or `uv`).
+Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12) and Node 20.
 
 ```bash
 ./desktop/build.sh            # macOS → dist/Sourcia.app, Linux → dist/Sourcia/
@@ -101,13 +101,15 @@ encryption key of the imported copies).
 
 ## Development
 
-Requirements: Python 3.12 (or `uv`), Node 20 and `make`. Run `make` to list every task.
+Requirements: [uv](https://docs.astral.sh/uv/), Node 20 and `make`. Run `make` to list every task. The Python
+dependencies are declared in `pyproject.toml` and pinned in `uv.lock`.
 
 ```bash
 make install       # Python and Node dependencies
 make run           # the desktop app from the sources
 make dev           # the server with auto-reload, for a browser at http://127.0.0.1:8000/api/open?token=dev
 make test          # test suite, including the answer quality guard
+make lint          # ruff (make format fixes what it can)
 make build         # the app to distribute (dist/Sourcia.app on macOS)
 ```
 
@@ -151,7 +153,7 @@ make eval-ai AI_URL=https://api.mistral.ai/v1 AI_MODEL=mistral-small-latest AI_E
 Your own test set (`question;expected` columns, keywords separated by `|`, or `REFUSAL`):
 
 ```bash
-cd backend && SOURCIA_DATA_DIR=~/Library/Application\ Support/Sourcia .venv/bin/python -m app.cli eval test-set.csv
+cd backend && SOURCIA_DATA_DIR=~/Library/Application\ Support/Sourcia uv run python -m app.cli eval test-set.csv
 ```
 
 Translations live in `frontend/src/i18n/` (interface) and `backend/app/i18n.py` (answers, AI prompts, errors,

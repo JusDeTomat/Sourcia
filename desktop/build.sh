@@ -7,15 +7,8 @@ echo "→ Interface"
 (cd frontend && npm ci --no-audit --no-fund ${NPM_CACHE:+--cache "$NPM_CACHE"} && npm run build)
 
 echo "→ Python environment"
-PY=desktop/.venv/bin/python
-if [ ! -x "$PY" ]; then
-  if command -v uv >/dev/null; then uv venv -q --python 3.12 desktop/.venv; else python3.12 -m venv desktop/.venv; fi
-fi
-if command -v uv >/dev/null; then
-  uv pip install -q --python "$PY" -r desktop/requirements.txt
-else
-  "$PY" -m pip install -q -r desktop/requirements.txt
-fi
+command -v uv >/dev/null || { echo "uv is required: https://docs.astral.sh/uv/getting-started/installation/"; exit 1; }
+uv sync --frozen
 
 if [ "$(uname)" = "Darwin" ]; then
   echo "→ Icon"
@@ -29,7 +22,7 @@ if [ "$(uname)" = "Darwin" ]; then
 fi
 
 echo "→ Packaging"
-"$PY" -m PyInstaller --noconfirm --clean --distpath dist --workpath build desktop/Sourcia.spec
+uv run --frozen pyinstaller --noconfirm --clean --distpath dist --workpath build desktop/Sourcia.spec
 
 if [ "$(uname)" = "Darwin" ]; then
   echo "✓ dist/Sourcia.app"

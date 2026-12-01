@@ -2,7 +2,8 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-backend/.venv/
+.ruff_cache/
+.venv/
 
 # Local data (database, encrypted files, keys)
 backend/data/
@@ -19,7 +20,6 @@ backend/static/
 .DS_Store
 
 # Desktop app
-desktop/.venv/
 desktop/assets/Sourcia.icns
 build/
 dist/

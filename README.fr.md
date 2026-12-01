@@ -79,7 +79,7 @@ par le sens à la recherche par mots-clés ; le changer relance l'indexation.
 
 ## Installer et construire
 
-Prérequis : Python 3.12 et Node 20 (ou `uv`).
+Prérequis : [uv](https://docs.astral.sh/uv/) (il installe Python 3.12) et Node 20.
 
 ```bash
 ./desktop/build.sh            # macOS → dist/Sourcia.app, Linux → dist/Sourcia/
@@ -113,12 +113,14 @@ sujet refusées, environ 3 secondes par réponse. Détails dans la section
 ## Développement
 
 Le code, les commentaires et les messages de commit sont en anglais. Les tâches courantes passent par `make`
-(lancez `make` pour les lister) :
+(lancez `make` pour les lister). Les dépendances Python sont déclarées dans `pyproject.toml` et figées
+dans `uv.lock` :
 
 ```bash
-make install       # dépendances Python et Node
+make install       # dépendances Python (uv) et Node
 make run           # le logiciel depuis les sources
 make test          # tests, dont le contrôle de qualité des réponses
+make lint          # ruff (make format corrige ce qu'il peut)
 make build         # l'application à distribuer (dist/Sourcia.app sur macOS)
 ```
 

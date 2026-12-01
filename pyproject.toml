@@ -1,0 +1,57 @@
+[project]
+name = "sourcia"
+version = "0.3.0"
+description = "Document assistant for small businesses: answers questions from your own files, with sources."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "cryptography>=50.0.2",
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "openpyxl>=3.1.5",
+    "pydantic-settings>=2.16.3",
+    "pymupdf>=2.2",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.34",
+    "sqlalchemy>=2.1.9",
+    "uvicorn>=0.55.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0", "ruff>=0.15"]
+desktop = [
+    "pywebview>=6.2.1",
+    "pyinstaller>=6.22.3",
+    "pillow>=11; sys_platform == 'win32'",  # icon conversion for the Windows build
+]
+
+[tool.uv]
+package = false  # the app is run from backend/ and packaged by PyInstaller, not installed
+default-groups = ["dev", "desktop"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]
+addopts = "-p no:cacheprovider"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["desktop/Sourcia.spec"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "BLE", "UP", "SIM", "RUF"]
+ignore = [
+    "E501",    # long lines are wrapped by the formatter where it can
+    "B008",    # FastAPI dependencies are declared in the signature
+    "RUF001",  # typographic quotes and dashes in user-facing text are intended
+    "RUF002",
+    "RUF003",
+    "SIM905",  # word lists written as "a b c".split() read better
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "eval"]

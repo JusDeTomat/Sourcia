@@ -30,6 +30,7 @@ def app_info():
         "language": s.language,
         "llm_enabled": s.llm_enabled,
         "data_dir": str(s.data_dir.resolve()),
+        "server": s.server,
     }
 
 
@@ -38,5 +39,7 @@ def reveal_data():
     """Opens the data folder (database, encrypted copies, log) in Finder / Explorer."""
     from ..storage import open_with_system
 
+    if get_settings().server:
+        raise HTTPException(400, t("server_only_desktop"))
     open_with_system(get_settings().data_dir.resolve())
     return {"ok": True}

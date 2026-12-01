@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  AlertCircle, CheckCircle2, Cloud, FileText, FolderSync, MoreHorizontal, RefreshCw, Search, Trash2, Upload, UploadCloud, X,
+  AlertCircle, CheckCircle2, Cloud, FileText, FolderSync, Globe, MoreHorizontal, RefreshCw, Search, Trash2, Upload, UploadCloud, X,
 } from 'lucide-react'
 import { api } from '../api'
-import { DocLink, pickPaths } from '../native'
+import { DocLink, pickPaths, platform } from '../native'
+import RemoteSection from '../components/RemoteSection'
 import { pending } from '../commands'
 import { Button, cx, formatDate, formatSize, inputClass, Modal, Page, PageHeader, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
@@ -79,7 +80,7 @@ function RowMenu({ doc, onRetry, onDelete }) {
       </button>
       {open && (
         <div className="absolute right-0 z-10 mt-1 w-48 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900" onClick={() => setOpen(false)}>
-          <DocLink documentId={doc.id} className={item}><FileText className="size-4" /> {t('documents.open')}</DocLink>
+          <DocLink documentId={doc.id} className={item}><FileText className="size-4" /> {t(platform.server ? 'preview.download' : 'documents.open')}</DocLink>
           {doc.status === 'error' && <button className={item} onClick={onRetry}><RefreshCw className="size-4" /> {t('documents.retry')}</button>}
           {!doc.synced && <button className={cx(item, 'text-red-700')} onClick={onDelete}><Trash2 className="size-4" /> {t('sidebar.delete')}</button>}
         </div>
@@ -91,6 +92,8 @@ function RowMenu({ doc, onRetry, onDelete }) {
 function FolderRow({ folder, onRemove }) {
   const state = folder.error ? (
     <span className="text-red-600">{folder.error}</span>
+  ) : folder.remote?.pulling ? (
+    <span className="text-amber-700 dark:text-amber-400">{t('remote.copying')}</span>
   ) : folder.scanning ? (
     <span className="text-amber-700 dark:text-amber-400">{t('documents.scanning')}</span>
   ) : folder.downloading ? (
@@ -103,12 +106,13 @@ function FolderRow({ folder, onRemove }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-700/30 dark:text-brand-100">
-        {folder.cloud ? <Cloud className="size-4" aria-hidden /> : <FolderSync className="size-4" aria-hidden />}
+        {folder.remote ? <Globe className="size-4" aria-hidden /> : folder.cloud ? <Cloud className="size-4" aria-hidden /> : <FolderSync className="size-4" aria-hidden />}
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium">
           {folder.name}
           {folder.cloud && folder.cloud.label !== folder.name && <span className="ml-2 text-xs font-normal text-zinc-400">{folder.cloud.label}</span>}
+          {folder.remote && <span className="ml-2 text-xs font-normal text-zinc-400">{folder.remote.label} · {folder.remote.remote}</span>}
         </div>
         <div className="truncate text-xs text-zinc-500" title={folder.path}>{state}</div>
       </div>
@@ -185,7 +189,7 @@ export default function DocumentsPage() {
 
   const indexing =
     data?.documents.some((d) => d.status === 'pending' || d.status === 'processing') ||
-    folders.some((f) => f.scanning || f.downloading)
+    folders.some((f) => f.scanning || f.downloading || f.remote?.pulling)
   useEffect(() => {
     const t = setInterval(load, indexing ? 1500 : 15000)
     return () => clearInterval(t)
@@ -203,9 +207,17 @@ export default function DocumentsPage() {
     }
   }
 
+  // In a browser (server mode) there is no folder dialog: the path on the server is typed in.
+  const [pathAsk, setPathAsk] = useState(null)
+  const fileInput = useRef(null)
+  const chooseFolders = (directory) =>
+    platform.server
+      ? new Promise((resolve) => setPathAsk({ value: directory || '/documents', resolve }))
+      : pickPaths(true, directory)
+
   const addFolder = (directory = '') =>
     run(t('documents.adding_folder'), async () => {
-      const paths = await pickPaths(true, directory)
+      const paths = await chooseFolders(directory)
       for (const path of paths) {
         const f = await api.post('/api/folders', { path })
         toast(t('documents.folder_added', { name: f.name }))
@@ -219,7 +231,7 @@ export default function DocumentsPage() {
     })
 
   const importFiles = () =>
-    run(t('documents.importing'), async () => {
+    platform.server ? fileInput.current?.click() : run(t('documents.importing'), async () => {
       const paths = await pickPaths(false)
       if (paths.length) toast(summary(await api.post('/api/documents/import', { paths })))
     })
@@ -248,7 +260,10 @@ export default function DocumentsPage() {
   const onDrop = async (e) => {
     e.preventDefault()
     setDragging(false)
-    const items = await filesFromDrop(e.dataTransfer)
+    upload(await filesFromDrop(e.dataTransfer))
+  }
+
+  const upload = (items) =>
     run(t('documents.importing'), async () => {
       for (let i = 0; i < items.length; i += 10) {
         const form = new FormData()
@@ -259,7 +274,6 @@ export default function DocumentsPage() {
         toast(summary(await api.upload('/api/documents/upload', form)))
       }
     })
-  }
 
   if (!data) {
     return (
@@ -306,6 +320,35 @@ export default function DocumentsPage() {
           </Button>
         </PageHeader>
 
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            upload([...e.target.files].map((file) => ({ file, path: file.name })))
+            e.target.value = ''
+          }}
+        />
+        {pathAsk && (
+          <Modal title={t('documents.server_path_title')} onClose={() => { pathAsk.resolve([]); setPathAsk(null) }}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                pathAsk.resolve(pathAsk.value.trim() ? [pathAsk.value.trim()] : [])
+                setPathAsk(null)
+              }}
+            >
+              <p className="mb-3 text-sm text-zinc-500">{t('documents.server_path_help')}</p>
+              <input autoFocus className={inputClass} value={pathAsk.value} onChange={(e) => setPathAsk({ ...pathAsk, value: e.target.value })} />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button type="button" variant="secondary" onClick={() => { pathAsk.resolve([]); setPathAsk(null) }}>{t('ui.cancel')}</Button>
+                <Button type="submit">{t('documents.follow_folder')}</Button>
+              </div>
+            </form>
+          </Modal>
+        )}
+
         {busy && (
           <p className="mb-4 flex items-center gap-2 text-sm text-zinc-500">
             <Spinner className="size-4" /> {busy}
@@ -313,6 +356,7 @@ export default function DocumentsPage() {
         )}
 
         <CloudSection clouds={clouds} busy={busy} onSyncAll={(path) => syncPath(path)} onPick={(path) => addFolder(path)} />
+        <RemoteSection busy={busy} onFollowed={load} />
         {!clouds.length && !docs.length && !folders.length && (
           <p className="mb-4 flex items-center gap-2 text-sm text-zinc-500">
             <Cloud className="size-4 shrink-0" aria-hidden /> {t('cloud.none')}

@@ -13,7 +13,7 @@ def test_launch_token():
     c = TestClient(app, base_url=BASE)
     assert c.get("/api/app").status_code == 401
     assert c.get("/api/open?token=mauvais").status_code == 401
-    assert c.get("/api/open?token=jeton-de-test", follow_redirects=False).status_code == 303
+    assert c.get("/api/open?token=test-token", follow_redirects=False).status_code == 303
     assert c.get("/api/app").json()["version"]
 
 

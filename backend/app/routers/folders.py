@@ -5,7 +5,8 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .. import cloud, sync
+from .. import cloud, remote, sync
+from ..config import get_settings
 from ..db import get_db
 from ..i18n import t
 from ..models import Document, Folder
@@ -19,20 +20,23 @@ def _out(db: Session, f: Folder, clouds: list | None = None) -> dict:
     counts = dict(
         db.query(Document.status, func.count()).filter_by(source_folder_id=f.id).group_by(Document.status).all()
     )
-    provider = cloud.provider_of(Path(f.path), clouds)
-    at_root = provider is not None and provider.path.resolve() == Path(f.path).resolve()
+    path = Path(f.path)
+    copy = remote.info(path)
+    provider = None if copy else cloud.provider_of(path, clouds)
+    first_copy = bool(copy) and copy["last_pull"] is None and not copy["error"]
     return {
         "id": f.id,
         "path": f.path,
-        "name": provider.label if at_root else Path(f.path).name,
-        "scanning": f.last_sync is None and not f.error,
+        "name": sync.display_name(path, clouds),
+        "scanning": (f.last_sync is None and not f.error) or first_copy,
         "last_sync": f.last_sync,
-        "error": f.error,
+        "error": f.error or (copy and copy["error"] and t("remote_copy_failed", error=copy["error"])),
         "documents": sum(counts.values()),
         "ready": counts.get("ready", 0),
         "pending": counts.get("pending", 0) + counts.get("processing", 0),
         "errors": counts.get("error", 0),
         "cloud": _cloud_info(provider),
+        "remote": copy and {k: copy[k] for k in ("remote", "path", "label", "pulling")},
         "downloading": sync.cloud_pending.get(f.id, 0),
     }
 
@@ -71,17 +75,22 @@ class FolderIn(BaseModel):
 
 @router.post("")
 def add_folder(body: FolderIn, db: Session = Depends(get_db)):
-    path = Path(body.path).expanduser().resolve()
+    return follow(db, Path(body.path).expanduser().resolve())
+
+
+def follow(db: Session, path: Path) -> dict:
+    """Syncs a folder of the computer (or the local copy of a cloud folder)."""
     if not path.is_dir():
         raise HTTPException(400, t("folder_does_not_exist"))
-    if path == Path.home() or len(path.parts) <= 2:
+    # A whole disk or home folder is too broad; a server reads a mounted volume such as /documents.
+    if remote.info(path) is None and (path == Path.home() or len(path.parts) <= (1 if get_settings().server else 2)):
         raise HTTPException(400, t("folder_too_broad"))
     for other in db.query(Folder):
         o = Path(other.path)
         if path == o or o in path.parents:
-            raise HTTPException(409, t("folder_already_synced", name=o.name))
+            raise HTTPException(409, t("folder_already_synced", name=sync.display_name(o)))
         if path in o.parents:
-            raise HTTPException(409, t("folder_parent_conflict", name=o.name))
+            raise HTTPException(409, t("folder_parent_conflict", name=sync.display_name(o)))
     folder = Folder(path=str(path))
     db.add(folder)
     db.commit()
@@ -94,6 +103,7 @@ def add_folder(body: FolderIn, db: Session = Depends(get_db)):
 
 @router.post("/sync")
 def sync_now(db: Session = Depends(get_db)):
+    remote.trigger(force=True)  # cloud copies are refreshed in the background
     r = sync.scan_all()
     return {"added": r.added, "updated": r.updated, "removed": r.removed, "folders": list_folders(db)}
 
@@ -109,5 +119,6 @@ def remove_folder(folder_id: int, db: Session = Depends(get_db)):
         db.delete(doc)
     db.delete(folder)
     db.commit()
+    remote.forget(Path(folder.path))
     audit(db, "folder_removed", folder.path)
     return {"ok": True}

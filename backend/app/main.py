@@ -8,11 +8,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import sync
+from . import remote, sync
+from .config import get_settings
 from .db import SessionLocal, init_db
 from .i18n import t
 from .ingest import worker
 from .routers import chat, documents, folders, preview, search, settings, stats, system
+from .routers import remote as remote_router
 from .search import index
 
 
@@ -41,7 +43,9 @@ async def lifespan(_: FastAPI):
     log.info("Index loaded: %d passages", index.size)
     worker.start()
     sync.start()
+    remote.start()
     yield
+    remote.stop()
     sync.stop()
     worker.stop()
 
@@ -53,7 +57,7 @@ app = FastAPI(title="Sourcia", lifespan=lifespan, docs_url=None, redoc_url=None,
 async def protect(request: Request, call_next):
     # The server only answers the app window: local address (against DNS rebinding)
     # and an interface-specific header on every change (against CSRF).
-    if request.headers.get("host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
+    if request.headers.get("host", "").rsplit(":", 1)[0].strip("[]").lower() not in get_settings().hosts:
         return JSONResponse({"detail": t("request_refused")}, status_code=403)
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-requested-with") != "sourcia":
         return JSONResponse({"detail": t("request_refused")}, status_code=403)
@@ -79,6 +83,7 @@ for r in (
     search.router,
     chat.router,
     stats.router,
+    remote_router.router,
 ):
     app.include_router(r)
 

@@ -1,7 +1,9 @@
 import hashlib
 from pathlib import Path, PurePosixPath
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -167,8 +169,22 @@ def delete(doc_id: int, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
+@router.get("/{doc_id}/file")
+def download_document(doc_id: int, db: Session = Depends(get_db)):
+    """The original file, to save it or open it from the browser (server mode)."""
+    doc = _get(db, doc_id)
+    try:
+        data = storage.read(doc)
+    except storage.MissingFile as exc:
+        raise HTTPException(404, str(exc)) from exc
+    disposition = f"attachment; filename*=UTF-8''{quote(doc.name)}"
+    return Response(data, media_type="application/octet-stream", headers={"Content-Disposition": disposition})
+
+
 @router.post("/{doc_id}/open")
 def open_document(doc_id: int, db: Session = Depends(get_db)):
+    if get_settings().server:
+        raise HTTPException(400, t("server_only_desktop"))
     try:
         storage.open_document(_get(db, doc_id))
     except storage.MissingFile as exc:

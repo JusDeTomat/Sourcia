@@ -11,7 +11,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import cloud
+from . import cloud, remote
 from .config import get_settings
 from .db import SessionLocal
 from .i18n import t
@@ -66,9 +66,9 @@ def _scan(folder_id: int) -> SyncResult:
             result.errors.append(folder.path)
             return result
 
-        provider = cloud.provider_of(root)
-        # The root of a cloud drive is shown under the provider's name ("iCloud Drive", not "com~apple~CloudDocs").
-        root_name = provider.label if provider and provider.path.resolve() == root.resolve() else root.name
+        if not remote.ready(root):
+            return result  # a cloud copy being made: scanned once rclone has finished
+        root_name = display_name(root)
         existing = {d.source_path: d for d in db.query(Document).filter_by(source_folder_id=folder.id)}
         seen: set[str] = set()
         placeholders: list[Path] = []
@@ -132,6 +132,22 @@ def _scan(folder_id: int) -> SyncResult:
     if result.added or result.updated or result.removed:
         log.info("Synced %s: +%d ~%d -%d", folder.path, result.added, result.updated, result.removed)
     return result
+
+
+def display_name(root: Path, clouds: list | None = None) -> str:
+    """The name a synced folder is shown under: the cloud's name for a cloud root or a cloud copy."""
+    if copy := remote.info(root):
+        return copy["name"]
+    provider = cloud.provider_of(root, clouds)
+    # The root of a cloud drive is shown under the provider's name ("iCloud Drive", not "com~apple~CloudDocs").
+    return provider.label if provider and provider.path.resolve() == root.resolve() else root.name
+
+
+def scan_path(root: Path) -> SyncResult:
+    with SessionLocal() as db:
+        folder = db.query(Folder).filter_by(path=str(root.resolve())).first()
+        folder_id = folder.id if folder else None
+    return scan(folder_id) if folder_id else SyncResult()
 
 
 def scan_all() -> SyncResult:

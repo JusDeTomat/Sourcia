@@ -84,9 +84,11 @@ function About({ info }) {
       <h2 className="mb-2 font-semibold">{t('settings.about')}</h2>
       <p className="text-zinc-500">{t('settings.about_text', { version: info.version })}</p>
       <p className="mt-2 break-all font-mono text-xs text-zinc-500">{info.data_dir}</p>
-      <Button variant="secondary" className="mt-3" onClick={() => api.post('/api/app/reveal-data')}>
-        <FolderOpen className="size-4" /> {t('settings.show_data')}
-      </Button>
+      {!info.server && (
+        <Button variant="secondary" className="mt-3" onClick={() => api.post('/api/app/reveal-data')}>
+          <FolderOpen className="size-4" /> {t('settings.show_data')}
+        </Button>
+      )}
     </section>
   )
 }

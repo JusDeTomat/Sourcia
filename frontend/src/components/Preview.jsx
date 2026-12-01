@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react'
 import { api } from '../api'
-import { openDocument } from '../native'
+import { openDocument, platform } from '../native'
 import { t } from '../i18n'
 import { cx, IconButton, Spinner } from './ui'
 
@@ -79,7 +79,7 @@ function PreviewPanel({ target, onClose }) {
             </IconButton>
           </div>
         )}
-        <IconButton label={t('preview.open_app')} onClick={() => openDocument(target.documentId)}>
+        <IconButton label={t(platform.server ? 'preview.download' : 'preview.open_app')} onClick={() => openDocument(target.documentId)}>
           <ExternalLink className="size-4" />
         </IconButton>
         <IconButton label={t('preview.close')} onClick={onClose}>

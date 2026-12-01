@@ -15,7 +15,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SOURCIA_", extra="ignore")
 
     data_dir: Path = Path("./data")
-    desktop_token: str = ""  # token that opens the window, generated at every launch
+    desktop_token: str = ""  # token that opens the window, generated at every launch (or by app.serve)
+    # Server mode (Docker, NAS): the interface opens in a browser instead of the desktop window.
+    server: bool = False
+    allowed_hosts: str = ""  # names or addresses the server answers to besides localhost, comma-separated
     encryption_key: str = ""  # generated and kept in data_dir when not provided
 
     company_name: str = ""  # empty until set in Settings: "your company" in the current language
@@ -40,6 +43,10 @@ class Settings(BaseSettings):
     @property
     def embeddings_enabled(self) -> bool:
         return bool(self.llm_base_url and self.embedding_model)
+
+    @property
+    def hosts(self) -> set[str]:
+        return {"127.0.0.1", "localhost", *(h.strip().lower() for h in self.allowed_hosts.split(",") if h.strip())}
 
     @property
     def files_dir(self) -> Path:

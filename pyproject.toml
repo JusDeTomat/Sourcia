@@ -35,7 +35,7 @@ default-groups = ["dev", "desktop"]
 testpaths = ["backend/tests"]
 pythonpath = ["backend"]
 addopts = "-p no:cacheprovider"
-filterwarnings = ["ignore::DeprecationWarning"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore:Using `httpx` with `starlette.testclient`"]
 
 [tool.ruff]
 line-length = 120

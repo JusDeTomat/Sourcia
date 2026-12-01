@@ -13,8 +13,18 @@ from .i18n import t
 from .models import AuditLog
 
 COOKIE_NAME = "sourcia_session"
-SESSION_ID = secrets.token_urlsafe(32)  # valid while the app is running
 _fernet = Fernet(get_settings().encryption_key.encode())
+
+
+def _session_id() -> str:
+    s = get_settings()
+    if s.server and s.desktop_token:
+        # A server keeps its sessions across restarts (new image, NAS reboot) until its access token changes.
+        return hmac.new(s.encryption_key.encode(), b"session:" + s.desktop_token.encode(), "sha256").hexdigest()
+    return secrets.token_urlsafe(32)  # desktop: valid while the app is running
+
+
+SESSION_ID = _session_id()
 
 
 def aware(dt: datetime) -> datetime:

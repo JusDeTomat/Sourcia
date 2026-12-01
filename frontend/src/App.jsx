@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { platform } from './native'
 import { setLanguage, t } from './i18n'
 import { Spinner, ToastProvider } from './components/ui'
 import { PreviewProvider, usePreview } from './components/Preview'
@@ -62,6 +63,7 @@ function Root() {
       .get('/api/app')
       .then((c) => {
         setLanguage(c.language)
+        platform.server = !!c.server
         setConfig(c)
       })
       .catch(() => {})

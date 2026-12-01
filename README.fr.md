@@ -54,7 +54,7 @@ Dans **Réglages**, choisissez :
 
 - **Aucun — mode recherche** : DocPME affiche les passages pertinents, rien ne sort de l'ordinateur.
 - **Mistral AI** (France) ou **Scaleway** (Paris) : clé API à coller, stockée chiffrée.
-- **Ollama** : modèle exécuté sur l'ordinateur (`ollama pull mistral-small3.2` et `ollama pull bge-m3`).
+- **Ollama** : modèle exécuté sur l'ordinateur (`ollama pull qwen2.5:7b` et `ollama pull bge-m3`).
 - **Autre service compatible OpenAI**.
 
 **Tester la connexion** vérifie la clé et les modèles. Le modèle d'embeddings (facultatif) ajoute la recherche
@@ -88,7 +88,9 @@ copiez ce dossier (il contient la clé de chiffrement des copies importées).
 les réponses attendues, y compris des questions dont la réponse n'est dans aucun document. En mode recherche
 (sans IA générative), le score « bonne réponse ou refus justifié » est de 92 % sur les questions de réglage,
 94 % sur des questions jamais vues, 100 % sur les fautes de frappe et 91 % sur un corpus français. Le bon passage
-figure parmi les six sources transmises au modèle dans 100 % des cas. Détails dans la section
+figure parmi les six sources transmises au modèle dans 100 % des cas. Avec une IA locale (Ollama, `qwen2.5:7b`
+et `bge-m3`, sur un Apple M2 Pro 16 Go) : 97 % en anglais, 100 % sur le corpus français, toutes les questions hors
+sujet refusées, environ 3 secondes par réponse. Détails dans la section
 [Answer quality](README.md#answer-quality) du README anglais.
 
 ## Développement

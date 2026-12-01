@@ -58,7 +58,7 @@ In **Settings**, choose:
 
 - **None — search mode**: DocPME shows the relevant passages, nothing leaves the computer.
 - **Mistral AI** (France) or **Scaleway** (Paris): paste an API key, stored encrypted.
-- **Ollama**: a model running on the computer (`ollama pull mistral-small3.2` and `ollama pull bge-m3`).
+- **Ollama**: a model running on the computer (`ollama pull qwen2.5:7b` and `ollama pull bge-m3`).
 - **Another OpenAI-compatible service**.
 
 **Test the connection** checks the key and the models. The embedding model (optional) adds search by meaning
@@ -126,6 +126,16 @@ Scores in search mode (no LLM), "correct answer or correct refusal":
 
 On the questions that have an answer, the passage that holds it is among the six sources sent to the model in
 100 % of cases. `tests/test_quality.py` fails if these scores drop.
+
+With a local AI (Ollama, `qwen2.5:7b` for answers and `bge-m3` for embeddings, on a 16 GB Apple M2 Pro):
+97 % on the tuning and held-out sets, 100 % on the French corpus, every out-of-scope question refused, about
+3 seconds per answer. The few misses are correct answers worded differently from the expected keywords. To
+measure a service yourself:
+
+```bash
+EVAL_LLM_BASE_URL=http://localhost:11434/v1 EVAL_LLM_MODEL=qwen2.5:7b EVAL_EMBEDDING_MODEL=bge-m3 \
+  .venv/bin/python -m eval.run --holdout
+```
 
 Your own test set (`question;expected` columns, keywords separated by `|`, or `REFUSAL`):
 

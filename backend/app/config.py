@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     @property
     def llm_enabled(self) -> bool:
-        return bool(self.llm_base_url)
+        return bool(self.llm_base_url and self.llm_model)
 
     @property
     def embeddings_enabled(self) -> bool:

@@ -27,7 +27,7 @@ const PRESETS = {
   ollama: {
     label: 'settings.preset_ollama',
     url: 'http://localhost:11434/v1',
-    model: 'mistral-small3.2',
+    model: 'qwen2.5:7b',
     embedding: 'bge-m3',
     key: false,
     hint: 'settings.hint_ollama',

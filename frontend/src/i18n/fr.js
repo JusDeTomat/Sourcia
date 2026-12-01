@@ -147,7 +147,7 @@ export default {
   "settings.hint_custom": "Indiquez l’adresse de l’API, le modèle et la clé fournis par votre prestataire.",
   "settings.hint_mistral": "Créez une clé sur console.mistral.ai. Données traitées en Europe.",
   "settings.hint_none": "L’assistant affiche les passages pertinents de vos documents, sans IA générative. Rien ne sort de l’ordinateur.",
-  "settings.hint_ollama": "Installez Ollama puis téléchargez les modèles (ollama pull mistral-small3.2 et ollama pull bge-m3). Aucune donnée ne quitte l’ordinateur.",
+  "settings.hint_ollama": "Installez Ollama puis téléchargez les modèles (ollama pull qwen2.5:7b et ollama pull bge-m3). Aucune donnée ne quitte l’ordinateur.",
   "settings.hint_scaleway": "Créez une clé dans la console Scaleway. Vérifiez les noms de modèles disponibles dans votre console.",
   "settings.key_required": "Saisissez la clé API fournie par le service.",
   "settings.language": "Langue",

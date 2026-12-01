@@ -22,7 +22,16 @@ from collections import defaultdict
 from pathlib import Path
 
 DATA = Path(tempfile.mkdtemp(prefix="docpme-eval-"))
-os.environ.update(DOCPME_DATA_DIR=str(DATA), DOCPME_LANGUAGE=os.environ.get("EVAL_LANGUAGE", "en"), DOCPME_LLM_BASE_URL="")
+os.environ.update(DOCPME_DATA_DIR=str(DATA), DOCPME_LANGUAGE=os.environ.get("EVAL_LANGUAGE", "en"))
+# By default the bench measures search mode. To measure a real AI service, set for example
+# EVAL_LLM_BASE_URL=http://localhost:11434/v1 EVAL_LLM_MODEL=qwen2.5:7b EVAL_EMBEDDING_MODEL=bge-m3
+# (EVAL_LLM_MODEL empty = embeddings only, answers stay extractive).
+os.environ.update(
+    DOCPME_LLM_BASE_URL=os.environ.get("EVAL_LLM_BASE_URL", ""),
+    DOCPME_LLM_MODEL=os.environ.get("EVAL_LLM_MODEL", ""),
+    DOCPME_EMBEDDING_MODEL=os.environ.get("EVAL_EMBEDDING_MODEL", ""),
+    DOCPME_LLM_API_KEY=os.environ.get("EVAL_LLM_API_KEY", ""),
+)
 
 from app import rag, sync  # noqa: E402
 from app.db import SessionLocal, init_db  # noqa: E402

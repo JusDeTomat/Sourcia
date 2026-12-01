@@ -147,7 +147,7 @@ export default {
   "settings.hint_custom": "Enter the API address, the model and the key given by your provider.",
   "settings.hint_mistral": "Create a key on console.mistral.ai. Data is processed in Europe.",
   "settings.hint_none": "The assistant shows the relevant passages of your documents, without generative AI. Nothing leaves the computer.",
-  "settings.hint_ollama": "Install Ollama, then download the models (ollama pull mistral-small3.2 and ollama pull bge-m3). No data leaves the computer.",
+  "settings.hint_ollama": "Install Ollama, then download the models (ollama pull qwen2.5:7b and ollama pull bge-m3). No data leaves the computer.",
   "settings.hint_scaleway": "Create a key in the Scaleway console. Check the model names available in your console.",
   "settings.key_required": "Enter the API key given by the service.",
   "settings.language": "Language",

@@ -2,7 +2,7 @@ import { t } from './i18n'
 
 const HEADERS = { 'X-Requested-With': 'sourcia' }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(status, message) {
     super(message)
     this.status = status

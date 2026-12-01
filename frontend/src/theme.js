@@ -10,7 +10,7 @@ export function getTheme() {
   }
 }
 
-export function applyTheme(theme = getTheme()) {
+function applyTheme(theme = getTheme()) {
   const dark = theme === 'dark' || (theme === 'system' && media.matches)
   document.documentElement.classList.toggle('dark', dark)
 }

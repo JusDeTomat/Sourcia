@@ -92,7 +92,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "empty_workbook": "Empty workbook.",
         "empty_file": "Empty file.",
         "no_usable_text": "No usable text.",
-        "embeddings_unavailable": "Embedding service unavailable, try again later.",
         "indexing_error": "Unexpected error while indexing.",
         "sheet": "Sheet “{name}”",
         # Settings
@@ -228,7 +227,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "empty_workbook": "Classeur vide.",
         "empty_file": "Fichier vide.",
         "no_usable_text": "Aucun texte exploitable.",
-        "embeddings_unavailable": "Service d'embeddings indisponible, réessayez plus tard.",
         "indexing_error": "Erreur inattendue pendant l'indexation.",
         "sheet": "Feuille « {name} »",
         "url_scheme": "L'adresse du service doit commencer par https://",

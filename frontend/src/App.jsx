@@ -25,7 +25,7 @@ function useHashRoute() {
   return route
 }
 
-export const navigate = (path) => {
+const navigate = (path) => {
   window.location.hash = path
 }
 

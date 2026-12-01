@@ -15,7 +15,7 @@ export const isMac = /Mac/.test(navigator.platform)
 export const MOD = isMac ? '⌘' : 'Ctrl+'
 
 /** Shortcuts: key → command (with ⌘ on Mac, Ctrl elsewhere). */
-export const SHORTCUTS = {
+const SHORTCUTS = {
   k: 'palette',
   n: 'new',
   f: 'search',

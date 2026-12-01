@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Build with desktop/build.sh (macOS / Linux) or desktop\build.ps1 (Windows).
+import re
 import sys
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from PyInstaller.utils.hooks import collect_submodules
 
 ROOT = Path(SPECPATH).parent
 ASSETS = ROOT / "desktop" / "assets"
+VERSION = re.search(r'__version__ = "(.+)"', (ROOT / "backend" / "app" / "__init__.py").read_text()).group(1)
 
 if sys.platform == "darwin":
     icon = str(ASSETS / "Sourcia.icns")
@@ -23,8 +25,10 @@ a = Analysis(
     + collect_submodules("uvicorn")
     + ["pymupdf"]
     + (["Vision", "objc", "Foundation"] if sys.platform == "darwin" else []),  # text recognition (OCR)
-    excludes=["tkinter", "pytest", "psycopg", "psycopg_binary"],
+    excludes=["tkinter", "pytest", "psycopg", "psycopg_binary", "pymupdf.layout", "pymupdf4llm", "onnxruntime"],
 )
+# Unused parts of PyMuPDF: page-layout AI models (49 MB) and C headers.
+a.datas = [d for d in a.datas if not d[0].startswith(("pymupdf/layout/resources", "pymupdf/mupdf-devel"))]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
@@ -45,7 +49,7 @@ if sys.platform == "darwin":
         bundle_identifier="fr.sourcia.desktop",
         info_plist={
             "CFBundleDisplayName": "Sourcia",
-            "CFBundleShortVersionString": "0.2.0",
+            "CFBundleShortVersionString": VERSION,
             "NSHighResolutionCapable": True,
             "LSApplicationCategoryType": "public.app-category.productivity",
             "LSMinimumSystemVersion": "11.0",

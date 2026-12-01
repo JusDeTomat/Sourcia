@@ -6,7 +6,7 @@ import { cx } from './ui'
 
 export const EMPTY_SCOPE = { folder_ids: [], document_ids: [] }
 
-export function scopeCount(scope) {
+function scopeCount(scope) {
   return (scope?.folder_ids?.length || 0) + (scope?.document_ids?.length || 0)
 }
 

@@ -2,7 +2,9 @@
 
 Q = [
     dict(kind="typo", q="What is the warrenty on range X pumps?", doc="Warranty terms.pdf", expect=["2-year"]),
-    dict(kind="typo", q="How many days of paid leave do we get per yaer?", doc="Staff handbook.docx", expect=["25 days"]),
+    dict(
+        kind="typo", q="How many days of paid leave do we get per yaer?", doc="Staff handbook.docx", expect=["25 days"]
+    ),
     dict(kind="typo", q="Where is the defribillator?", doc="Workshop safety rules.pdf", expect=["reception"]),
     dict(kind="typo", q="What is the milage rate for my car?", doc="Expense policy.docx", expect=["0.60"]),
     dict(kind="typo", q="Which pasword manager do we use?", doc="IT security policy.md", expect=["Bitwarden"]),

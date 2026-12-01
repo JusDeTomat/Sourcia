@@ -60,44 +60,80 @@ PDF = {
 DOCX = {
     "HR/Staff handbook.docx": [
         ("h", "Working hours"),
-        ("p", "The standard working week is 35 hours. Office hours are flexible between 8:00 and 18:00 with core "
-              "hours from 10:00 to 12:00 and 14:00 to 16:00. Workshop teams work in two shifts: 6:00-13:00 and 13:00-20:00."),
+        (
+            "p",
+            "The standard working week is 35 hours. Office hours are flexible between 8:00 and 18:00 with core "
+            "hours from 10:00 to 12:00 and 14:00 to 16:00. Workshop teams work in two shifts: 6:00-13:00 and 13:00-20:00.",
+        ),
         ("h", "Paid leave"),
-        ("p", "Employees earn 25 days of paid leave per year. Leave requests are made in the HR tool (My absences "
-              "section) at least 15 days before the start date. The team lead approves the request within 5 days. "
-              "At least 10 consecutive days must be taken between May and October."),
+        (
+            "p",
+            "Employees earn 25 days of paid leave per year. Leave requests are made in the HR tool (My absences "
+            "section) at least 15 days before the start date. The team lead approves the request within 5 days. "
+            "At least 10 consecutive days must be taken between May and October.",
+        ),
         ("h", "Sick leave"),
-        ("p", "In case of illness, inform your manager before 9:00 on the first day and send the medical certificate "
-              "to HR within 48 hours. The company pays full salary from the first day of sick leave."),
+        (
+            "p",
+            "In case of illness, inform your manager before 9:00 on the first day and send the medical certificate "
+            "to HR within 48 hours. The company pays full salary from the first day of sick leave.",
+        ),
         ("h", "Remote work"),
-        ("p", "Office staff may work from home up to 2 days a week with their manager's approval. Remote days are "
-              "declared on Friday for the following week. Remote work is not possible during the first 3 months."),
+        (
+            "p",
+            "Office staff may work from home up to 2 days a week with their manager's approval. Remote days are "
+            "declared on Friday for the following week. Remote work is not possible during the first 3 months.",
+        ),
         ("h", "Overtime"),
-        ("p", "Overtime must be approved in advance by the manager. It is paid at 125% for the first 8 hours per week "
-              "and 150% beyond, or recovered as time off in lieu."),
+        (
+            "p",
+            "Overtime must be approved in advance by the manager. It is paid at 125% for the first 8 hours per week "
+            "and 150% beyond, or recovered as time off in lieu.",
+        ),
     ],
     "HR/Expense policy.docx": [
         ("h", "Expense policy"),
-        ("p", "Business expenses are reimbursed on presentation of receipts, submitted in the expense app within "
-              "30 days of the expense."),
+        (
+            "p",
+            "Business expenses are reimbursed on presentation of receipts, submitted in the expense app within "
+            "30 days of the expense.",
+        ),
         ("h", "Meals"),
-        ("p", "Meals during business trips are reimbursed up to 25 euros for lunch and 35 euros for dinner. "
-              "Alcohol is not reimbursed."),
+        (
+            "p",
+            "Meals during business trips are reimbursed up to 25 euros for lunch and 35 euros for dinner. "
+            "Alcohol is not reimbursed.",
+        ),
         ("h", "Travel"),
-        ("p", "Train travel is in second class. Flights are allowed only for trips over 4 hours by train. Hotels are "
-              "reimbursed up to 120 euros per night in Paris and 90 euros elsewhere."),
+        (
+            "p",
+            "Train travel is in second class. Flights are allowed only for trips over 4 hours by train. Hotels are "
+            "reimbursed up to 120 euros per night in Paris and 90 euros elsewhere.",
+        ),
         ("h", "Personal car"),
-        ("p", "Using a personal car for business is reimbursed at the official mileage rate (0.60 euro per km for a "
-              "5 HP car). Tolls and parking are reimbursed with receipts."),
+        (
+            "p",
+            "Using a personal car for business is reimbursed at the official mileage rate (0.60 euro per km for a "
+            "5 HP car). Tolls and parking are reimbursed with receipts.",
+        ),
     ],
     "Sales/Customer contract template.docx": [
         ("h", "General terms of sale"),
-        ("p", "Invoices are payable within 30 days end of month. Late payment incurs penalties at three times the "
-              "legal interest rate and a fixed recovery fee of 40 euros."),
-        ("p", "Delivery times are given for information only. Goods travel at the customer's risk once they leave "
-              "our warehouse (EXW Lyon) unless otherwise agreed."),
-        ("p", "Our liability is limited to the amount of the order. Either party may terminate a framework contract "
-              "with 3 months' notice by registered letter."),
+        (
+            "p",
+            "Invoices are payable within 30 days end of month. Late payment incurs penalties at three times the "
+            "legal interest rate and a fixed recovery fee of 40 euros.",
+        ),
+        (
+            "p",
+            "Delivery times are given for information only. Goods travel at the customer's risk once they leave "
+            "our warehouse (EXW Lyon) unless otherwise agreed.",
+        ),
+        (
+            "p",
+            "Our liability is limited to the amount of the order. Either party may terminate a framework contract "
+            "with 3 months' notice by registered letter.",
+        ),
         ("p", "Any dispute falls under the jurisdiction of the Lyon commercial court."),
     ],
 }

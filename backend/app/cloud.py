@@ -42,7 +42,13 @@ class CloudFolder:
 
 
 _NAME = re.compile(r"^(?P<p>googledrive|google drive|onedrive|dropbox|box)(?:$|[-_ (](?P<account>.*))", re.I)
-_NAME_TO_PROVIDER = {"googledrive": "google", "google drive": "google", "onedrive": "onedrive", "dropbox": "dropbox", "box": "box"}
+_NAME_TO_PROVIDER = {
+    "googledrive": "google",
+    "google drive": "google",
+    "onedrive": "onedrive",
+    "dropbox": "dropbox",
+    "box": "box",
+}
 
 
 def _provider_from_name(name: str) -> tuple[str, str] | None:
@@ -73,7 +79,11 @@ def detect(home: Path | None = None) -> list[CloudFolder]:
                     continue
                 provider, account = match
                 # Google Drive puts the files under "My Drive" (localised) next to "Shared drives".
-                inner = [p for p in entry.iterdir() if p.is_dir() and not p.name.startswith(".")] if provider == "google" else []
+                inner = (
+                    [p for p in entry.iterdir() if p.is_dir() and not p.name.startswith(".")]
+                    if provider == "google"
+                    else []
+                )
                 if provider == "google" and inner:
                     for p in inner:
                         add(provider, f"{account} · {p.name}" if account else p.name, p)

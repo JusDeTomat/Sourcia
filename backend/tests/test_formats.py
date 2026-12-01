@@ -38,8 +38,12 @@ def test_pptx_and_opendocument():
     assert [(b.text, b.section) for b in extract(odt, "odt")[0]] == [("Safety", "Safety"), ("Wear shoes.", "Safety")]
     ns = f'{text_ns} xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"'
     cell = lambda v: f"<table:table-cell><text:p>{v}</text:p></table:table-cell>"  # noqa: E731
-    ods = _zip({"content.xml": f'<r {ns}><table:table table:name="Stock"><table:table-row>{cell("Ref")}{cell("Qty")}'
-                f"</table:table-row><table:table-row>{cell('GX-1')}{cell('4')}</table:table-row></table:table></r>"})
+    ods = _zip(
+        {
+            "content.xml": f'<r {ns}><table:table table:name="Stock"><table:table-row>{cell("Ref")}{cell("Qty")}'
+            f"</table:table-row><table:table-row>{cell('GX-1')}{cell('4')}</table:table-row></table:table></r>"
+        }
+    )
     assert extract(ods, "ods")[0][0].text == "Ref : GX-1 | Qty : 4"
 
 
@@ -48,11 +52,24 @@ def test_walk_goes_deep_and_skips_noise_and_secrets(tmp_path):
     deep.mkdir(parents=True)
     (deep / "deep.md").write_text("deep")
     (tmp_path / "game.lua").write_text("print(1)")
-    for noise in ("node_modules/pkg/readme.md", "Player.app/Contents/Resources/license.txt", "__MACOSX/._x.md",
-                  ".git/HEAD.txt", "Tool.framework/Versions/A/README.md"):
+    for noise in (
+        "node_modules/pkg/readme.md",
+        "Player.app/Contents/Resources/license.txt",
+        "__MACOSX/._x.md",
+        ".git/HEAD.txt",
+        "Tool.framework/Versions/A/README.md",
+    ):
         (tmp_path / noise).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / noise).write_text("noise")
-    for name in ("package-lock.json", "app.min.js", ".env", "credentials.json", "server.pem", "~$draft.docx", "image.png"):
+    for name in (
+        "package-lock.json",
+        "app.min.js",
+        ".env",
+        "credentials.json",
+        "server.pem",
+        "~$draft.docx",
+        "image.png",
+    ):
         (tmp_path / name).write_text("x")
     found = sorted(str(rel) for _, rel in walk(tmp_path, 10**6))
     assert found == ["a/b/c/d/e/f/g/deep.md", "game.lua"]

@@ -73,13 +73,14 @@ def _ask(client, question: str, conversation_id=None, scope=None) -> dict:
 
 # --- Units ---------------------------------------------------------------------------
 
+
 def test_tokenize_keeps_product_codes():
     toks = tokenize("What is the delivery time for reference GX-4410?")
     assert "gx-4410" in toks and "4410" in toks and "delivery" in toks and "the" not in toks
 
 
 def test_chunk_sizes():
-    blocks = [Block(("Test sentence number %d. " % i) * 20, page=i // 3 + 1) for i in range(40)]
+    blocks = [Block(f"Test sentence number {i}. " * 20, page=i // 3 + 1) for i in range(40)]
     passages = chunk(blocks)
     assert len(passages) > 3
     assert all(count_tokens(p.text) <= 900 for p in passages)
@@ -96,17 +97,20 @@ def test_extract_formats():
 
 # --- Full flow -------------------------------------------------------------------------
 
+
 def test_csrf_header_required(admin):
     assert admin.post("/api/documents/import", json={"paths": []}).status_code == 403
 
 
 def test_full_flow(admin):
     c = admin
-    pdf = _pdf([
-        "Return procedure for a defective product.\n\nThe customer contacts after-sales service within 30 days. "
-        "The technician opens a return ticket and sends a prepaid shipping label.",
-        "Warranty: all products carry a two-year parts and labour warranty.",
-    ])
+    pdf = _pdf(
+        [
+            "Return procedure for a defective product.\n\nThe customer contacts after-sales service within 30 days. "
+            "The technician opens a return ticket and sends a prepaid shipping label.",
+            "Warranty: all products carry a two-year parts and labour warranty.",
+        ]
+    )
     files = [
         ("files", ("returns.pdf", pdf, "application/pdf")),
         ("files", ("leave.docx", _docx(), "application/octet-stream")),

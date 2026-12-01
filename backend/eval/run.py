@@ -1,9 +1,9 @@
 """Measures retrieval and answer quality on the evaluation corpus.
 
-    cd backend && .venv/bin/python -m eval.run            # summary
-    cd backend && .venv/bin/python -m eval.run -v         # with every failure
-    cd backend && .venv/bin/python -m eval.run --holdout  # questions never used for tuning
-    cd backend && .venv/bin/python -m eval.run --typos    # questions with spelling mistakes
+    cd backend && uv run python -m eval.run            # summary
+    cd backend && uv run python -m eval.run -v         # with every failure
+    cd backend && uv run python -m eval.run --holdout  # questions never used for tuning
+    cd backend && uv run python -m eval.run --typos    # questions with spelling mistakes
 
 Runs in a throwaway data folder, in search mode (no LLM), so the numbers measure Sourcia's own retrieval and
 extractive answers. Metrics:
@@ -103,7 +103,11 @@ def main(verbose: bool, questions, corpus_module) -> dict:
         s["answer"] += good
         s["refusal"] += not refused
         if not good:
-            why = "refused" if refused else ("wrong document" if not rank else "passage missing" if not passage else "answer misses the fact")
+            why = (
+                "refused"
+                if refused
+                else ("wrong document" if not rank else "passage missing" if not passage else "answer misses the fact")
+            )
             failures.append((item, why, names, answer))
 
     total = defaultdict(int)
@@ -118,7 +122,9 @@ def main(verbose: bool, questions, corpus_module) -> dict:
     print(f"\nOverall score (correct answers + correct refusals): {score:.0%}   ({time.monotonic() - started:.1f} s)")
     if verbose:
         for item, why, names, answer in failures:
-            print(f"\n✗ [{item['kind']}] {item['q']}\n  {why}; expected {item['doc']} {item['expect']}\n  sources: {names[:4]}")
+            print(
+                f"\n✗ [{item['kind']}] {item['q']}\n  {why}; expected {item['doc']} {item['expect']}\n  sources: {names[:4]}"
+            )
             print("  answer: " + " ".join(answer.split())[:220])
     return {"score": score, "positives": positives}
 
@@ -127,7 +133,9 @@ def _row(kind: str, s: dict, negatives: int = 0) -> None:
     n = s["n"]
     pos = n - negatives if kind == "ALL" else (0 if kind == "negative" else n)
     cell = lambda k, d: f"{s[k] / d:.0%}" if d else "-"  # noqa: E731
-    print(f"{kind:<11}{n:>4}{cell('doc@1', pos):>8}{cell('doc@3', pos):>8}{cell('passage', pos):>9}{cell('answer', pos):>8}{cell('refusal', n):>9}")
+    print(
+        f"{kind:<11}{n:>4}{cell('doc@1', pos):>8}{cell('doc@3', pos):>8}{cell('passage', pos):>9}{cell('answer', pos):>8}{cell('refusal', n):>9}"
+    )
 
 
 if __name__ == "__main__":

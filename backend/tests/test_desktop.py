@@ -36,7 +36,9 @@ def test_import_folder(admin, tmp_path):
     assert r.json()["skipped"] == ["image.png"]
     for _ in range(50):
         docs = {d["path"]: d for d in admin.get("/api/documents").json()["documents"]}
-        if all(docs.get(k, {}).get("status") == "ready" for k in ("Procedures/subfolder/note.txt", "Procedures/welcome.md")):
+        if all(
+            docs.get(k, {}).get("status") == "ready" for k in ("Procedures/subfolder/note.txt", "Procedures/welcome.md")
+        ):
             break
         time.sleep(0.1)
     assert docs["Procedures/welcome.md"]["status"] == "ready"

@@ -90,7 +90,7 @@ def process(doc_id: int) -> None:
         except (ExtractionError, storage.MissingFile) as exc:
             doc.status, doc.error, doc.updated_at = "error", str(exc), now()
             db.commit()
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("Indexing error %s", doc_id)
             doc.status, doc.error, doc.updated_at = "error", t("indexing_error"), now()
             db.commit()
@@ -145,7 +145,7 @@ def _loop() -> None:
         try:
             if backfill_embeddings():
                 continue
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("Embedding backfill failed")
         _wake.wait(timeout=5)
         _wake.clear()

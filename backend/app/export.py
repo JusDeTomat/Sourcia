@@ -64,7 +64,10 @@ h1 { font-size: 16pt; margin: 0 0 2pt 0; }
 
 
 def to_pdf(conv: Conversation, company: str) -> bytes:
-    body = [f"<h1>{html.escape(conv.title)}</h1>", f"<div class='meta'>{html.escape(company)} — {aware(conv.created_at):%Y-%m-%d}</div>"]
+    body = [
+        f"<h1>{html.escape(conv.title)}</h1>",
+        f"<div class='meta'>{html.escape(company)} — {aware(conv.created_at):%Y-%m-%d}</div>",
+    ]
     for m in conv.messages:
         if m.role == "user":
             body.append(f"<div class='q'>{html.escape(m.content)}</div>")
@@ -72,7 +75,8 @@ def to_pdf(conv: Conversation, company: str) -> bytes:
         body.append(_md_to_html(m.content))
         if m.citations:
             srcs = "<br/>".join(
-                html.escape(f"[{c['n']}] {c['document']}" + (f" — {_location(c)}" if _location(c) else "")) for c in m.citations
+                html.escape(f"[{c['n']}] {c['document']}" + (f" — {_location(c)}" if _location(c) else ""))
+                for c in m.citations
             )
             body.append(f"<div class='src'>{t('export_sources')}:<br/>{srcs}</div>")
     body.append(f"<div class='foot'>{t('export_footer')}</div>")
@@ -80,7 +84,7 @@ def to_pdf(conv: Conversation, company: str) -> bytes:
     story = pymupdf.Story(html="".join(body), user_css=CSS)
     buf = io.BytesIO()
     writer = pymupdf.DocumentWriter(buf)
-    rect, where = pymupdf.paper_rect("a4"), pymupdf.paper_rect("a4") + (56, 56, -56, -56)
+    rect, where = pymupdf.paper_rect("a4"), pymupdf.paper_rect("a4") + (56, 56, -56, -56)  # noqa: RUF005 (Rect arithmetic)
     more = True
     while more:
         dev = writer.begin_page(rect)

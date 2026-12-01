@@ -1,7 +1,7 @@
 """Full-text search in the documents, and resolution of question scopes."""
 
-from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -65,13 +65,23 @@ def search(q: str, folder_id: int | None = None, document_id: int | None = None,
         c, d = chunks.get(cid), docs.get(did)
         if not c or not d:
             continue
-        g = grouped.setdefault(did, {
-            "document_id": d.id, "document": d.name, "folder": d.folder, "extension": d.extension,
-            "synced": d.source_folder_id is not None, "score": score, "matches": [],
-        })
+        g = grouped.setdefault(
+            did,
+            {
+                "document_id": d.id,
+                "document": d.name,
+                "folder": d.folder,
+                "extension": d.extension,
+                "synced": d.source_folder_id is not None,
+                "score": score,
+                "matches": [],
+            },
+        )
         if len(g["matches"]) < 3:
             snippet, spans = _snippet(c.text, q)
-            g["matches"].append({"chunk_id": c.id, "page": c.page, "section": c.section, "snippet": snippet, "highlights": spans})
+            g["matches"].append(
+                {"chunk_id": c.id, "page": c.page, "section": c.section, "snippet": snippet, "highlights": spans}
+            )
     results = sorted(grouped.values(), key=lambda g: -g["score"])
     return {"query": q, "total": len(results), "results": results}
 
@@ -82,7 +92,9 @@ def scope_options(db: Session = Depends(get_db)):
     from ..models import Folder
 
     return {
-        "folders": [{"id": f.id, "name": f.path.rstrip("/").rsplit("/", 1)[-1]} for f in db.query(Folder).order_by(Folder.path)],
+        "folders": [
+            {"id": f.id, "name": f.path.rstrip("/").rsplit("/", 1)[-1]} for f in db.query(Folder).order_by(Folder.path)
+        ],
         "documents": [
             {"id": d.id, "name": d.name, "folder": d.folder}
             for d in db.query(Document).filter_by(status="ready").order_by(Document.name)

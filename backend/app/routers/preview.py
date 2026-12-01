@@ -28,8 +28,12 @@ def preview(doc_id: int, db: Session = Depends(get_db)):
     doc = _document(db, doc_id)
     chunks = db.query(Chunk).filter_by(document_id=doc.id).order_by(Chunk.ordinal).all()
     out = {
-        "id": doc.id, "name": doc.name, "folder": doc.folder, "extension": doc.extension,
-        "kind": "pdf" if doc.extension == "pdf" else "text", "pages": doc.pages,
+        "id": doc.id,
+        "name": doc.name,
+        "folder": doc.folder,
+        "extension": doc.extension,
+        "kind": "pdf" if doc.extension == "pdf" else "text",
+        "pages": doc.pages,
         "status": doc.status,
     }
     if out["kind"] == "text":

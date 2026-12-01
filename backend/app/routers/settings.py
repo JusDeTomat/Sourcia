@@ -3,6 +3,7 @@
 Stored in data_dir/settings.json, with the API key encrypted.
 """
 
+import contextlib
 import json
 from typing import Literal
 
@@ -38,10 +39,9 @@ def apply_saved_settings() -> None:
         if key in data:
             setattr(s, key, data[key])
     if data.get("llm_api_key"):
-        try:
+        # A key encrypted with another data folder's key cannot be read: it has to be entered again.
+        with contextlib.suppress(Exception):
             s.llm_api_key = decrypt(data["llm_api_key"].encode()).decode()
-        except Exception:  # noqa: BLE001
-            pass
 
 
 def _save(s: Settings) -> None:
@@ -158,7 +158,9 @@ async def test_connection():
                 raise HTTPException(400, t("service_error", code=r.status_code))
             if s.embeddings_enabled:
                 e = await client.post(
-                    f"{s.llm_base_url}/embeddings", headers=headers, json={"model": s.embedding_model, "input": ["test"]}
+                    f"{s.llm_base_url}/embeddings",
+                    headers=headers,
+                    json={"model": s.embedding_model, "input": ["test"]},
                 )
                 if err := missing(e, s.embedding_model) or failed(e, s.embedding_model):
                     raise err

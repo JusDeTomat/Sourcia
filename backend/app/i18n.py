@@ -23,7 +23,7 @@ MESSAGES: dict[str, dict[str, str]] = {
             "- After each piece of information, cite the excerpt used with its number in brackets, e.g. [1] or [2][3].\n"
             "- If an excerpt answers the question, even through a general rule that covers the case asked (wine is "
             "alcohol, a laptop is equipment), answer and make the link explicit.\n"
-            "- Only if no excerpt deals with the question, reply exactly: \"{not_found}\" and nothing else.\n"
+            '- Only if no excerpt deals with the question, reply exactly: "{not_found}" and nothing else.\n'
             "- If the information is only partial, give what the excerpts say and state what is missing.\n"
             "- Be clear and concise: short sentences, bullet lists for steps, **bold** for key values."
         ),
@@ -228,7 +228,24 @@ STOPWORDS = set(
 
 # Plural / derivational endings stripped by the light stemmer (longest first), for every supported language.
 SUFFIXES = (
-    "ements", "ations", "ement", "ation", "euses", "ings", "euse", "eurs", "ies", "ing", "eur", "ees", "ee", "es", "ed", "s", "x", "e",
+    "ements",
+    "ations",
+    "ement",
+    "ation",
+    "euses",
+    "ings",
+    "euse",
+    "eurs",
+    "ies",
+    "ing",
+    "eur",
+    "ees",
+    "ee",
+    "es",
+    "ed",
+    "s",
+    "x",
+    "e",
 )
 
 # Words that only shape a question ("how long", "what should I do") and say nothing about its topic.

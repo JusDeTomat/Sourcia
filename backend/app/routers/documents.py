@@ -66,7 +66,9 @@ def ingest_copy(db: Session, raw_path: str, data: bytes) -> str:
         existing.status, existing.error, existing.updated_at = "pending", None, now()
         db.commit()
         return "replaced"
-    db.add(Document(name=name, folder=folder, extension=extension(name), size=len(data), sha256=digest, storage_key=key))
+    db.add(
+        Document(name=name, folder=folder, extension=extension(name), size=len(data), sha256=digest, storage_key=key)
+    )
     db.commit()
     return "created"
 
@@ -74,11 +76,17 @@ def ingest_copy(db: Session, raw_path: str, data: bytes) -> str:
 @router.get("")
 def list_documents(db: Session = Depends(get_db)):
     docs = db.query(Document).order_by(Document.folder, Document.name).all()
-    return {"documents": [doc_out(d) for d in docs], "supported": sorted(SUPPORTED), "max_file_mb": get_settings().max_file_mb}
+    return {
+        "documents": [doc_out(d) for d in docs],
+        "supported": sorted(SUPPORTED),
+        "max_file_mb": get_settings().max_file_mb,
+    }
 
 
 @router.post("/upload")
-async def upload(files: list[UploadFile] = File(...), paths: list[str] = Form(default=[]), db: Session = Depends(get_db)):
+async def upload(
+    files: list[UploadFile] = File(...), paths: list[str] = Form(default=[]), db: Session = Depends(get_db)
+):
     """Files dragged and dropped into the window."""
     result: dict[str, list[str]] = {"created": [], "replaced": [], "unchanged": [], "skipped": [], "too_big": []}
     for i, f in enumerate(files):

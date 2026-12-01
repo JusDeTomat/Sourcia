@@ -54,12 +54,14 @@ def cloud_folders(db: Session = Depends(get_db)):
     out = []
     for c in cloud.detect():
         root = c.path.resolve()
-        out.append({
-            "provider": c.provider,
-            "label": c.label,
-            "path": str(c.path),
-            "synced": any(p == root or root in p.parents for p in synced),
-        })
+        out.append(
+            {
+                "provider": c.provider,
+                "label": c.label,
+                "path": str(c.path),
+                "synced": any(p == root or root in p.parents for p in synced),
+            }
+        )
     return out
 
 

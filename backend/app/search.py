@@ -75,6 +75,8 @@ THESAURUS = _build_thesaurus()
 def _is_reference(term: str) -> bool:
     """Product codes, order numbers...: letters and digits mixed, or a compound like GX-4410."""
     return any(c.isdigit() for c in term) and (any(c.isalpha() for c in term) or any(c in term for c in "-_./"))
+
+
 SYNONYM_WEIGHT = 0.6  # a synonym match counts a bit less than the word itself
 RELATED_WEIGHT = 0.45  # a word of the same family counts a bit less than a synonym
 FAMILY_PREFIX = 5  # words sharing this many first letters (and most of the shorter one) are of the same family
@@ -153,7 +155,9 @@ class SearchIndex:
     def load(self, db: Session) -> None:
         with self._lock:
             self.__init__()
-            q = db.query(Chunk.id, Chunk.document_id, Chunk.text, Chunk.embedding, Chunk.section, Document.name).join(Document)
+            q = db.query(Chunk.id, Chunk.document_id, Chunk.text, Chunk.embedding, Chunk.section, Document.name).join(
+                Document
+            )
             for cid, did, text, emb, section, name in q.yield_per(2000):
                 self._add(cid, did, text, emb, section, name)
 
@@ -191,7 +195,7 @@ class SearchIndex:
             if key:
                 for other in self._families.get(key, ()):
                     shorter = min(len(other), len(qt.term))
-                    common = len(os.path.commonprefix([other, qt.term]))
+                    common = len(os.path.commonprefix([other, qt.term]))  # noqa: RUF071 (letters, not paths)
                     if other != qt.term and other not in qt.alternatives and common >= 0.7 * shorter:
                         family.add(other)
             out.append(QueryTerm(qt.term, qt.alternatives, frozenset(family), self._corrections(qt)))
@@ -206,7 +210,8 @@ class SearchIndex:
             return frozenset()
         limit = 1 if len(term) <= 6 else 2
         return frozenset(
-            w for w in self._by_initial.get(term[0], ())
+            w
+            for w in self._by_initial.get(term[0], ())
             if abs(len(w) - len(term)) <= limit and _edit_distance(term, w, limit) <= limit
         )
 
@@ -333,12 +338,16 @@ class SearchIndex:
         q = qvec / (np.linalg.norm(qvec) or 1.0)
         sims = self._matrix @ q
         if allowed is not None:
-            mask = np.fromiter((self._doc[c] in allowed for c in self._matrix_ids), dtype=bool, count=len(self._matrix_ids))
+            mask = np.fromiter(
+                (self._doc[c] in allowed for c in self._matrix_ids), dtype=bool, count=len(self._matrix_ids)
+            )
             sims = np.where(mask, sims, -np.inf)
         top = [i for i in np.argsort(-sims)[:limit] if np.isfinite(sims[i])]
         return [(self._matrix_ids[i], float(sims[i])) for i in top]
 
-    def search(self, query: str, qvec: np.ndarray | None = None, k: int = 6, allowed: set[int] | None = None) -> list[Hit]:
+    def search(
+        self, query: str, qvec: np.ndarray | None = None, k: int = 6, allowed: set[int] | None = None
+    ) -> list[Hit]:
         """`allowed` restricts the search to some documents (question scope)."""
         with self._lock:
             qterms = self.expand(query_terms(query))
@@ -374,10 +383,15 @@ class SearchIndex:
                     break
             return out
 
-    def keyword_search(self, query: str, limit: int = 50, allowed: set[int] | None = None) -> list[tuple[int, int, float]]:
+    def keyword_search(
+        self, query: str, limit: int = 50, allowed: set[int] | None = None
+    ) -> list[tuple[int, int, float]]:
         """Keyword-only search (Search page): (passage, document, score)."""
         with self._lock:
-            return [(cid, self._doc[cid], score) for cid, score in self._bm25(self.expand(query_terms(query)), limit, allowed)]
+            return [
+                (cid, self._doc[cid], score)
+                for cid, score in self._bm25(self.expand(query_terms(query)), limit, allowed)
+            ]
 
 
 def highlight_spans(text: str, query: str) -> list[tuple[int, int]]:

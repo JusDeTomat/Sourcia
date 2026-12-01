@@ -60,7 +60,7 @@ async def embed_query(text: str) -> np.ndarray | None:
             )
             r.raise_for_status()
             return np.asarray(r.json()["data"][0]["embedding"], dtype=np.float32)
-    except Exception:  # noqa: BLE001
+    except Exception:
         log.exception("Could not embed the question; falling back to keyword search")
         return None
 
@@ -88,27 +88,29 @@ async def stream(messages: list[dict], usage: dict) -> AsyncIterator[str]:
         "max_tokens": 900,
         "stream": True,
     }
-    async with httpx.AsyncClient(timeout=s.llm_timeout) as client:
-        async with client.stream(
+    async with (
+        httpx.AsyncClient(timeout=s.llm_timeout) as client,
+        client.stream(
             "POST", _url(s.llm_base_url, "/chat/completions"), headers=_headers(s.llm_api_key), json=payload
-        ) as r:
-            if r.status_code >= 400:
-                body = (await r.aread())[:300]
-                raise LLMError(f"LLM: error {r.status_code} {body!r}")
-            async for line in r.aiter_lines():
-                if not line.startswith("data:"):
-                    continue
-                data = line[5:].strip()
-                if data == "[DONE]":
-                    break
-                try:
-                    chunk = json.loads(data)
-                except json.JSONDecodeError:
-                    continue
-                if chunk.get("usage"):
-                    usage["prompt"] = chunk["usage"].get("prompt_tokens", 0)
-                    usage["completion"] = chunk["usage"].get("completion_tokens", 0)
-                for choice in chunk.get("choices") or []:
-                    delta = (choice.get("delta") or {}).get("content")
-                    if delta:
-                        yield delta
+        ) as r,
+    ):
+        if r.status_code >= 400:
+            body = (await r.aread())[:300]
+            raise LLMError(f"LLM: error {r.status_code} {body!r}")
+        async for line in r.aiter_lines():
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                chunk = json.loads(data)
+            except json.JSONDecodeError:
+                continue
+            if chunk.get("usage"):
+                usage["prompt"] = chunk["usage"].get("prompt_tokens", 0)
+                usage["completion"] = chunk["usage"].get("completion_tokens", 0)
+            for choice in chunk.get("choices") or []:
+                delta = (choice.get("delta") or {}).get("content")
+                if delta:
+                    yield delta

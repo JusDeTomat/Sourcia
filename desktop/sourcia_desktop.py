@@ -37,7 +37,7 @@ def data_dir() -> Path:
 
 
 def system_language() -> str:
-    """"fr" when the computer is set to French, "en" otherwise."""
+    """ "fr" when the computer is set to French, "en" otherwise."""
     import locale
 
     candidates = [os.environ.get("LANG", ""), (locale.getlocale()[0] or "")]
@@ -71,7 +71,9 @@ class Bridge:
         from app.i18n import t
 
         if folder:
-            result = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=directory, allow_multiple=True)
+            result = self._window.create_file_dialog(
+                webview.FileDialog.FOLDER, directory=directory, allow_multiple=True
+            )
         else:
             result = self._window.create_file_dialog(
                 webview.FileDialog.OPEN,

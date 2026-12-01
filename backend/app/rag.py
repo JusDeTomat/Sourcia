@@ -13,7 +13,6 @@ from .i18n import all_translations, t
 from .models import Chunk, Document
 from .search import index, normalize, query_terms, tokenize
 
-
 # Questions whose answer is a number, a date or a duration.
 NUMBER_QUESTION = re.compile(
     r"\b(how (much|many|long|often|fast|soon)|when|what time|which date|price|cost|rate|delay|deadline|"
@@ -79,7 +78,7 @@ async def standalone_question(question: str, history: list[dict]) -> str:
             ],
             max_tokens=120,
         )
-        return rewritten.strip("\u00ab\u00bb \"") or question
+        return rewritten.strip('\u00ab\u00bb "') or question
     except Exception:  # noqa: BLE001
         return f"{last_user} {question}"
 
@@ -116,13 +115,14 @@ def build_messages(question: str, history: list[dict], sources: list[Source]) ->
     s = get_settings()
     extracts = "\n\n".join(f"[{src.n}] {src.label}\n{src.text}" for src in sources)
     messages = [
-        {"role": "system", "content": t("system_prompt", company=s.company_name or t("default_company"), not_found=t("not_found"))}
+        {
+            "role": "system",
+            "content": t("system_prompt", company=s.company_name or t("default_company"), not_found=t("not_found")),
+        }
     ]
     for m in history[-6:]:
         messages.append({"role": m["role"], "content": m["content"][:1500]})
-    messages.append(
-        {"role": "user", "content": f"{t('excerpts')}:\n\n{extracts}\n\n{t('question')}: {question}"}
-    )
+    messages.append({"role": "user", "content": f"{t('excerpts')}:\n\n{extracts}\n\n{t('question')}: {question}"})
     return messages
 
 

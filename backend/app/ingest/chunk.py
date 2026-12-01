@@ -59,9 +59,7 @@ def chunk(blocks: list[Block]) -> list[Passage]:
 
     def flush(keep_overlap: bool) -> None:
         nonlocal cur, size, fresh
-        passages.append(
-            Passage("\n".join(b.text for b in cur), cur[0].page, cur[0].section or cur[-1].section)
-        )
+        passages.append(Passage("\n".join(b.text for b in cur), cur[0].page, cur[0].section or cur[-1].section))
         keep: list[Block] = []
         kept = 0
         if keep_overlap:

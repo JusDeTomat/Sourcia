@@ -52,8 +52,12 @@ class Settings(BaseSettings):
 
 def _migrate_legacy_files(data_dir: Path) -> None:
     """The app was called DocPME: rename its database and log so existing data is kept."""
-    for old, new in (("docpme.db", "sourcia.db"), ("docpme.db-wal", "sourcia.db-wal"), ("docpme.db-shm", "sourcia.db-shm"),
-                     ("docpme.log", "sourcia.log")):
+    for old, new in (
+        ("docpme.db", "sourcia.db"),
+        ("docpme.db-wal", "sourcia.db-wal"),
+        ("docpme.db-shm", "sourcia.db-shm"),
+        ("docpme.log", "sourcia.log"),
+    ):
         if (data_dir / old).exists() and not (data_dir / new).exists():
             (data_dir / old).rename(data_dir / new)
 

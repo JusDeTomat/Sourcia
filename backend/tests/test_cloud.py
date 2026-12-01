@@ -57,7 +57,9 @@ def test_icloud_online_only_files(admin, tmp_path, monkeypatch):
     # iCloud evicts the indexed file to save space: it stays in Sourcia.
     (root / "rules.txt").rename(root / ".rules.txt.icloud")
     assert sync.scan(f["id"]).removed == 0
-    assert [x["name"] for x in admin.get("/api/documents").json()["documents"] if x["folder_id"] == f["id"]] == ["rules.txt"]
+    assert [x["name"] for x in admin.get("/api/documents").json()["documents"] if x["folder_id"] == f["id"]] == [
+        "rules.txt"
+    ]
     admin.delete(f"/api/folders/{f['id']}", headers=H)
 
 

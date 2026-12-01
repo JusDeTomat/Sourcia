@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 
 from .. import export, rag
 from ..config import get_settings
-from ..i18n import t
 from ..db import SessionLocal, get_db
+from ..i18n import t
 from ..models import Conversation, Message, now
 from ..security import require_session
 from .search import Scope, allowed_documents
@@ -62,13 +62,18 @@ def delete_conversation(conv_id: int, db: Session = Depends(get_db)):
 @router.get("/conversations/{conv_id}/export.md")
 def export_markdown(conv_id: int, db: Session = Depends(get_db)):
     conv = _conversation(db, conv_id)
-    return Response(export.to_markdown(conv, get_settings().company_name or t("default_company")), media_type="text/markdown; charset=utf-8")
+    return Response(
+        export.to_markdown(conv, get_settings().company_name or t("default_company")),
+        media_type="text/markdown; charset=utf-8",
+    )
 
 
 @router.get("/conversations/{conv_id}/export.pdf")
 def export_pdf(conv_id: int, db: Session = Depends(get_db)):
     conv = _conversation(db, conv_id)
-    return Response(export.to_pdf(conv, get_settings().company_name or t("default_company")), media_type="application/pdf")
+    return Response(
+        export.to_pdf(conv, get_settings().company_name or t("default_company")), media_type="application/pdf"
+    )
 
 
 class RenameIn(BaseModel):
@@ -109,7 +114,9 @@ async def ask(body: AskIn, request: Request, db: Session = Depends(get_db)):
     history = [{"role": m.role, "content": m.content} for m in conv.messages][-6:]
     scope = body.scope if body.scope and not body.scope.empty else None
     allowed = allowed_documents(db, scope)
-    user_msg = Message(conversation_id=conv.id, role="user", content=question, scope=scope.model_dump() if scope else None)
+    user_msg = Message(
+        conversation_id=conv.id, role="user", content=question, scope=scope.model_dump() if scope else None
+    )
     db.add(user_msg)
     conv.updated_at = now()
     db.commit()
@@ -134,7 +141,7 @@ async def ask(body: AskIn, request: Request, db: Session = Depends(get_db)):
             else:
                 answer = t("not_found") if allowed is None else t("not_found_scope")
                 yield _sse("token", answer)
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("Error while generating the answer")
             failed = True
             answer = answer or t("service_unavailable")

@@ -90,15 +90,17 @@ def export_questions(days: int = 90, db: Session = Depends(get_db)):
     since = datetime.now(UTC) - timedelta(days=days)
     rows = [t("csv_questions").split(";")]
     for q, a in _pairs(db, since):
-        rows.append([
-            aware(q.created_at).strftime("%Y-%m-%d %H:%M"),
-            q.content,
-            t("yes") if a.answered else t("no"),
-            {1: t("useful"), -1: t("not_useful")}.get(a.rating, ""),
-            a.rating_comment or "",
-            ", ".join(sorted({c["document"] for c in a.citations or []})),
-            a.latency_ms or "",
-        ])
+        rows.append(
+            [
+                aware(q.created_at).strftime("%Y-%m-%d %H:%M"),
+                q.content,
+                t("yes") if a.answered else t("no"),
+                {1: t("useful"), -1: t("not_useful")}.get(a.rating, ""),
+                a.rating_comment or "",
+                ", ".join(sorted({c["document"] for c in a.citations or []})),
+                a.latency_ms or "",
+            ]
+        )
     return _csv(rows, "sourcia-questions.csv")
 
 
@@ -108,10 +110,12 @@ def export_unanswered(days: int = 90, db: Session = Depends(get_db)):
     rows = [t("csv_unanswered").split(";")]
     for q, a in _pairs(db, since):
         if a.answered is False or a.rating == -1:
-            rows.append([
-                aware(q.created_at).strftime("%Y-%m-%d %H:%M"),
-                q.content,
-                t("reason_no_answer") if a.answered is False else t("reason_not_useful"),
-                a.rating_comment or "",
-            ])
+            rows.append(
+                [
+                    aware(q.created_at).strftime("%Y-%m-%d %H:%M"),
+                    q.content,
+                    t("reason_no_answer") if a.answered is False else t("reason_not_useful"),
+                    a.rating_comment or "",
+                ]
+            )
     return _csv(rows, "sourcia-unanswered-questions.csv")

@@ -90,8 +90,14 @@ def _scan(folder_id: int) -> SyncResult:
                 display = "/".join([root_name, *rel.parts[:-1]])
                 db.add(
                     Document(
-                        name=f.name, folder=display, extension=f.suffix.lower().lstrip("."), size=st.st_size,
-                        sha256=digest, source_path=key, source_folder_id=folder.id, mtime=st.st_mtime,
+                        name=f.name,
+                        folder=display,
+                        extension=f.suffix.lower().lstrip("."),
+                        size=st.st_size,
+                        sha256=digest,
+                        source_path=key,
+                        source_folder_id=folder.id,
+                        mtime=st.st_mtime,
                     )
                 )
                 result.added += 1
@@ -109,7 +115,8 @@ def _scan(folder_id: int) -> SyncResult:
             if real not in existing:
                 cloud.request_download(placeholder)
         cloud_pending[folder.id] = sum(
-            1 for p in placeholders
+            1
+            for p in placeholders
             if str(p.with_name(cloud.ICLOUD_PLACEHOLDER.match(p.name).group("name"))) not in existing
         )
 
@@ -145,7 +152,7 @@ def _loop() -> None:
     while not _stop.is_set():
         try:
             scan_all()
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("Sync error")
         _wake.wait(timeout=get_settings().sync_interval)
         _wake.clear()

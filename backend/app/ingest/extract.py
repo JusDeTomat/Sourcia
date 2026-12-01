@@ -13,9 +13,54 @@ from ..i18n import t
 DOCUMENTS = {"pdf", "docx", "xlsx", "pptx", "odt", "ods", "rtf", "txt", "md", "csv", "tsv", "html", "htm"}
 # Source code and configuration, read as plain text.
 CODE = {
-    "lua", "py", "js", "jsx", "mjs", "cjs", "ts", "tsx", "vue", "svelte", "java", "kt", "kts", "scala", "go", "rs",
-    "c", "h", "cc", "cpp", "hpp", "cs", "swift", "m", "rb", "php", "pl", "r", "sql", "sh", "bash", "zsh", "ps1",
-    "bat", "json", "yaml", "yml", "toml", "ini", "cfg", "conf", "xml", "css", "scss", "gd", "dart", "ex", "exs",
+    "lua",
+    "py",
+    "js",
+    "jsx",
+    "mjs",
+    "cjs",
+    "ts",
+    "tsx",
+    "vue",
+    "svelte",
+    "java",
+    "kt",
+    "kts",
+    "scala",
+    "go",
+    "rs",
+    "c",
+    "h",
+    "cc",
+    "cpp",
+    "hpp",
+    "cs",
+    "swift",
+    "m",
+    "rb",
+    "php",
+    "pl",
+    "r",
+    "sql",
+    "sh",
+    "bash",
+    "zsh",
+    "ps1",
+    "bat",
+    "json",
+    "yaml",
+    "yml",
+    "toml",
+    "ini",
+    "cfg",
+    "conf",
+    "xml",
+    "css",
+    "scss",
+    "gd",
+    "dart",
+    "ex",
+    "exs",
 }
 SUPPORTED = DOCUMENTS | CODE
 
@@ -61,7 +106,7 @@ def extract(data: bytes, extension: str) -> tuple[list[Block], int]:
             return _code(data), 0
     except ExtractionError:
         raise
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise ExtractionError(t("corrupt_file", error=exc.__class__.__name__)) from exc
     raise ExtractionError(t("unsupported_format", ext=ext))
 
@@ -232,7 +277,11 @@ def _csv(data: bytes, delimiter: str | None) -> list[Block]:
             delimiter = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|").delimiter
         except csv.Error:
             delimiter = ","
-    rows = [[c.strip() for c in row] for row in csv.reader(io.StringIO(text), delimiter=delimiter) if any(c.strip() for c in row)]
+    rows = [
+        [c.strip() for c in row]
+        for row in csv.reader(io.StringIO(text), delimiter=delimiter)
+        if any(c.strip() for c in row)
+    ]
     blocks = [Block(line) for line in _table_lines(rows)]
     if not blocks:
         raise ExtractionError(t("empty_file"))
@@ -240,7 +289,9 @@ def _csv(data: bytes, delimiter: str | None) -> list[Block]:
 
 
 class _HTMLText(HTMLParser):
-    BLOCK_TAGS = {"p", "div", "li", "tr", "br", "section", "article", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6", "pre"}
+    BLOCK_TAGS = frozenset(
+        ("p", "div", "li", "tr", "br", "section", "article", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6", "pre")
+    )
 
     def __init__(self) -> None:
         super().__init__()

@@ -17,15 +17,39 @@ SKIP_DIR_SUFFIXES = (".app", ".framework", ".bundle", ".xcodeproj", ".xcworkspac
 
 # Generated files with no useful text.
 NOISE_FILES = (
-    "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "cargo.lock", "composer.lock", "gemfile.lock",
-    "*.min.js", "*.min.css", "*.map",
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "poetry.lock",
+    "cargo.lock",
+    "composer.lock",
+    "gemfile.lock",
+    "*.min.js",
+    "*.min.css",
+    "*.map",
 )
 
 # Files that may hold secrets: never read, never sent to an AI service.
 SECRET_FILES = (
-    ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*", "*.keychain",
-    "credentials.json", "credentials.yaml", "credentials.yml", "secrets.json", "secrets.yaml", "secrets.yml",
-    "secrets.toml", ".npmrc", ".pypirc", ".netrc",
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "id_rsa*",
+    "id_ed25519*",
+    "*.keychain",
+    "credentials.json",
+    "credentials.yaml",
+    "credentials.yml",
+    "secrets.json",
+    "secrets.yaml",
+    "secrets.yml",
+    "secrets.toml",
+    ".npmrc",
+    ".pypirc",
+    ".netrc",
 )
 
 
@@ -49,7 +73,9 @@ def is_supported(name: str) -> bool:
 ICLOUD_PLACEHOLDER = re.compile(r"^\.(?P<name>.+)\.icloud$")
 
 
-def walk(root: Path, max_bytes: int, unsupported: bool = False, placeholders: list[Path] | None = None) -> Iterator[tuple[Path, Path]]:
+def walk(
+    root: Path, max_bytes: int, unsupported: bool = False, placeholders: list[Path] | None = None
+) -> Iterator[tuple[Path, Path]]:
     """(file, path relative to root) of every readable file under root, at any depth.
     Noise folders are not even entered, so a project with node_modules or .git stays fast.
     With `unsupported`, files in other formats are listed too (an import reports them as skipped).

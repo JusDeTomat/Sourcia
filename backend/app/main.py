@@ -70,7 +70,16 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": msg or t("check_input")}, status_code=422)
 
 
-for r in (system.router, settings.router, folders.router, documents.router, preview.router, search.router, chat.router, stats.router):
+for r in (
+    system.router,
+    settings.router,
+    folders.router,
+    documents.router,
+    preview.router,
+    search.router,
+    chat.router,
+    stats.router,
+):
     app.include_router(r)
 
 

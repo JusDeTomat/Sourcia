@@ -172,10 +172,11 @@ export default function DocumentsPage() {
   const indexing =
     data?.counts.pending > 0 ||
     folders.some((f) => f.scanning || f.downloading || f.remote?.pulling)
+  const embedding = data?.counts.vectors_pending > 0
   useEffect(() => {
-    const t = setInterval(load, indexing ? 1500 : 15000)
+    const t = setInterval(load, indexing ? 1500 : embedding ? 4000 : 15000)
     return () => clearInterval(t)
-  }, [indexing, load])
+  }, [indexing, embedding, load])
 
   const run = async (label, fn) => {
     setBusy(label)
@@ -291,7 +292,16 @@ export default function DocumentsPage() {
 
         <PageHeader
           title={t('nav.documents')}
-          subtitle={hasDocuments ? t('documents.ready_count', { count: counts.ready, total: counts.all }) : t('documents.subtitle_empty')}
+          subtitle={
+            hasDocuments
+              ? [
+                  t('documents.ready_count', { count: counts.ready, total: counts.all }),
+                  counts.vectors_pending > 0 && t('documents.vectors_pending', { count: counts.vectors_pending }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : t('documents.subtitle_empty')
+          }
         >
           <Button variant="secondary" onClick={importFiles} disabled={!!busy}>
             <Upload className="size-4" /> {t('documents.import_files')}

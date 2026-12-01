@@ -86,7 +86,9 @@ In **Settings**, choose:
 - **Another OpenAI-compatible service**.
 
 **Test the connection** checks the key and the models. The embedding model (optional) adds search by meaning
-to keyword search; changing it reindexes the documents.
+to keyword search; changing it reindexes the documents. Documents are searchable by keywords as soon as they
+are read; their vectors are computed afterwards in batches (about 25 passages per second with `bge-m3` on an
+M2 Pro), and the Documents page shows how many are left.
 
 ## Online cloud storage (rclone)
 

@@ -96,6 +96,8 @@ export default {
   "documents.up_to_date": "Tout est à jour.",
   "documents.updated_one": "{count} mis à jour",
   "documents.updated_other": "{count} mis à jour",
+  "documents.vectors_pending_one": "recherche par le sens : {count} passage restant",
+  "documents.vectors_pending_other": "recherche par le sens : {count} passages restants",
   "nav.documents": "Documents",
   "nav.search": "Recherche",
   "nav.settings": "Réglages",

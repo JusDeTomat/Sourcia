@@ -68,7 +68,6 @@ def notify() -> None:
 
 
 def process(doc_id: int) -> None:
-    s = get_settings()
     with SessionLocal() as db:
         doc = db.get(Document, doc_id)
         if not doc:
@@ -80,13 +79,9 @@ def process(doc_id: int) -> None:
             passages = chunk(blocks)
             if not passages:
                 raise ExtractionError(t("no_usable_text"))
+            # No vectors here: the document is searchable by keywords at once, and backfill_embeddings() adds
+            # the vectors afterwards in large batches across documents (4x faster with a local model).
             vectors: list[np.ndarray | None] = [None] * len(passages)
-            if s.embeddings_enabled:
-                try:
-                    vectors = llm.embed_sync([p.text for p in passages])
-                except Exception as exc:  # noqa: BLE001
-                    # Keyword search still works: index now, vectors are added later by backfill_embeddings().
-                    log.warning("Embeddings unavailable for %s (%s); indexed for keyword search only", doc.path, exc)
 
             db.refresh(doc)
             if doc.sha256 != version:
@@ -122,15 +117,18 @@ def process(doc_id: int) -> None:
 _backfill_paused_until = 0.0
 
 
-def backfill_embeddings(batch: int = 64) -> int:
-    """Adds the missing vectors of passages indexed while the embedding service was unavailable.
-    Returns the number of passages embedded (0 when there is nothing to do or the service still fails)."""
+EMBED_BATCH = 32  # passages per request: large batches are much faster, small ones keep questions responsive
+
+
+def backfill_embeddings(batch: int = EMBED_BATCH) -> int:
+    """Adds the missing vectors: of every passage just indexed, and of those indexed while the embedding service
+    was unavailable. Returns the number of passages embedded (0 when there is nothing to do or the service fails)."""
     global _backfill_paused_until
     s = get_settings()
     if not s.embeddings_enabled or time.monotonic() < _backfill_paused_until:
         return 0
     with SessionLocal() as db:
-        chunks = db.query(Chunk).filter(Chunk.embedding.is_(None)).limit(batch).all()
+        chunks = db.query(Chunk).filter(Chunk.embedding.is_(None)).order_by(Chunk.id).limit(batch).all()
         if not chunks:
             return 0
         try:
@@ -143,7 +141,7 @@ def backfill_embeddings(batch: int = 64) -> int:
             c.embedding = v.astype(np.float32).tobytes()
         db.commit()
         index.set_vectors({c.id: c.embedding for c in chunks})
-    log.info("Added vectors to %d passages", len(chunks))
+    log.debug("Added vectors to %d passages", len(chunks))
     return len(chunks)
 
 

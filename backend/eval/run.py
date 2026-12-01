@@ -59,6 +59,8 @@ def setup(corpus_module) -> None:
         ids = [d.id for d in db.query(Document).filter_by(status="pending")]
     for i in ids:
         worker.process(i)
+    while worker.backfill_embeddings():  # vectors, when an embedding model is set
+        pass
     with SessionLocal() as db:
         errors = [(d.name, d.error) for d in db.query(Document).filter_by(status="error")]
         index.load(db)

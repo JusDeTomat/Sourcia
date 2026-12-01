@@ -96,6 +96,8 @@ export default {
   "documents.up_to_date": "Everything is up to date.",
   "documents.updated_one": "{count} updated",
   "documents.updated_other": "{count} updated",
+  "documents.vectors_pending_one": "search by meaning: {count} passage left",
+  "documents.vectors_pending_other": "search by meaning: {count} passages left",
   "nav.documents": "Documents",
   "nav.search": "Search",
   "nav.settings": "Settings",

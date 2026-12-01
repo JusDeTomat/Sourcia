@@ -15,7 +15,7 @@ from ..i18n import t
 from ..ingest import worker
 from ..ingest.extract import SUPPORTED
 from ..ingest.files import is_supported, walk
-from ..models import Document, now
+from ..models import Chunk, Document, now
 from ..search import index
 from ..security import audit, require_session
 
@@ -86,6 +86,12 @@ def list_documents(
     """A page of documents (filtered by name or folder, and by status), with the counts of the whole library:
     a library of thousands of documents is never sent at once."""
     counts = dict(db.query(Document.status, func.count()).group_by(Document.status).all())
+    # Search by meaning: passages whose vector is still being computed (after keyword indexing).
+    vectors_pending = (
+        db.query(func.count(Chunk.id)).filter(Chunk.embedding.is_(None)).scalar()
+        if get_settings().embeddings_enabled
+        else 0
+    )
     query = db.query(Document)
     if q.strip():
         # "_" and "%" typed by the user are characters, not LIKE wildcards.
@@ -104,6 +110,7 @@ def list_documents(
             "ready": counts.get("ready", 0),
             "pending": counts.get("pending", 0) + counts.get("processing", 0),
             "error": counts.get("error", 0),
+            "vectors_pending": vectors_pending,
         },
         "supported": sorted(SUPPORTED),
         "max_file_mb": get_settings().max_file_mb,

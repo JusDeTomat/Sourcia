@@ -74,6 +74,8 @@ def cmd_reindex() -> None:
     for i in ids:
         worker.process(i)
         print(".", end="", flush=True)
+    while worker.backfill_embeddings():
+        print("~", end="", flush=True)
     print(f"\n{len(ids)} documents reindexed.")
 
 

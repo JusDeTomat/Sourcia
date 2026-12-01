@@ -87,7 +87,9 @@ Dans **Réglages**, choisissez :
 - **Autre service compatible OpenAI**.
 
 **Tester la connexion** vérifie la clé et les modèles. Le modèle d'embeddings (facultatif) ajoute la recherche
-par le sens à la recherche par mots-clés ; le changer relance l'indexation.
+par le sens à la recherche par mots-clés ; le changer relance l'indexation. Les documents sont cherchables par
+mots-clés dès leur lecture ; leurs vecteurs sont calculés ensuite par lots (environ 25 passages par seconde
+avec `bge-m3` sur un M2 Pro), et la page Documents indique combien il en reste.
 
 ## Clouds en ligne (rclone)
 

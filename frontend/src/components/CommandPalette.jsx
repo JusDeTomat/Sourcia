@@ -16,6 +16,13 @@ export default function CommandPalette({ conversations, onClose }) {
   const [docs, setDocs] = useState([])
   const [active, setActive] = useState(0)
   const listRef = useRef(null)
+  const inputRef = useRef(null)
+
+  // Take the focus even when the palette opens from a focused text field (⌘K in the question box).
+  useEffect(() => {
+    const id = setTimeout(() => inputRef.current?.focus(), 0)
+    return () => clearTimeout(id)
+  }, [])
 
   useEffect(() => {
     api.get('/api/scope-options').then((o) => setDocs(o.documents)).catch(() => {})
@@ -90,6 +97,7 @@ export default function CommandPalette({ conversations, onClose }) {
         <div className="flex items-center gap-3 border-b border-zinc-100 px-4 dark:border-zinc-800">
           <Search className="size-4 text-zinc-400" aria-hidden />
           <input
+            ref={inputRef}
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}

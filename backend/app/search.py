@@ -99,6 +99,8 @@ def _edit_distance(a: str, b: str, limit: int) -> int:
 
 
 GENERIC_TERMS = {t for w in GENERIC_WORDS for t in tokenize(w)}
+# Compared after stemming, like every token ("temps" -> "temp").
+QUESTION_STEMS = {t for w in QUESTION_WORDS for t in tokenize(w)} | {normalize(w) for w in QUESTION_WORDS}
 GENERIC_FACTOR = 0.15  # generic words count little when judging coverage
 
 
@@ -114,7 +116,7 @@ def query_terms(query: str) -> list[QueryTerm]:
     """Topic words of a question, each with its synonyms. Question words ("how long", "what") are dropped."""
     seen, out = set(), []
     for tok in tokenize(query):
-        if tok in seen or normalize(tok) in QUESTION_WORDS:
+        if tok in seen or tok in QUESTION_STEMS:
             continue
         seen.add(tok)
         out.append(QueryTerm(tok, frozenset(THESAURUS.get(tok, ()))))

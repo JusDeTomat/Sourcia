@@ -15,7 +15,7 @@ from .config import get_settings
 from .db import SessionLocal
 from .i18n import t
 from .ingest import worker
-from .ingest.extract import SUPPORTED
+from .ingest.files import walk
 from .models import Document, Folder, now
 from .search import index
 
@@ -40,13 +40,7 @@ class SyncResult:
 
 
 def _candidates(root: Path):
-    limit = get_settings().max_file_mb * 1024 * 1024
-    for f in root.rglob("*"):
-        rel = f.relative_to(root)
-        if any(part.startswith((".", "~$")) for part in rel.parts):
-            continue  # hidden files and Office temporary files
-        if f.is_file() and f.suffix.lower().lstrip(".") in SUPPORTED and f.stat().st_size <= limit:
-            yield f, rel
+    yield from walk(root, get_settings().max_file_mb * 1024 * 1024)
 
 
 def scan(folder_id: int) -> SyncResult:

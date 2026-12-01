@@ -25,7 +25,7 @@ _thread: threading.Thread | None = None
 
 
 # Bump when extraction, chunking or tokenization change: documents indexed by an older version are reindexed.
-INDEX_VERSION = 2
+INDEX_VERSION = 3
 
 
 def reindex_if_outdated() -> None:

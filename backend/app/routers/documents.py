@@ -11,6 +11,7 @@ from ..db import get_db
 from ..i18n import t
 from ..ingest import worker
 from ..ingest.extract import SUPPORTED
+from ..ingest.files import is_supported, walk
 from ..models import Document, now
 from ..search import index
 from ..security import audit, require_session
@@ -83,7 +84,7 @@ async def upload(files: list[UploadFile] = File(...), paths: list[str] = Form(de
     for i, f in enumerate(files):
         raw = paths[i] if i < len(paths) and paths[i] else (f.filename or "")
         _, name = split_path(raw)
-        if extension(name) not in SUPPORTED:
+        if not is_supported(name):
             result["skipped"].append(name)
             continue
         data = await f.read()
@@ -108,9 +109,8 @@ def collect_files(paths: list[str]) -> list[tuple[Path, str]]:
         if p.is_file():
             out.append((p, p.name))
         elif p.is_dir():
-            for f in sorted(p.rglob("*")):
-                if f.is_file() and not any(part.startswith(".") for part in f.relative_to(p).parts):
-                    out.append((f, f"{p.name}/{f.relative_to(p).as_posix()}"))
+            # Same rules as synced folders: no hidden, generated or secret files, no app bundles.
+            out.extend((f, f"{p.name}/{rel.as_posix()}") for f, rel in walk(p, 2**63, unsupported=True))
     return out
 
 
@@ -119,7 +119,7 @@ def import_paths(body: PathsIn, db: Session = Depends(get_db)):
     """One-off import (copy) of files or folders picked on the computer."""
     result: dict[str, list[str]] = {"created": [], "replaced": [], "unchanged": [], "skipped": [], "too_big": []}
     for path, rel in collect_files(body.paths):
-        if extension(path.name) not in SUPPORTED:
+        if not is_supported(path.name):
             result["skipped"].append(path.name)
         elif too_big(path.stat().st_size):
             result["too_big"].append(path.name)

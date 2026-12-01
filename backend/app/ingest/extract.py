@@ -1,12 +1,23 @@
-"""Text extraction, keeping the page (PDF) or the section (DOCX, XLSX, MD) of every block."""
+"""Text extraction, keeping the page (PDF, slide) or the section (heading, sheet) of every block."""
 
+import csv
 import io
 import re
+import zipfile
 from dataclasses import dataclass
+from html.parser import HTMLParser
+from xml.etree import ElementTree
 
 from ..i18n import t
 
-SUPPORTED = {"pdf", "docx", "xlsx", "txt", "md"}
+DOCUMENTS = {"pdf", "docx", "xlsx", "pptx", "odt", "ods", "rtf", "txt", "md", "csv", "tsv", "html", "htm"}
+# Source code and configuration, read as plain text.
+CODE = {
+    "lua", "py", "js", "jsx", "mjs", "cjs", "ts", "tsx", "vue", "svelte", "java", "kt", "kts", "scala", "go", "rs",
+    "c", "h", "cc", "cpp", "hpp", "cs", "swift", "m", "rb", "php", "pl", "r", "sql", "sh", "bash", "zsh", "ps1",
+    "bat", "json", "yaml", "yml", "toml", "ini", "cfg", "conf", "xml", "css", "scss", "gd", "dart", "ex", "exs",
+}
+SUPPORTED = DOCUMENTS | CODE
 
 
 class ExtractionError(Exception):
@@ -34,6 +45,20 @@ def extract(data: bytes, extension: str) -> tuple[list[Block], int]:
             return _xlsx(data), 0
         if ext in ("txt", "md"):
             return _text(data, markdown=ext == "md"), 0
+        if ext in ("csv", "tsv"):
+            return _csv(data, "\t" if ext == "tsv" else None), 0
+        if ext in ("html", "htm"):
+            return _html(data), 0
+        if ext == "pptx":
+            return _pptx(data)
+        if ext == "odt":
+            return _odt(data), 0
+        if ext == "ods":
+            return _ods(data), 0
+        if ext == "rtf":
+            return _rtf(data), 0
+        if ext in CODE:
+            return _code(data), 0
     except ExtractionError:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -175,6 +200,181 @@ def _text(data: bytes, markdown: bool) -> list[Block]:
             else:
                 rest.append(ln)
         blocks.extend(Block(b, section=section) for b in _join_lines(rest))
+    if not blocks:
+        raise ExtractionError(t("empty_file"))
+    return blocks
+
+
+def _decode(data: bytes) -> str:
+    for enc in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", errors="replace")
+
+
+def _code(data: bytes) -> list[Block]:
+    """Source code and configuration: paragraphs separated by blank lines, line breaks kept."""
+    if b"\x00" in data[:4096]:
+        raise ExtractionError(t("empty_file"))  # binary content with a text extension
+    text = _decode(data).replace("\r\n", "\n")
+    blocks = [Block(p.strip("\n")) for p in re.split(r"\n\s*\n", text) if p.strip()]
+    if not blocks:
+        raise ExtractionError(t("empty_file"))
+    return blocks
+
+
+def _csv(data: bytes, delimiter: str | None) -> list[Block]:
+    text = _decode(data)
+    if delimiter is None:
+        try:
+            delimiter = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|").delimiter
+        except csv.Error:
+            delimiter = ","
+    rows = [[c.strip() for c in row] for row in csv.reader(io.StringIO(text), delimiter=delimiter) if any(c.strip() for c in row)]
+    blocks = [Block(line) for line in _table_lines(rows)]
+    if not blocks:
+        raise ExtractionError(t("empty_file"))
+    return blocks
+
+
+class _HTMLText(HTMLParser):
+    BLOCK_TAGS = {"p", "div", "li", "tr", "br", "section", "article", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6", "pre"}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.blocks: list[Block] = []
+        self.section: str | None = None
+        self.buf: list[str] = []
+        self.skip = 0
+        self.heading = False
+
+    def _flush(self) -> None:
+        text = re.sub(r"\s+", " ", "".join(self.buf)).strip()
+        self.buf = []
+        if not text:
+            return
+        if self.heading:
+            self.section = text[:255]
+        self.blocks.append(Block(text, section=self.section))
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style", "noscript"):
+            self.skip += 1
+        elif tag in self.BLOCK_TAGS:
+            self._flush()
+            self.heading = tag in ("h1", "h2", "h3", "h4", "h5", "h6")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "noscript"):
+            self.skip = max(0, self.skip - 1)
+        elif tag in self.BLOCK_TAGS:
+            self._flush()
+            self.heading = False
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.buf.append(data)
+
+
+def _html(data: bytes) -> list[Block]:
+    parser = _HTMLText()
+    parser.feed(_decode(data))
+    parser._flush()
+    if not parser.blocks:
+        raise ExtractionError(t("empty_document"))
+    return parser.blocks
+
+
+def _xml_text(element, tag: str) -> str:
+    return "".join(e.text or "" for e in element.iter(tag)).strip()
+
+
+def _pptx(data: bytes) -> tuple[list[Block], int]:
+    """PowerPoint: one page per slide, one block per paragraph of text."""
+    a = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        slides = sorted(
+            (n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+            key=lambda n: int(re.search(r"(\d+)", n.rsplit("/", 1)[1]).group(1)),
+        )
+        blocks = []
+        for number, name in enumerate(slides, start=1):
+            root = ElementTree.fromstring(z.read(name))
+            for para in root.iter(f"{a}p"):
+                text = _xml_text(para, f"{a}t")
+                if text:
+                    blocks.append(Block(text, page=number))
+    if not blocks:
+        raise ExtractionError(t("empty_document"))
+    return blocks, len(slides)
+
+
+ODF_TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+ODF_TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
+
+
+def _odf_root(data: bytes):
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return ElementTree.fromstring(z.read("content.xml"))
+
+
+def _odf_text(element) -> str:
+    return re.sub(r"\s+", " ", "".join(element.itertext())).strip()
+
+
+def _odt(data: bytes) -> list[Block]:
+    """LibreOffice / OpenDocument text."""
+    blocks: list[Block] = []
+    section = None
+    for el in _odf_root(data).iter():
+        if el.tag == f"{ODF_TEXT}h":
+            section = _odf_text(el)[:255] or section
+            if section:
+                blocks.append(Block(section, section=section))
+        elif el.tag == f"{ODF_TEXT}p":
+            text = _odf_text(el)
+            if text:
+                blocks.append(Block(text, section=section))
+    if not blocks:
+        raise ExtractionError(t("empty_document"))
+    return blocks
+
+
+def _ods(data: bytes) -> list[Block]:
+    """LibreOffice / OpenDocument spreadsheet: same row format as Excel."""
+    blocks: list[Block] = []
+    for table in _odf_root(data).iter(f"{ODF_TABLE}table"):
+        name = table.get(f"{ODF_TABLE}name") or ""
+        rows = []
+        for row in table.iter(f"{ODF_TABLE}table-row"):
+            cells = []
+            for cell in row.iter(f"{ODF_TABLE}table-cell"):
+                repeat = min(int(cell.get(f"{ODF_TABLE}number-columns-repeated", "1")), 50)
+                cells.extend([_odf_text(cell)] * repeat)
+            while cells and not cells[-1]:
+                cells.pop()
+            if any(cells):
+                rows.append(cells)
+        blocks.extend(Block(line, section=t("sheet", name=name)) for line in _table_lines(rows))
+    if not blocks:
+        raise ExtractionError(t("empty_workbook"))
+    return blocks
+
+
+def _rtf(data: bytes) -> list[Block]:
+    """Rich Text Format: control words and destinations removed, paragraphs kept."""
+    text = data.decode("latin-1")
+    text = re.sub(r"\\'([0-9a-fA-F]{2})", lambda m: bytes([int(m.group(1), 16)]).decode("cp1252", "replace"), text)
+    text = re.sub(r"\\u(-?\d+)\??", lambda m: chr(int(m.group(1)) % 65536), text)
+    # Drop destinations such as {\fonttbl ...}, {\colortbl ...}, {\*\generator ...}.
+    for _ in range(5):
+        text = re.sub(r"\{\\(\*|fonttbl|colortbl|stylesheet|info|pict)[^{}]*\}", "", text)
+    text = re.sub(r"\\(par|line)\b ?", "\n", text)
+    text = re.sub(r"\\[a-zA-Z]+-?\d* ?", "", text)
+    text = text.replace("{", "").replace("}", "").replace("\\", "")
+    blocks = [Block(p) for p in _join_lines([ln for ln in text.split("\n") if ln.strip()])]
     if not blocks:
         raise ExtractionError(t("empty_file"))
     return blocks

@@ -38,8 +38,14 @@ def _stem(word: str) -> str:
     return word
 
 
+CAMEL_RE = re.compile(r"[A-Za-z][a-z0-9]*[A-Z][A-Za-z0-9]*")
+
+
 def tokenize(text: str) -> list[str]:
     tokens: list[str] = []
+    # Code identifiers in camelCase (getUserName): their words are searchable too.
+    for ident in CAMEL_RE.findall(text):
+        tokens.extend(_stem(normalize(w)) for w in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", ident) if len(w) > 1)
     for tok in TOKEN_RE.findall(normalize(text)):
         if tok in STOPWORDS:
             continue

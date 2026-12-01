@@ -28,7 +28,17 @@ historique.
 - **Confort** : palette de commandes `⌘K`, raccourcis, thème clair / sombre / système, menu natif, fenêtre mémorisée.
 - **Français et anglais** : interface et réponses, au choix dans les Réglages.
 
-Formats pris en charge : PDF (avec texte), DOCX, XLSX, TXT, Markdown — 50 Mo maximum par fichier.
+Formats pris en charge, 50 Mo maximum par fichier :
+- documents : PDF (avec texte), Word (DOCX), Excel (XLSX), PowerPoint (PPTX), LibreOffice (ODT, ODS), RTF, HTML,
+  CSV / TSV, TXT, Markdown ;
+- code source et configuration, lus comme du texte : Lua, Python, JavaScript / TypeScript, Java, Go, Rust,
+  C / C++, C#, PHP, Ruby, Swift, SQL, shell, JSON, YAML, TOML, XML, CSS… (les identifiants en camelCase sont
+  cherchables mot par mot).
+
+Les dossiers synchronisés sont lus à toutes les profondeurs. Les fichiers cachés, les fichiers temporaires
+d'Office, l'intérieur des applications (.app, .framework), `node_modules`, `__MACOSX`, les fichiers de
+verrouillage et les fichiers minifiés sont ignorés ; les fichiers pouvant contenir des secrets (`.env`, clés,
+`credentials.json`…) ne sont jamais lus.
 
 | Dossiers synchronisés | Réglages |
 |---|---|

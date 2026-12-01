@@ -1,0 +1,58 @@
+"""More formats (code, CSV, HTML, PowerPoint, OpenDocument, RTF) and folder filtering (noise, secrets, depth)."""
+
+import io
+import zipfile
+
+from app.ingest.extract import extract
+from app.ingest.files import walk
+from app.search import tokenize
+
+
+def _zip(files: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, content in files.items():
+            z.writestr(name, content)
+    return buf.getvalue()
+
+
+def test_code_csv_html_rtf():
+    blocks, _ = extract(b"local function spawnEnemy(x)\n  return x\nend\n\n-- second block\n", "lua")
+    assert len(blocks) == 2 and "spawnEnemy" in blocks[0].text
+    assert {"spawn", "enemy"} <= set(tokenize("spawnEnemy"))
+    assert extract(b"Code;Price\nGX-1;10\n", "csv")[0][0].text == "Code : GX-1 | Price : 10"
+    html = extract(b"<h2>Leave</h2><p>25 days <b>per year</b></p><script>var x</script>", "html")[0]
+    assert html[1].text == "25 days per year" and html[1].section == "Leave"
+    assert "Hello world" in extract(rb"{\rtf1\ansi{\fonttbl\f0 Arial;}\f0 Hello world\par}", "rtf")[0][0].text
+
+
+def test_pptx_and_opendocument():
+    a = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+    slide = lambda text: f'<p:sld xmlns:p="p" {a}><a:p><a:r><a:t>{text}</a:t></a:r></a:p></p:sld>'  # noqa: E731
+    pptx = _zip({"ppt/slides/slide2.xml": slide("Roadmap 2027"), "ppt/slides/slide1.xml": slide("Welcome")})
+    blocks, pages = extract(pptx, "pptx")
+    assert pages == 2 and [(b.text, b.page) for b in blocks] == [("Welcome", 1), ("Roadmap 2027", 2)]
+
+    text_ns = 'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"'
+    odt = _zip({"content.xml": f"<r {text_ns}><text:h>Safety</text:h><text:p>Wear shoes.</text:p></r>"})
+    assert [(b.text, b.section) for b in extract(odt, "odt")[0]] == [("Safety", "Safety"), ("Wear shoes.", "Safety")]
+    ns = f'{text_ns} xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"'
+    cell = lambda v: f"<table:table-cell><text:p>{v}</text:p></table:table-cell>"  # noqa: E731
+    ods = _zip({"content.xml": f'<r {ns}><table:table table:name="Stock"><table:table-row>{cell("Ref")}{cell("Qty")}'
+                f"</table:table-row><table:table-row>{cell('GX-1')}{cell('4')}</table:table-row></table:table></r>"})
+    assert extract(ods, "ods")[0][0].text == "Ref : GX-1 | Qty : 4"
+
+
+def test_walk_goes_deep_and_skips_noise_and_secrets(tmp_path):
+    deep = tmp_path / "a" / "b" / "c" / "d" / "e" / "f" / "g"
+    deep.mkdir(parents=True)
+    (deep / "deep.md").write_text("deep")
+    (tmp_path / "game.lua").write_text("print(1)")
+    for noise in ("node_modules/pkg/readme.md", "Player.app/Contents/Resources/license.txt", "__MACOSX/._x.md",
+                  ".git/HEAD.txt", "Tool.framework/Versions/A/README.md"):
+        (tmp_path / noise).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / noise).write_text("noise")
+    for name in ("package-lock.json", "app.min.js", ".env", "credentials.json", "server.pem", "~$draft.docx", "image.png"):
+        (tmp_path / name).write_text("x")
+    found = sorted(str(rel) for _, rel in walk(tmp_path, 10**6))
+    assert found == ["a/b/c/d/e/f/g/deep.md", "game.lua"]

@@ -28,7 +28,15 @@ cites its sources. Everything stays on the computer: documents, index and histor
   remembered window size.
 - **English and French**: interface and answers, chosen in Settings.
 
-Supported formats: PDF (with text), DOCX, XLSX, TXT, Markdown — up to 50 MB per file.
+Supported formats, up to 50 MB per file:
+- documents: PDF (with text), Word (DOCX), Excel (XLSX), PowerPoint (PPTX), LibreOffice (ODT, ODS), RTF, HTML,
+  CSV / TSV, TXT, Markdown;
+- source code and configuration, read as text: Lua, Python, JavaScript / TypeScript, Java, Go, Rust, C / C++, C#,
+  PHP, Ruby, Swift, SQL, shell, JSON, YAML, TOML, XML, CSS… (camelCase identifiers are searchable word by word).
+
+Synced folders are read at any depth. Hidden files, Office temporary files, app bundles (.app, .framework),
+`node_modules`, `__MACOSX`, lock files and minified files are skipped, and files that may hold secrets (`.env`,
+keys, `credentials.json`…) are never read.
 
 | Synced folders | Full-text search |
 |---|---|

@@ -70,7 +70,7 @@ class Bridge:
             result = self._window.create_file_dialog(
                 webview.FileDialog.OPEN,
                 allow_multiple=True,
-                file_types=(f"{t('menu_documents')} (*.pdf;*.docx;*.xlsx;*.txt;*.md)", f"{t('menu_all_files')} (*.*)"),
+                file_types=(f"{t('menu_all_files')} (*.*)",),  # unsupported files are skipped and reported
             )
         return list(result or [])
 

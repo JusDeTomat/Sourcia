@@ -1,6 +1,6 @@
 import { t } from './i18n'
 
-const HEADERS = { 'X-Requested-With': 'docpme' }
+const HEADERS = { 'X-Requested-With': 'sourcia' }
 
 export class ApiError extends Error {
   constructor(status, message) {

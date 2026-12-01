@@ -1,11 +1,11 @@
-"""DocPME desktop app.
+"""Sourcia desktop app.
 
-Starts the DocPME server on 127.0.0.1 (free port) and shows it in a native window
+Starts the Sourcia server on 127.0.0.1 (free port) and shows it in a native window
 (WebKit on macOS, WebView2 on Windows, GTK/Qt on Linux). The data stays on the computer:
 
-    macOS    ~/Library/Application Support/DocPME
-    Windows  %APPDATA%\\DocPME
-    Linux    ~/.local/share/DocPME
+    macOS    ~/Library/Application Support/Sourcia
+    Windows  %APPDATA%\\Sourcia
+    Linux    ~/.local/share/Sourcia
 """
 
 import json
@@ -18,7 +18,8 @@ import threading
 import time
 from pathlib import Path
 
-APP_NAME = "DocPME"
+APP_NAME = "Sourcia"
+LEGACY_NAME = "DocPME"  # former name of the app
 
 
 def data_dir() -> Path:
@@ -28,7 +29,11 @@ def data_dir() -> Path:
         base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    return base / APP_NAME
+    folder = base / APP_NAME
+    legacy = base / LEGACY_NAME
+    if legacy.is_dir() and not folder.exists():
+        legacy.rename(folder)  # the app was called DocPME: keep the user's documents and history
+    return folder
 
 
 def system_language() -> str:
@@ -99,7 +104,7 @@ class Bridge:
 
 def command(window, name: str):
     """Native menu action: forwarded to the interface like a keyboard shortcut."""
-    js = f"window.dispatchEvent(new CustomEvent('docpme:command', {{ detail: {{ name: {json.dumps(name)} }} }}))"
+    js = f"window.dispatchEvent(new CustomEvent('sourcia:command', {{ detail: {{ name: {json.dumps(name)} }} }}))"
     return lambda: window.evaluate_js(js)
 
 
@@ -156,22 +161,22 @@ def save_geometry(folder: Path, window) -> None:
 
 def main() -> None:
     # A data folder can be imposed (automated tests, data on another drive).
-    folder = Path(os.environ["DOCPME_DATA_DIR"]) if os.environ.get("DOCPME_DATA_DIR") else data_dir()
+    folder = Path(os.environ["SOURCIA_DATA_DIR"]) if os.environ.get("SOURCIA_DATA_DIR") else data_dir()
     folder.mkdir(parents=True, exist_ok=True)
 
     # Packaged app without a console: logs go to a file.
     if sys.stdout is None or sys.stderr is None or getattr(sys, "frozen", False):
-        log = open(folder / "docpme.log", "a", buffering=1, encoding="utf-8")  # noqa: SIM115
+        log = open(folder / "sourcia.log", "a", buffering=1, encoding="utf-8")  # noqa: SIM115
         sys.stdout = sys.stderr = log
 
     if not getattr(sys, "frozen", False):
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
     # Random token at every launch (an imposed value is used by automated tests).
-    token = os.environ.get("DOCPME_DESKTOP_TOKEN") or secrets.token_urlsafe(32)
+    token = os.environ.get("SOURCIA_DESKTOP_TOKEN") or secrets.token_urlsafe(32)
     port = free_port()
-    os.environ.update(DOCPME_DESKTOP_TOKEN=token, DOCPME_DATA_DIR=str(folder))
-    os.environ.setdefault("DOCPME_LANGUAGE", system_language())  # until a language is chosen in Settings
+    os.environ.update(SOURCIA_DESKTOP_TOKEN=token, SOURCIA_DATA_DIR=str(folder))
+    os.environ.setdefault("SOURCIA_LANGUAGE", system_language())  # until a language is chosen in Settings
     import uvicorn
     import webview  # before chdir: pywebview resolves its paths from the current folder
 
@@ -179,16 +184,16 @@ def main() -> None:
     from app.main import app
 
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None, log_level="warning"))
-    threading.Thread(target=server.run, name="docpme-server", daemon=True).start()
+    threading.Thread(target=server.run, name="sourcia-server", daemon=True).start()
     for _ in range(300):
         if server.started:
             break
         time.sleep(0.05)
     else:
-        logging.getLogger("docpme").error("The server did not start")
+        logging.getLogger("sourcia").error("The server did not start")
         sys.exit(1)
 
-    print(f"DocPME started on http://127.0.0.1:{port} - data: {folder}", flush=True)
+    print(f"Sourcia started on http://127.0.0.1:{port} - data: {folder}", flush=True)
 
     bridge = Bridge()
     geometry = load_geometry(folder)

@@ -90,7 +90,7 @@ export function Logo({ company }) {
     <div className="flex items-center gap-2.5">
       <img src="/favicon.svg" alt="" className="size-7" />
       <div className="leading-tight">
-        <div className="text-sm font-semibold">DocPME</div>
+        <div className="text-sm font-semibold">Sourcia</div>
         {company && <div className="max-w-40 truncate text-xs text-zinc-500">{company}</div>}
       </div>
     </div>

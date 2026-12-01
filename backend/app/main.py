@@ -27,7 +27,7 @@ class JsonFormatter(logging.Formatter):
 _handler = logging.StreamHandler()
 _handler.setFormatter(JsonFormatter())
 logging.basicConfig(level=logging.INFO, handlers=[_handler])
-log = logging.getLogger("docpme")
+log = logging.getLogger("sourcia")
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -46,7 +46,7 @@ async def lifespan(_: FastAPI):
     worker.stop()
 
 
-app = FastAPI(title="DocPME", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Sourcia", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.middleware("http")
@@ -55,7 +55,7 @@ async def protect(request: Request, call_next):
     # and an interface-specific header on every change (against CSRF).
     if request.headers.get("host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
         return JSONResponse({"detail": t("request_refused")}, status_code=403)
-    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-requested-with") != "docpme":
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-requested-with") != "sourcia":
         return JSONResponse({"detail": t("request_refused")}, status_code=403)
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")

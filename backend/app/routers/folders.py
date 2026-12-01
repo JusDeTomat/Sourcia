@@ -71,7 +71,7 @@ def sync_now(db: Session = Depends(get_db)):
 
 @router.delete("/{folder_id}")
 def remove_folder(folder_id: int, db: Session = Depends(get_db)):
-    """Stops syncing the folder: its documents leave DocPME (the files themselves are untouched)."""
+    """Stops syncing the folder: its documents leave Sourcia (the files themselves are untouched)."""
     folder = db.get(Folder, folder_id)
     if not folder:
         raise HTTPException(404, t("folder_not_found"))

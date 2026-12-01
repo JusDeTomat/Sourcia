@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 backend/.venv/
+graphify-out/
 
 # Local data (database, encrypted files, keys)
 backend/data/
@@ -20,7 +21,6 @@ backend/static/
 
 # Desktop app
 desktop/.venv/
-desktop/assets/DocPME.icns
+desktop/assets/Sourcia.icns
 build/
 dist/
-.claude/

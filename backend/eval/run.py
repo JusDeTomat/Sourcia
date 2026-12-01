@@ -5,7 +5,7 @@
     cd backend && .venv/bin/python -m eval.run --holdout  # questions never used for tuning
     cd backend && .venv/bin/python -m eval.run --typos    # questions with spelling mistakes
 
-Runs in a throwaway data folder, in search mode (no LLM), so the numbers measure DocPME's own retrieval and
+Runs in a throwaway data folder, in search mode (no LLM), so the numbers measure Sourcia's own retrieval and
 extractive answers. Metrics:
 - doc@1 / doc@3: the expected document is the first / among the first three sources;
 - passage: one of the retrieved passages contains every expected string;
@@ -21,16 +21,16 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-DATA = Path(tempfile.mkdtemp(prefix="docpme-eval-"))
-os.environ.update(DOCPME_DATA_DIR=str(DATA), DOCPME_LANGUAGE=os.environ.get("EVAL_LANGUAGE", "en"))
+DATA = Path(tempfile.mkdtemp(prefix="sourcia-eval-"))
+os.environ.update(SOURCIA_DATA_DIR=str(DATA), SOURCIA_LANGUAGE=os.environ.get("EVAL_LANGUAGE", "en"))
 # By default the bench measures search mode. To measure a real AI service, set for example
 # EVAL_LLM_BASE_URL=http://localhost:11434/v1 EVAL_LLM_MODEL=qwen2.5:7b EVAL_EMBEDDING_MODEL=bge-m3
 # (EVAL_LLM_MODEL empty = embeddings only, answers stay extractive).
 os.environ.update(
-    DOCPME_LLM_BASE_URL=os.environ.get("EVAL_LLM_BASE_URL", ""),
-    DOCPME_LLM_MODEL=os.environ.get("EVAL_LLM_MODEL", ""),
-    DOCPME_EMBEDDING_MODEL=os.environ.get("EVAL_EMBEDDING_MODEL", ""),
-    DOCPME_LLM_API_KEY=os.environ.get("EVAL_LLM_API_KEY", ""),
+    SOURCIA_LLM_BASE_URL=os.environ.get("EVAL_LLM_BASE_URL", ""),
+    SOURCIA_LLM_MODEL=os.environ.get("EVAL_LLM_MODEL", ""),
+    SOURCIA_EMBEDDING_MODEL=os.environ.get("EVAL_EMBEDDING_MODEL", ""),
+    SOURCIA_LLM_API_KEY=os.environ.get("EVAL_LLM_API_KEY", ""),
 )
 
 from app import rag, sync  # noqa: E402

@@ -1,10 +1,10 @@
 /** Light / Dark / System theme, remembered on the computer. */
-const KEY = 'docpme-theme'
+const KEY = 'sourcia-theme'
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 
 export function getTheme() {
   try {
-    return localStorage.getItem(KEY) || 'system'
+    return localStorage.getItem(KEY) || localStorage.getItem('docpme-theme') || 'system' // former app name
   } catch {
     return 'system'
   }

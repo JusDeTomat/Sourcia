@@ -18,7 +18,7 @@ from ..search import index
 from .chunk import chunk
 from .extract import ExtractionError, extract
 
-log = logging.getLogger("docpme.worker")
+log = logging.getLogger("sourcia.worker")
 _wake = threading.Event()
 _stop = threading.Event()
 _thread: threading.Thread | None = None
@@ -158,7 +158,7 @@ def start() -> None:
         db.query(Document).filter_by(status="processing").update({"status": "pending"})
         db.commit()
     _stop.clear()
-    _thread = threading.Thread(target=_loop, name="docpme-indexer", daemon=True)
+    _thread = threading.Thread(target=_loop, name="sourcia-indexer", daemon=True)
     _thread.start()
 
 

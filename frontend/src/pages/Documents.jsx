@@ -190,8 +190,8 @@ export default function DocumentsPage() {
       else if (action === 'import') importFiles()
     }
     consume()
-    window.addEventListener('docpme:documents-action', consume)
-    return () => window.removeEventListener('docpme:documents-action', consume)
+    window.addEventListener('sourcia:documents-action', consume)
+    return () => window.removeEventListener('sourcia:documents-action', consume)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

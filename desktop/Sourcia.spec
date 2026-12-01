@@ -9,14 +9,14 @@ ROOT = Path(SPECPATH).parent
 ASSETS = ROOT / "desktop" / "assets"
 
 if sys.platform == "darwin":
-    icon = str(ASSETS / "DocPME.icns")
+    icon = str(ASSETS / "Sourcia.icns")
 elif sys.platform == "win32":
     icon = str(ASSETS / "icon.png")  # converted to .ico by PyInstaller (needs Pillow)
 else:
     icon = None
 
 a = Analysis(
-    [str(ROOT / "desktop" / "docpme_desktop.py")],
+    [str(ROOT / "desktop" / "sourcia_desktop.py")],
     pathex=[str(ROOT / "backend")],
     datas=[(str(ROOT / "backend" / "static"), "static")],
     hiddenimports=collect_submodules("app") + collect_submodules("uvicorn") + ["pymupdf"],
@@ -28,20 +28,20 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="DocPME",
+    name="Sourcia",
     console=False,
     icon=icon,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="DocPME")
+coll = COLLECT(exe, a.binaries, a.datas, name="Sourcia")
 
 if sys.platform == "darwin":
     app = BUNDLE(
         coll,
-        name="DocPME.app",
+        name="Sourcia.app",
         icon=icon,
-        bundle_identifier="fr.docpme.desktop",
+        bundle_identifier="fr.sourcia.desktop",
         info_plist={
-            "CFBundleDisplayName": "DocPME",
+            "CFBundleDisplayName": "Sourcia",
             "CFBundleShortVersionString": "0.2.0",
             "NSHighResolutionCapable": True,
             "LSApplicationCategoryType": "public.app-category.productivity",

@@ -12,7 +12,7 @@ from .config import get_settings
 from .i18n import t
 from .models import AuditLog
 
-COOKIE_NAME = "docpme_session"
+COOKIE_NAME = "sourcia_session"
 SESSION_ID = secrets.token_urlsafe(32)  # valid while the app is running
 _fernet = Fernet(get_settings().encryption_key.encode())
 

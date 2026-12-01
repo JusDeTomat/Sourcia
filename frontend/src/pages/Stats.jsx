@@ -63,7 +63,7 @@ export default function StatsPage() {
         </select>
         <ExportLink
           href={`/api/stats/export/questions.csv?days=${days}`}
-          filename="docpme-questions.csv"
+          filename="sourcia-questions.csv"
           className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3.5 py-2 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
         >
           <Download className="size-4" /> {t('stats.export_csv')}
@@ -88,7 +88,7 @@ export default function StatsPage() {
                 <h2 className="text-sm font-medium">{t('stats.unanswered')}</h2>
                 <ExportLink
                   href={`/api/stats/export/unanswered.csv?days=${days}`}
-                  filename="docpme-unanswered-questions.csv"
+                  filename="sourcia-unanswered-questions.csv"
                   className="inline-flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-100"
                 >
                   <Download className="size-3.5" /> CSV

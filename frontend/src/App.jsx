@@ -86,7 +86,7 @@ function Root() {
         else if (name === 'open-conversation') navigate(`/c/${detail.id}`)
         else if (name === 'add-folder' || name === 'import') {
           pending.documentsAction = name
-          if (window.location.hash === '#/documents') window.dispatchEvent(new Event('docpme:documents-action'))
+          if (window.location.hash === '#/documents') window.dispatchEvent(new Event('sourcia:documents-action'))
           else navigate('/documents')
         }
       }),

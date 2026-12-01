@@ -99,7 +99,7 @@ def export_questions(days: int = 90, db: Session = Depends(get_db)):
             ", ".join(sorted({c["document"] for c in a.citations or []})),
             a.latency_ms or "",
         ])
-    return _csv(rows, "docpme-questions.csv")
+    return _csv(rows, "sourcia-questions.csv")
 
 
 @router.get("/export/unanswered.csv")
@@ -114,4 +114,4 @@ def export_unanswered(days: int = 90, db: Session = Depends(get_db)):
                 t("reason_no_answer") if a.answered is False else t("reason_not_useful"),
                 a.rating_comment or "",
             ])
-    return _csv(rows, "docpme-unanswered-questions.csv")
+    return _csv(rows, "sourcia-unanswered-questions.csv")

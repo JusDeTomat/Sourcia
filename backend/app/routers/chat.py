@@ -16,7 +16,7 @@ from ..security import require_session
 from .search import Scope, allowed_documents
 
 router = APIRouter(prefix="/api", tags=["chat"], dependencies=[Depends(require_session)])
-log = logging.getLogger("docpme.chat")
+log = logging.getLogger("sourcia.chat")
 
 
 def message_out(m: Message) -> dict:

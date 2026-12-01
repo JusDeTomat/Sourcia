@@ -19,7 +19,7 @@ from .ingest.files import walk
 from .models import Document, Folder, now
 from .search import index
 
-log = logging.getLogger("docpme.sync")
+log = logging.getLogger("sourcia.sync")
 _wake = threading.Event()
 _stop = threading.Event()
 _lock = threading.Lock()
@@ -127,7 +127,7 @@ def _loop() -> None:
 
 def start() -> None:
     _stop.clear()
-    threading.Thread(target=_loop, name="docpme-sync", daemon=True).start()
+    threading.Thread(target=_loop, name="sourcia-sync", daemon=True).start()
 
 
 def stop() -> None:

@@ -1,6 +1,6 @@
-"""Configuration, read from environment variables (DOCPME_ prefix).
+"""Configuration, read from environment variables (SOURCIA_ prefix).
 
-The launcher (desktop/docpme_desktop.py) sets the data folder and the launch token;
+The launcher (desktop/sourcia_desktop.py) sets the data folder and the launch token;
 everything else is edited on the Settings page (see routers/settings.py).
 """
 
@@ -12,7 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="DOCPME_", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="SOURCIA_", extra="ignore")
 
     data_dir: Path = Path("./data")
     desktop_token: str = ""  # token that opens the window, generated at every launch
@@ -47,12 +47,22 @@ class Settings(BaseSettings):
 
     @property
     def db_path(self) -> Path:
-        return self.data_dir / "docpme.db"
+        return self.data_dir / "sourcia.db"
+
+
+def _migrate_legacy_files(data_dir: Path) -> None:
+    """The app was called DocPME: rename its database and log so existing data is kept."""
+    for old, new in (("docpme.db", "sourcia.db"), ("docpme.db-wal", "sourcia.db-wal"), ("docpme.db-shm", "sourcia.db-shm"),
+                     ("docpme.log", "sourcia.log")):
+        if (data_dir / old).exists() and not (data_dir / new).exists():
+            (data_dir / old).rename(data_dir / new)
 
 
 @lru_cache
 def get_settings() -> Settings:
     s = Settings()
+    s.data_dir.mkdir(parents=True, exist_ok=True)
+    _migrate_legacy_files(s.data_dir)
     s.files_dir.mkdir(parents=True, exist_ok=True)
     if not s.encryption_key:
         key_file = s.data_dir / ".encryption_key"

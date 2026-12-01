@@ -50,7 +50,7 @@ def test_synced_folder_lifecycle(admin, tmp_path):
     res = _ask(admin, "How much of the health insurance premium is covered?")
     assert "75 %" in res["text"] and "60 %" not in res["text"]
 
-    # A synced document cannot be deleted from DocPME
+    # A synced document cannot be deleted from Sourcia
     doc_id = _docs(admin, folder["id"])["vouchers.md"]["id"]
     assert admin.delete(f"/api/documents/{doc_id}", headers=H).status_code == 400
 

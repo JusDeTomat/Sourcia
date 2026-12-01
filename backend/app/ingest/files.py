@@ -1,4 +1,4 @@
-"""Which files of a folder DocPME reads: supported formats, minus noise and secrets.
+"""Which files of a folder Sourcia reads: supported formats, minus noise and secrets.
 
 Used by synced folders and by imports, so both see the same files.
 """
@@ -40,7 +40,7 @@ def is_excluded(name: str) -> bool:
 
 
 def is_supported(name: str) -> bool:
-    """A file DocPME reads: supported format and not excluded."""
+    """A file Sourcia reads: supported format and not excluded."""
     lower = name.lower()
     return not is_excluded(name) and "." in lower and lower.rsplit(".", 1)[1] in SUPPORTED
 

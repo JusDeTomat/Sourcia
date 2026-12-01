@@ -13,7 +13,7 @@ import numpy as np
 
 from .config import get_settings
 
-log = logging.getLogger("docpme.llm")
+log = logging.getLogger("sourcia.llm")
 
 
 class LLMError(Exception):

@@ -1,12 +1,12 @@
-# DocPME
+# Sourcia
 
 **English** · [Français](README.fr.md)
 
-DocPME is a desktop app that answers employees' questions from a company's internal documents, and always
+Sourcia is a desktop app that answers employees' questions from a company's internal documents, and always
 cites its sources. Everything stays on the computer: documents, index and history.
 
 - **Verifiable**: every answer cites its passages; one click shows the passage highlighted in the document.
-- **Honest**: when the information is not in the documents, DocPME says so instead of making something up.
+- **Honest**: when the information is not in the documents, Sourcia says so instead of making something up.
 - **Private**: nothing leaves the computer, except the passages sent to the AI service you chose (European or
   local), and nothing at all in search mode.
 
@@ -64,7 +64,7 @@ On Windows and Linux, use `Ctrl` instead of `⌘`.
 
 In **Settings**, choose:
 
-- **None — search mode**: DocPME shows the relevant passages, nothing leaves the computer.
+- **None — search mode**: Sourcia shows the relevant passages, nothing leaves the computer.
 - **Mistral AI** (France) or **Scaleway** (Paris): paste an API key, stored encrypted.
 - **Ollama**: a model running on the computer (`ollama pull qwen2.5:7b` and `ollama pull bge-m3`).
 - **Another OpenAI-compatible service**.
@@ -77,21 +77,21 @@ to keyword search; changing it reindexes the documents.
 Requirements: Python 3.12 and Node 20 (or `uv`).
 
 ```bash
-./desktop/build.sh            # macOS → dist/DocPME.app, Linux → dist/DocPME/
+./desktop/build.sh            # macOS → dist/Sourcia.app, Linux → dist/Sourcia/
 ```
 
-On Windows: `powershell desktop\build.ps1` → `dist\DocPME\DocPME.exe`. Each system builds its own version.
+On Windows: `powershell desktop\build.ps1` → `dist\Sourcia\Sourcia.exe`. Each system builds its own version.
 The app is not signed: on macOS, the first time, right-click the app → Open.
 
 Data location:
 
 | System | Folder |
 |---|---|
-| macOS | `~/Library/Application Support/DocPME` |
-| Windows | `%APPDATA%\DocPME` |
-| Linux | `~/.local/share/DocPME` |
+| macOS | `~/Library/Application Support/Sourcia` |
+| Windows | `%APPDATA%\Sourcia` |
+| Linux | `~/.local/share/Sourcia` |
 
-Settings → About → **Show the data folder** opens it. To back up DocPME, copy this folder (it holds the
+Settings → About → **Show the data folder** opens it. To back up Sourcia, copy this folder (it holds the
 encryption key of the imported copies).
 
 ## Development
@@ -99,7 +99,7 @@ encryption key of the imported copies).
 ```bash
 cd backend && python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cd ../frontend && npm install && npm run build      # interface built into backend/static
-cd .. && backend/.venv/bin/python desktop/docpme_desktop.py
+cd .. && backend/.venv/bin/python desktop/sourcia_desktop.py
 ```
 
 Tests: `cd backend && .venv/bin/python -m pytest`.
@@ -108,7 +108,7 @@ To work on the interface in a browser, start the server with a fixed token, open
 `http://127.0.0.1:8000/api/open?token=dev`, and run `npm run dev` in `frontend/` for hot reload:
 
 ```bash
-cd backend && DOCPME_DESKTOP_TOKEN=dev DOCPME_DATA_DIR=./data .venv/bin/uvicorn app.main:app --host 127.0.0.1
+cd backend && SOURCIA_DESKTOP_TOKEN=dev SOURCIA_DATA_DIR=./data .venv/bin/uvicorn app.main:app --host 127.0.0.1
 ```
 
 ### Answer quality
@@ -148,7 +148,7 @@ EVAL_LLM_BASE_URL=http://localhost:11434/v1 EVAL_LLM_MODEL=qwen2.5:7b EVAL_EMBED
 Your own test set (`question;expected` columns, keywords separated by `|`, or `REFUSAL`):
 
 ```bash
-cd backend && DOCPME_DATA_DIR=~/Library/Application\ Support/DocPME .venv/bin/python -m app.cli eval test-set.csv
+cd backend && SOURCIA_DATA_DIR=~/Library/Application\ Support/Sourcia .venv/bin/python -m app.cli eval test-set.csv
 ```
 
 Translations live in `frontend/src/i18n/` (interface) and `backend/app/i18n.py` (answers, AI prompts, errors,
@@ -157,7 +157,7 @@ native menu). English is the reference: add a key there first.
 ## Architecture
 
 ```
-desktop/docpme_desktop.py   launcher: local server + native window (pywebview), menu, file dialogs
+desktop/sourcia_desktop.py   launcher: local server + native window (pywebview), menu, file dialogs
 backend/app
 ├── main.py                 FastAPI app, protections (local host only, anti-CSRF header)
 ├── i18n.py                 user-facing text in English and French

@@ -58,7 +58,7 @@ def open_document(doc: Document) -> None:
     if doc.source_path and Path(doc.source_path).is_file():
         open_with_system(Path(doc.source_path))
         return
-    target = Path(tempfile.gettempdir()) / "docpme-opened" / str(doc.id) / doc.name
+    target = Path(tempfile.gettempdir()) / "sourcia-opened" / str(doc.id) / doc.name
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(read(doc))
     open_with_system(target)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the desktop app: dist/DocPME.app (macOS) or dist/DocPME/ (Linux).
+# Builds the desktop app: dist/Sourcia.app (macOS) or dist/Sourcia/ (Linux).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,20 +19,20 @@ fi
 
 if [ "$(uname)" = "Darwin" ]; then
   echo "→ Icon"
-  ICONSET=$(mktemp -d)/DocPME.iconset
+  ICONSET=$(mktemp -d)/Sourcia.iconset
   mkdir -p "$ICONSET"
   for s in 16 32 64 128 256 512; do
     sips -z $s $s desktop/assets/icon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
     sips -z $((s*2)) $((s*2)) desktop/assets/icon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
   done
-  iconutil -c icns "$ICONSET" -o desktop/assets/DocPME.icns
+  iconutil -c icns "$ICONSET" -o desktop/assets/Sourcia.icns
 fi
 
 echo "→ Packaging"
-"$PY" -m PyInstaller --noconfirm --clean --distpath dist --workpath build desktop/DocPME.spec
+"$PY" -m PyInstaller --noconfirm --clean --distpath dist --workpath build desktop/Sourcia.spec
 
 if [ "$(uname)" = "Darwin" ]; then
-  echo "✓ dist/DocPME.app"
+  echo "✓ dist/Sourcia.app"
 else
-  echo "✓ dist/DocPME/DocPME"
+  echo "✓ dist/Sourcia/Sourcia"
 fi

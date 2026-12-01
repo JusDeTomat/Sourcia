@@ -1,5 +1,5 @@
 /** Global commands: keyboard shortcuts, the ⌘K palette and the native app menu. */
-const EVENT = 'docpme:command'
+const EVENT = 'sourcia:command'
 
 export function runCommand(name, detail) {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: { name, ...detail } }))

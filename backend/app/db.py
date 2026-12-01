@@ -9,7 +9,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from .config import get_settings
 
 SCHEMA_VERSION = 2
-log = logging.getLogger("docpme.db")
+log = logging.getLogger("sourcia.db")
 
 
 class Base(DeclarativeBase):
@@ -50,7 +50,7 @@ def _archive_old_database() -> None:
     target = _settings.data_dir / f"previous-version-{datetime.now():%Y%m%d-%H%M%S}"
     target.mkdir()
     engine.dispose()
-    for name in ("docpme.db", "docpme.db-wal", "docpme.db-shm"):
+    for name in ("sourcia.db", "sourcia.db-wal", "sourcia.db-shm"):
         if (_settings.data_dir / name).exists():
             shutil.move(_settings.data_dir / name, target / name)
     shutil.move(_settings.files_dir, target / "files")

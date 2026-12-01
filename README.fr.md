@@ -1,13 +1,13 @@
-# DocPME
+# Sourcia
 
 [English](README.md) · **Français**
 
-DocPME est un logiciel de bureau qui répond aux questions des salariés d'une PME à partir des documents
+Sourcia est un logiciel de bureau qui répond aux questions des salariés d'une PME à partir des documents
 internes de l'entreprise, en citant toujours ses sources. Tout reste sur l'ordinateur : documents, index et
 historique.
 
 - **Vérifiable** : chaque réponse cite ses passages ; un clic montre le passage surligné dans le document.
-- **Honnête** : si l'information n'est pas dans les documents, DocPME le dit au lieu d'inventer.
+- **Honnête** : si l'information n'est pas dans les documents, Sourcia le dit au lieu d'inventer.
 - **Privé** : rien ne sort de l'ordinateur, sauf les passages envoyés au service d'IA choisi (européen ou
   local), et rien du tout en mode recherche.
 
@@ -62,7 +62,7 @@ Sous Windows et Linux, remplacez `⌘` par `Ctrl`.
 
 Dans **Réglages**, choisissez :
 
-- **Aucun — mode recherche** : DocPME affiche les passages pertinents, rien ne sort de l'ordinateur.
+- **Aucun — mode recherche** : Sourcia affiche les passages pertinents, rien ne sort de l'ordinateur.
 - **Mistral AI** (France) ou **Scaleway** (Paris) : clé API à coller, stockée chiffrée.
 - **Ollama** : modèle exécuté sur l'ordinateur (`ollama pull qwen2.5:7b` et `ollama pull bge-m3`).
 - **Autre service compatible OpenAI**.
@@ -75,21 +75,21 @@ par le sens à la recherche par mots-clés ; le changer relance l'indexation.
 Prérequis : Python 3.12 et Node 20 (ou `uv`).
 
 ```bash
-./desktop/build.sh            # macOS → dist/DocPME.app, Linux → dist/DocPME/
+./desktop/build.sh            # macOS → dist/Sourcia.app, Linux → dist/Sourcia/
 ```
 
-Sous Windows : `powershell desktop\build.ps1` → `dist\DocPME\DocPME.exe`. Chaque système construit sa propre
+Sous Windows : `powershell desktop\build.ps1` → `dist\Sourcia\Sourcia.exe`. Chaque système construit sa propre
 version. L'application n'est pas signée : au premier lancement sur macOS, faites clic droit → Ouvrir.
 
 Emplacement des données :
 
 | Système | Dossier |
 |---|---|
-| macOS | `~/Library/Application Support/DocPME` |
-| Windows | `%APPDATA%\DocPME` |
-| Linux | `~/.local/share/DocPME` |
+| macOS | `~/Library/Application Support/Sourcia` |
+| Windows | `%APPDATA%\Sourcia` |
+| Linux | `~/.local/share/Sourcia` |
 
-Réglages → À propos → **Afficher le dossier des données** l'ouvre directement. Pour sauvegarder DocPME,
+Réglages → À propos → **Afficher le dossier des données** l'ouvre directement. Pour sauvegarder Sourcia,
 copiez ce dossier (il contient la clé de chiffrement des copies importées).
 
 ## Qualité des réponses

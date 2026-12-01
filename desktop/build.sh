@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "→ Interface"
-(cd frontend && npm ci --no-audit --no-fund ${NPM_CACHE:+--cache "$NPM_CACHE"} && npm run build)
+frontend/deps.sh
+(cd frontend && npm run build)
 
 echo "→ Python environment"
 command -v uv >/dev/null || { echo "uv is required: https://docs.astral.sh/uv/getting-started/installation/"; exit 1; }

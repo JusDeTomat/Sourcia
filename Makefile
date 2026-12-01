@@ -18,9 +18,10 @@ help: ## List the available tasks
 
 install: ## Install the Python (uv) and Node dependencies
 	uv sync
-	cd $(FRONTEND) && npm install --no-audit --no-fund
+	./$(FRONTEND)/deps.sh
 
 frontend: ## Build the interface into backend/static
+	./$(FRONTEND)/deps.sh
 	cd $(FRONTEND) && npm run build
 
 dev: frontend ## Start the server with auto-reload, to work in a browser

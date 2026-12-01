@@ -96,20 +96,17 @@ encryption key of the imported copies).
 
 ## Development
 
-```bash
-cd backend && python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-cd ../frontend && npm install && npm run build      # interface built into backend/static
-cd .. && backend/.venv/bin/python desktop/sourcia_desktop.py
-```
-
-Tests: `cd backend && .venv/bin/python -m pytest`.
-
-To work on the interface in a browser, start the server with a fixed token, open
-`http://127.0.0.1:8000/api/open?token=dev`, and run `npm run dev` in `frontend/` for hot reload:
+Requirements: Python 3.12 (or `uv`), Node 20 and `make`. Run `make` to list every task.
 
 ```bash
-cd backend && SOURCIA_DESKTOP_TOKEN=dev SOURCIA_DATA_DIR=./data .venv/bin/uvicorn app.main:app --host 127.0.0.1
+make install       # Python and Node dependencies
+make run           # the desktop app from the sources
+make dev           # the server with auto-reload, for a browser at http://127.0.0.1:8000/api/open?token=dev
+make test          # test suite, including the answer quality guard
+make build         # the app to distribute (dist/Sourcia.app on macOS)
 ```
+
+For hot reload of the interface, run `make dev` and `npm run dev` in `frontend/` side by side.
 
 ### Answer quality
 
@@ -117,10 +114,9 @@ cd backend && SOURCIA_DESKTOP_TOKEN=dev SOURCIA_DATA_DIR=./data .venv/bin/uvicor
 format) and question sets with the expected answers, including questions whose answer is in no document:
 
 ```bash
-cd backend
-.venv/bin/python -m eval.run -v         # 72 tuning questions, with every failure
-.venv/bin/python -m eval.run --holdout  # 33 questions never used for tuning
-.venv/bin/python -m eval.run --typos    # questions with spelling mistakes
+make eval          # 72 tuning questions, with every failure
+make eval-holdout  # 33 questions never used for tuning
+make eval-typos    # questions with spelling mistakes
 ```
 
 Scores in search mode (no LLM), "correct answer or correct refusal":
@@ -141,9 +137,11 @@ With a local AI (Ollama, `qwen2.5:7b` for answers and `bge-m3` for embeddings, o
 measure a service yourself:
 
 ```bash
-EVAL_LLM_BASE_URL=http://localhost:11434/v1 EVAL_LLM_MODEL=qwen2.5:7b EVAL_EMBEDDING_MODEL=bge-m3 \
-  .venv/bin/python -m eval.run --holdout
+make eval-ai                                   # Ollama qwen2.5:7b + bge-m3 by default
+make eval-ai AI_URL=https://api.mistral.ai/v1 AI_MODEL=mistral-small-latest AI_EMBED=mistral-embed
 ```
+
+(`EVAL_LLM_API_KEY` must hold the key for a hosted service.)
 
 Your own test set (`question;expected` columns, keywords separated by `|`, or `REFUSAL`):
 

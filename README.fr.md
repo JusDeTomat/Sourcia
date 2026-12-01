@@ -105,6 +105,16 @@ sujet refusées, environ 3 secondes par réponse. Détails dans la section
 
 ## Développement
 
-Le code, les commentaires et les messages de commit sont en anglais ; voir la section
-[Development](README.md#development) du README anglais. Les traductions françaises se trouvent dans
-`frontend/src/i18n/fr.js` (interface) et `backend/app/i18n.py` (réponses, consignes de l'IA, erreurs, menu natif).
+Le code, les commentaires et les messages de commit sont en anglais. Les tâches courantes passent par `make`
+(lancez `make` pour les lister) :
+
+```bash
+make install       # dépendances Python et Node
+make run           # le logiciel depuis les sources
+make test          # tests, dont le contrôle de qualité des réponses
+make build         # l'application à distribuer (dist/Sourcia.app sur macOS)
+```
+
+Détails dans la section [Development](README.md#development) du README anglais. Les traductions françaises se
+trouvent dans `frontend/src/i18n/fr.js` (interface) et `backend/app/i18n.py` (réponses, consignes de l'IA,
+erreurs, menu natif).

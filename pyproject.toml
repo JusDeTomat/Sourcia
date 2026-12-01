@@ -13,6 +13,7 @@ dependencies = [
     "openpyxl>=3.1.5",
     "pydantic-settings>=2.16.3",
     "pymupdf>=2.2",
+    "pyobjc-framework-vision>=11 ; sys_platform == 'darwin'",
     "python-docx>=1.2.0",
     "python-multipart>=0.0.34",
     "sqlalchemy>=2.1.9",

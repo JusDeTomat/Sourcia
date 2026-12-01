@@ -115,12 +115,12 @@ def test_full_flow(admin):
         ("files", ("returns.pdf", pdf, "application/pdf")),
         ("files", ("leave.docx", _docx(), "application/octet-stream")),
         ("files", ("catalogue.xlsx", _xlsx(), "application/octet-stream")),
-        ("files", ("photo.png", b"x", "image/png")),
+        ("files", ("song.mp3", b"x", "audio/mpeg")),
     ]
-    paths = ["Quality/returns.pdf", "HR/leave.docx", "catalogue.xlsx", "photo.png"]
+    paths = ["Quality/returns.pdf", "HR/leave.docx", "catalogue.xlsx", "song.mp3"]
     r = c.post("/api/documents/upload", files=files, data={"paths": paths}, headers=H)
     assert r.status_code == 200, r.text
-    assert len(r.json()["created"]) == 3 and r.json()["skipped"] == ["photo.png"]
+    assert len(r.json()["created"]) == 3 and r.json()["skipped"] == ["song.mp3"]
     docs = _wait_ready(c, 3)
     assert all(d["status"] == "ready" for d in docs), docs
     assert {d["path"] for d in docs} == {"Quality/returns.pdf", "HR/leave.docx", "catalogue.xlsx"}

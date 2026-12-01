@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 from xml.etree import ElementTree
 
 from ..i18n import t
+from . import ocr
 
 DOCUMENTS = {"pdf", "docx", "xlsx", "pptx", "odt", "ods", "rtf", "txt", "md", "csv", "tsv", "html", "htm"}
 # Source code and configuration, read as plain text.
@@ -62,7 +63,9 @@ CODE = {
     "ex",
     "exs",
 }
-SUPPORTED = DOCUMENTS | CODE
+# Images: scans, photos of documents, screenshots, read by OCR.
+IMAGES = {"png", "jpg", "jpeg", "tif", "tiff", "heic", "webp", "bmp"}
+SUPPORTED = DOCUMENTS | CODE | IMAGES
 
 
 class ExtractionError(Exception):
@@ -104,6 +107,8 @@ def extract(data: bytes, extension: str) -> tuple[list[Block], int]:
             return _rtf(data), 0
         if ext in CODE:
             return _code(data), 0
+        if ext in IMAGES:
+            return _image(data, ext), 0
     except ExtractionError:
         raise
     except Exception as exc:
@@ -133,11 +138,23 @@ def _pdf(data: bytes) -> tuple[list[Block], int]:
             raise ExtractionError(t("pdf_password"))
         pages = doc.page_count
         for i, page in enumerate(doc, start=1):
-            for para in _paragraphs(page.get_text("text", sort=True)):
-                blocks.append(Block(para, page=i))
+            paragraphs = _paragraphs(page.get_text("text", sort=True))
+            # A scanned page has no text layer (or just a page number): read it by OCR.
+            if sum(len(p) for p in paragraphs) < 30 and page.get_images() and ocr.engine():
+                paragraphs = [p for text in ocr.pdf_page(page) for p in _paragraphs(text)] or paragraphs
+            blocks += [Block(para, page=i) for para in paragraphs]
     if not blocks:
-        raise ExtractionError(t("pdf_no_text"))
+        raise ExtractionError(t("pdf_no_text" if ocr.engine() else "pdf_no_text_no_ocr"))
     return blocks, pages
+
+
+def _image(data: bytes, ext: str) -> list[Block]:
+    if not ocr.engine():
+        raise ExtractionError(t("ocr_unavailable"))
+    blocks = [Block(p) for text in ocr.image(data, ext) for p in _paragraphs(text)]
+    if not blocks:
+        raise ExtractionError(t("image_no_text"))
+    return blocks
 
 
 def _docx(data: bytes) -> list[Block]:

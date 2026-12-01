@@ -28,12 +28,12 @@ def test_import_folder(admin, tmp_path):
     (folder / "subfolder").mkdir(parents=True)
     (folder / "welcome.md").write_text("# Welcome\n\nPick up your access badge at reception on your first day.")
     (folder / "subfolder" / "note.txt").write_text("Visitor parking is on level -1.")
-    (folder / "image.png").write_bytes(b"x")
+    (folder / "video.mp4").write_bytes(b"x")
     (folder / ".cache").write_text("hidden")
     r = admin.post("/api/documents/import", json={"paths": [str(folder)]}, headers=H)
     assert r.status_code == 200, r.text
     assert sorted(r.json()["created"]) == ["note.txt", "welcome.md"]
-    assert r.json()["skipped"] == ["image.png"]
+    assert r.json()["skipped"] == ["video.mp4"]
     for _ in range(50):
         docs = {d["path"]: d for d in admin.get("/api/documents").json()["documents"]}
         if all(

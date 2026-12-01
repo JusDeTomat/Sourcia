@@ -38,6 +38,29 @@ def reindex_if_outdated() -> None:
         if count:
             log.info("Index format changed: reindexing %d documents", count)
     marker.write_text(str(INDEX_VERSION))
+    _retry_with_ocr()
+
+
+def _retry_with_ocr() -> None:
+    """Scans and images that could not be read get another chance once text recognition is available."""
+    from .extract import IMAGES
+    from .ocr import engine
+
+    marker = get_settings().data_dir / "ocr_engine"
+    current = engine() or ""
+    if (marker.read_text().strip() if marker.exists() else "") == current:
+        return
+    if current:
+        with SessionLocal() as db:
+            count = (
+                db.query(Document)
+                .filter(Document.status == "error", Document.extension.in_(["pdf", *IMAGES]))
+                .update({"status": "pending", "error": None}, synchronize_session=False)
+            )
+            db.commit()
+        if count:
+            log.info("Text recognition available (%s): reading %d documents again", current, count)
+    marker.write_text(current)
 
 
 def notify() -> None:

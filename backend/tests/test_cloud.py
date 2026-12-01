@@ -40,7 +40,7 @@ def test_icloud_online_only_files(admin, tmp_path, monkeypatch):
     root.mkdir()
     (root / "rules.txt").write_text("Meeting rooms are booked in the calendar.")
     (root / ".offer.pdf.icloud").write_bytes(b"placeholder")  # online only, supported format
-    (root / ".photo.jpg.icloud").write_bytes(b"placeholder")  # online only, unsupported format
+    (root / ".clip.mov.icloud").write_bytes(b"placeholder")  # online only, unsupported format
     from .conftest import wait_scanned
 
     f = wait_scanned(admin, admin.post("/api/folders", json={"path": str(root)}, headers=H).json()["id"])

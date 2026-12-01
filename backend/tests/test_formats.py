@@ -68,7 +68,7 @@ def test_walk_goes_deep_and_skips_noise_and_secrets(tmp_path):
         "credentials.json",
         "server.pem",
         "~$draft.docx",
-        "image.png",
+        "video.mp4",
     ):
         (tmp_path / name).write_text("x")
     found = sorted(str(rel) for _, rel in walk(tmp_path, 10**6))

@@ -19,7 +19,10 @@ a = Analysis(
     [str(ROOT / "desktop" / "sourcia_desktop.py")],
     pathex=[str(ROOT / "backend")],
     datas=[(str(ROOT / "backend" / "static"), "static")],
-    hiddenimports=collect_submodules("app") + collect_submodules("uvicorn") + ["pymupdf"],
+    hiddenimports=collect_submodules("app")
+    + collect_submodules("uvicorn")
+    + ["pymupdf"]
+    + (["Vision", "objc", "Foundation"] if sys.platform == "darwin" else []),  # text recognition (OCR)
     excludes=["tkinter", "pytest", "psycopg", "psycopg_binary"],
 )
 pyz = PYZ(a.pure)

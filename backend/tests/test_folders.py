@@ -24,7 +24,7 @@ def test_synced_folder_lifecycle(admin, tmp_path):
     (root / "HR").mkdir(parents=True)
     (root / "HR" / "insurance.txt").write_text("The company health insurance covers 60 % of the premium.")
     (root / "~$draft.docx").write_bytes(b"x")  # Office temporary file: ignored
-    (root / "photo.jpg").write_bytes(b"x")
+    (root / "clip.mov").write_bytes(b"x")
 
     r = admin.post("/api/folders", json={"path": str(root)}, headers=H)
     assert r.status_code == 200, r.text

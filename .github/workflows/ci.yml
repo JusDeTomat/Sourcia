@@ -17,8 +17,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.13.6"
-      - name: rclone (cloud folder tests)
-        run: sudo apt-get update -q && sudo apt-get install -y -q rclone
+      - name: rclone and Tesseract (cloud folder and OCR tests)
+        run: sudo apt-get update -q && sudo apt-get install -y -q rclone tesseract-ocr tesseract-ocr-eng
       - run: uv sync --frozen --no-group desktop
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -52,3 +52,4 @@ jobs:
           for i in $(seq 30); do curl -fs http://127.0.0.1:8000/api/health && break; sleep 1; done
           docker logs sourcia | grep "api/open?token="
           docker exec sourcia rclone version
+          docker exec sourcia python -c "from app.ingest import ocr; assert ocr.engine() == 'tesseract'"

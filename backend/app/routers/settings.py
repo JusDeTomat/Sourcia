@@ -127,6 +127,21 @@ async def test_connection():
             return HTTPException(400, t("model_missing_ollama" if local else "model_missing", model=model))
         return None
 
+    def failed(response: httpx.Response, model: str) -> HTTPException | None:
+        """A local model that exists but does not start (incompatible file, not enough memory…)."""
+        if not local or response.status_code < 500:
+            return None
+        try:
+            detail = response.json()["error"]
+            detail = detail.get("message", "") if isinstance(detail, dict) else str(detail)
+        except (ValueError, KeyError, TypeError):
+            detail = response.text
+        # Ollama repeats the loader's log: its first useful line is enough.
+        lines = [line.strip() for line in detail.splitlines() if line.strip()]
+        detail = next((line for line in lines if "error loading model" in line), lines[0] if lines else "")
+        detail = detail.removeprefix("error loading model:").strip().rstrip(".")[:200]
+        return HTTPException(400, t("model_load_failed", model=model, detail=detail or response.status_code))
+
     try:
         # A local model may take a while to load the first time: use the LLM timeout.
         async with httpx.AsyncClient(timeout=s.llm_timeout) as client:
@@ -137,7 +152,7 @@ async def test_connection():
             )
             if r.status_code in (401, 403):
                 raise HTTPException(400, t("key_rejected"))
-            if err := missing(r, s.llm_model):
+            if err := missing(r, s.llm_model) or failed(r, s.llm_model):
                 raise err
             if r.status_code >= 400:
                 raise HTTPException(400, t("service_error", code=r.status_code))
@@ -145,7 +160,7 @@ async def test_connection():
                 e = await client.post(
                     f"{s.llm_base_url}/embeddings", headers=headers, json={"model": s.embedding_model, "input": ["test"]}
                 )
-                if err := missing(e, s.embedding_model):
+                if err := missing(e, s.embedding_model) or failed(e, s.embedding_model):
                     raise err
                 if e.status_code >= 400:
                     raise HTTPException(400, t("embedding_rejected", code=e.status_code))

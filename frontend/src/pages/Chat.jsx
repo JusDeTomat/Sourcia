@@ -118,7 +118,7 @@ function Actions({ message, onRated }) {
   )
 }
 
-function AssistantMessage({ message, onRated }) {
+function AssistantMessage({ message, onRated, onAsk }) {
   const preview = usePreview()
   const [active, setActive] = useState(null)
   const sources = message.pending ? message.sources : message.citations
@@ -145,7 +145,7 @@ function AssistantMessage({ message, onRated }) {
           </p>
         ) : (
           <div className={message.pending ? 'caret' : undefined}>
-            <Markdown text={message.content} onCite={cite} />
+            <Markdown text={message.content} onCite={cite} onAsk={message.pending ? undefined : onAsk} />
           </div>
         )}
         {message.error && <p className="mt-2 text-sm text-red-700">{message.error}</p>}
@@ -400,6 +400,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
               <AssistantMessage
                 key={i}
                 message={m}
+                onAsk={(q) => !streaming && send(q)}
                 onRated={(updated) => setMessages((ms) => ms.map((x) => (x.id === updated.id ? { ...x, ...updated, sources: x.sources } : x)))}
               />
             ),

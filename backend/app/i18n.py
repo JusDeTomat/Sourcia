@@ -13,6 +13,35 @@ MESSAGES: dict[str, dict[str, str]] = {
         # Answers
         "not_found": "I couldn't find this information in your documents.",
         "not_found_scope": "I couldn't find this information in the selected documents.",
+        # Conversation outside the documents (smalltalk.py). "→ " lines are clickable suggestions.
+        "smalltalk_hello": "Hello! I'm Sourcia, the document assistant of {company}.",
+        "smalltalk_library_one": "I know {count} document.",
+        "smalltalk_library_other": "I know {count} documents.",
+        "smalltalk_folders_one": "They come from the folder {folders}.",
+        "smalltalk_folders_other": "They come from the folders {folders}.",
+        "and": "and",
+        "quote": "“{text}”",
+        "smalltalk_more_coming_one": "{count} more is being read.",
+        "smalltalk_more_coming_other": "{count} more are being read.",
+        "smalltalk_try": "Ask me a question in your own words, for example:",
+        "smalltalk_overview_try": "Ask me about any of them, for example:",
+        "smalltalk_example": "What does “{title}” say?",
+        "smalltalk_default_example": "What is the return procedure?",
+        "smalltalk_capabilities": "I answer the questions of {company}'s team from your own documents:",
+        "smalltalk_can_answer": "**questions in plain language** (procedures, prices, deadlines, rules, contacts…);",
+        "smalltalk_can_cite": "**with the sources**: click a number to see the passage in the document;",
+        "smalltalk_can_follow_up": "**follow-up questions** (“and for range Y?”) in the same conversation;",
+        "smalltalk_can_scope": "**on chosen folders or documents** (the button under the question box).",
+        "smalltalk_mode_ai": "A local AI writes the answers.",
+        "smalltalk_mode_search": "Without AI, I show the most relevant passages (an AI can be set in Settings).",
+        "smalltalk_empty": "I have no document yet: add a folder or files on the Documents page, and I'll answer from them.",
+        "smalltalk_indexing_one": "I'm reading your first document: ask me again in a moment.",
+        "smalltalk_indexing_other": "I'm reading your {count} documents: ask me again in a moment.",
+        "smalltalk_thanks": "You're welcome! Ask me anything else about your documents.",
+        "smalltalk_bye": "Goodbye, and see you soon!",
+        "smalltalk_what_can_you_do": "What can you do?",
+        "not_found_rephrase": "Try other words, the ones your documents use (a product reference, the name of a procedure…), or ask for a whole document.",
+        "not_found_near": "Documents that may deal with it: {documents}.",
         "extractive_intro": "Here is what I found in your documents:",
         "service_unavailable": "The answer service is temporarily unavailable. Please try again in a moment.",
         "system_prompt": (
@@ -123,6 +152,34 @@ MESSAGES: dict[str, dict[str, str]] = {
     "fr": {
         "not_found": "Je n'ai pas trouvé cette information dans vos documents.",
         "not_found_scope": "Je n'ai pas trouvé cette information dans les documents sélectionnés.",
+        "smalltalk_hello": "Bonjour ! Je suis Sourcia, l'assistant documentaire de {company}.",
+        "smalltalk_library_one": "Je connais {count} document.",
+        "smalltalk_library_other": "Je connais {count} documents.",
+        "smalltalk_folders_one": "Ils viennent du dossier {folders}.",
+        "smalltalk_folders_other": "Ils viennent des dossiers {folders}.",
+        "and": "et",
+        "quote": "« {text} »",
+        "smalltalk_more_coming_one": "{count} autre est en cours de lecture.",
+        "smalltalk_more_coming_other": "{count} autres sont en cours de lecture.",
+        "smalltalk_try": "Posez-moi une question avec vos mots, par exemple :",
+        "smalltalk_overview_try": "Interrogez-moi sur n'importe lequel, par exemple :",
+        "smalltalk_example": "Que dit « {title} » ?",
+        "smalltalk_default_example": "Quelle est la procédure de retour ?",
+        "smalltalk_capabilities": "Je réponds aux questions de l'équipe de {company} à partir de vos propres documents :",
+        "smalltalk_can_answer": "**des questions en langage courant** (procédures, tarifs, délais, règles, contacts…) ;",
+        "smalltalk_can_cite": "**avec les sources** : cliquez sur un numéro pour voir le passage dans le document ;",
+        "smalltalk_can_follow_up": "**des questions de suivi** (« et pour la gamme Y ? ») dans la même conversation ;",
+        "smalltalk_can_scope": "**sur des dossiers ou documents choisis** (le bouton sous la zone de question).",
+        "smalltalk_mode_ai": "Une IA locale rédige les réponses.",
+        "smalltalk_mode_search": "Sans IA, j'affiche les passages les plus pertinents (une IA se règle dans les Réglages).",
+        "smalltalk_empty": "Je n'ai encore aucun document : ajoutez un dossier ou des fichiers dans la page Documents, et je répondrai à partir d'eux.",
+        "smalltalk_indexing_one": "Je lis votre premier document : redemandez-moi dans un instant.",
+        "smalltalk_indexing_other": "Je lis vos {count} documents : redemandez-moi dans un instant.",
+        "smalltalk_thanks": "Avec plaisir ! Posez-moi une autre question sur vos documents quand vous voulez.",
+        "smalltalk_bye": "Au revoir, et à bientôt !",
+        "smalltalk_what_can_you_do": "Que peux-tu faire ?",
+        "not_found_rephrase": "Essayez d'autres mots, ceux de vos documents (une référence produit, le nom d'une procédure…), ou demandez un document entier.",
+        "not_found_near": "Documents qui en parlent peut-être : {documents}.",
         "extractive_intro": "Voici ce que j'ai trouvé dans vos documents :",
         "service_unavailable": "Le service de réponse est momentanément indisponible. Réessayez dans un instant.",
         "system_prompt": (
@@ -233,6 +290,11 @@ def language() -> str:
 
 
 def t(key: str, **values) -> str:
+    """A message in the current language. With `count`, "key_one" or "key_other" when they exist."""
+    if "count" in values:
+        plural = f"{key}_{'one' if values['count'] == 1 else 'other'}"
+        if plural in MESSAGES["en"]:
+            key = plural
     text = MESSAGES[language()].get(key) or MESSAGES["en"][key]
     return text.format(**values) if values else text
 

@@ -7,7 +7,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import export, rag
+from .. import export, rag, smalltalk
 from ..config import get_settings
 from ..db import SessionLocal, get_db
 from ..i18n import t
@@ -129,28 +129,41 @@ async def ask(body: AskIn, request: Request, db: Session = Depends(get_db)):
         started = time.monotonic()
         yield _sse("meta", {"conversation_id": conv_id, "title": conv_title, "user_message_id": user_msg_id})
         answer, sources, usage, failed = "", [], {"prompt": 0, "completion": 0}, False
+        kind = smalltalk.intent(question)
         try:
-            query = await rag.standalone_question(question, history)
-            with SessionLocal() as s:
-                retrieval = await rag.retrieve(s, query, allowed)
-            if retrieval.relevant and retrieval.sources:
-                sources = retrieval.sources
-                yield _sse("sources", [src.as_dict() for src in sources])
-                async for delta in rag.answer_stream(question, history, sources, usage):
-                    answer += delta
-                    yield _sse("token", delta)
-                    if await request.is_disconnected():
-                        break
-            else:
-                answer = t("not_found") if allowed is None else t("not_found_scope")
+            if kind:
+                # "Hello", "what can you do?": not a question about the documents.
+                with SessionLocal() as s:
+                    answer = smalltalk.answer(kind, s)
                 yield _sse("token", answer)
+            else:
+                query = await rag.standalone_question(question, history)
+                with SessionLocal() as s:
+                    retrieval = await rag.retrieve(s, query, allowed)
+                if retrieval.relevant and retrieval.sources:
+                    sources = retrieval.sources
+                    yield _sse("sources", [src.as_dict() for src in sources])
+                    async for delta in rag.answer_stream(question, history, sources, usage):
+                        answer += delta
+                        yield _sse("token", delta)
+                        if await request.is_disconnected():
+                            break
+                else:
+                    answer = t("not_found") if allowed is None else t("not_found_scope")
+                    yield _sse("token", answer)
+                if rag.is_refusal(answer):
+                    # Never a dead end: what to try instead.
+                    with SessionLocal() as s:
+                        help_text = "\n\n" + smalltalk.not_found_help(s, [src.document for src in retrieval.sources])
+                    answer += help_text
+                    yield _sse("token", help_text)
         except Exception:
             log.exception("Error while generating the answer")
             failed = True
             answer = answer or t("service_unavailable")
             yield _sse("error", answer)
 
-        refused = rag.is_refusal(answer) or not sources
+        refused = not kind and (rag.is_refusal(answer) or not sources)
         cited = rag.cited_numbers(answer)
         used = [s.as_dict() for s in sources if s.n in cited] or ([] if refused else [s.as_dict() for s in sources])
         with SessionLocal() as s:

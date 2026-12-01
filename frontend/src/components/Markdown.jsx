@@ -31,7 +31,7 @@ function inline(text, onCite, keyBase) {
 
 const TRAILING_REFERENCES = /^\**(sources?|r[ée]f[ée]rences?)\**\s*:?\s*(\[\d+\][\s,]*)+\.?$/i
 
-export default function Markdown({ text, onCite }) {
+export default function Markdown({ text, onCite, onAsk }) {
   const lines = text.replace(/\r/g, '').split('\n')
   const blocks = []
   let list = null
@@ -48,6 +48,17 @@ export default function Markdown({ text, onCite }) {
 
   for (const raw of lines) {
     const line = raw.trimEnd()
+    // "→ question": a suggestion the reader can click to ask it.
+    const suggestion = line.match(/^\s*→\s+(.*)/)
+    if (suggestion) {
+      flushPara()
+      if (!list || list.type !== 'suggest') {
+        flushList()
+        list = { type: 'suggest', items: [] }
+      }
+      list.items.push(suggestion[1])
+      continue
+    }
     const bullet = line.match(/^\s*[-*•]\s+(.*)/)
     const numbered = line.match(/^\s*(\d+)[.)]\s+(.*)/)
     const heading = line.match(/^#{1,4}\s+(.*)/)
@@ -85,6 +96,22 @@ export default function Markdown({ text, onCite }) {
       {blocks.map((b, i) => {
         if (b.type === 'p') return <p key={i}>{inline(b.text, onCite, i)}</p>
         if (b.type === 'h3') return <h3 key={i}>{inline(b.text, onCite, i)}</h3>
+        if (b.type === 'suggest')
+          return (
+            <div key={i} className="not-prose my-2 flex flex-wrap gap-2">
+              {b.items.map((q, j) => (
+                <button
+                  key={j}
+                  type="button"
+                  disabled={!onAsk}
+                  onClick={() => onAsk?.(q)}
+                  className="rounded-full border border-brand-100 bg-brand-50/60 px-3 py-1 text-sm text-brand-700 hover:border-brand-500 hover:bg-brand-50 disabled:cursor-default dark:border-brand-700/60 dark:bg-brand-700/20 dark:text-brand-100"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          )
         const Tag = b.type
         return (
           <Tag key={i} start={b.type === 'ol' && b.start !== 1 ? b.start : undefined}>

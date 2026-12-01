@@ -22,6 +22,8 @@ cites its sources. Everything stays on the computer: documents, index and histor
   click, and S3, WebDAV / Nextcloud, SFTP… through [rclone](https://rclone.org) (see below).
 - **One-off import**: file dialog or drag and drop; an encrypted copy is kept.
 - **Questions in plain language**, streamed answers, clickable `[n]` citations, refusal when there is no source.
+- **Conversation**: "hello", "what can you do?", "what do you know?" or "thanks" get a real answer (what
+  Sourcia holds, example questions to click); when nothing is found, Sourcia says what to try instead.
 - **Source filter**: restrict a question to specific folders or documents.
 - **Built-in preview**: PDF page with the cited passage highlighted, full text for other formats.
 - **Instant full-text search**, without AI, with highlighted words.

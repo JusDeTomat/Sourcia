@@ -24,6 +24,9 @@ historique.
   clic, et S3, WebDAV / Nextcloud, SFTP… grâce à [rclone](https://rclone.org) (voir plus bas).
 - **Import ponctuel** : boîte de dialogue ou glisser-déposer ; une copie chiffrée est gardée.
 - **Questions en langage courant**, réponses en flux, citations `[n]` cliquables, refus sans source.
+- **Conversation** : « bonjour », « que peux-tu faire ? », « que sais-tu ? » ou « merci » reçoivent une vraie
+  réponse (ce que Sourcia connaît, des exemples de questions à cliquer) ; quand rien n'est trouvé, Sourcia
+  indique quoi essayer à la place.
 - **Filtre de sources** : limiter une question à des dossiers ou documents précis.
 - **Aperçu intégré** : page PDF avec le passage cité surligné, texte complet des autres formats.
 - **Recherche plein texte** instantanée, sans IA, avec mots surlignés.

@@ -233,7 +233,8 @@ def test_french_language(admin, monkeypatch):
     assert "gx-4410" in toks and "delai" in toks and "le" not in toks
 
     res = _ask(admin, "xylophone quantique")
-    assert res["done"]["answered"] is False and res["text"] == MESSAGES["fr"]["not_found"]
+    assert res["done"]["answered"] is False and res["text"].startswith(MESSAGES["fr"]["not_found"])
+    assert MESSAGES["fr"]["not_found_rephrase"] in res["text"]  # and what to try instead
     refused = admin.post("/api/documents/import", json={"paths": []})
     assert refused.json()["detail"] == MESSAGES["fr"]["request_refused"]
 

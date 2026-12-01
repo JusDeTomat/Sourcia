@@ -29,6 +29,8 @@ function inline(text, onCite, keyBase) {
   })
 }
 
+const TRAILING_REFERENCES = /^\**(sources?|r[ée]f[ée]rences?)\**\s*:?\s*(\[\d+\][\s,]*)+\.?$/i
+
 export default function Markdown({ text, onCite }) {
   const lines = text.replace(/\r/g, '').split('\n')
   const blocks = []
@@ -74,6 +76,9 @@ export default function Markdown({ text, onCite }) {
   }
   flushPara()
   flushList()
+  // "References: [1] [2]" at the end repeats the sources shown under the answer.
+  const last = blocks[blocks.length - 1]
+  if (last?.type === 'p' && TRAILING_REFERENCES.test(last.text)) blocks.pop()
 
   return (
     <div className="prose-answer">

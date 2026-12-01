@@ -88,8 +88,10 @@ def list_documents(
     counts = dict(db.query(Document.status, func.count()).group_by(Document.status).all())
     query = db.query(Document)
     if q.strip():
-        like = f"%{q.strip()}%"
-        query = query.filter(or_(Document.name.ilike(like), Document.folder.ilike(like)))
+        # "_" and "%" typed by the user are characters, not LIKE wildcards.
+        text = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        like = f"%{text}%"
+        query = query.filter(or_(Document.name.ilike(like, escape="\\"), Document.folder.ilike(like, escape="\\")))
     if status:
         query = query.filter(Document.status == status)
     total = query.count()

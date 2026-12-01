@@ -249,3 +249,13 @@ def test_document_list_is_paged(admin):
     assert name in [d["name"] for d in found["documents"]] and found["total"] <= everything["total"]
     errors = admin.get("/api/documents", params={"status": "error"}).json()
     assert errors["total"] == everything["counts"]["error"]
+
+
+def test_document_filter_is_literal(admin):
+    files = [
+        ("files", ("plan_a.txt", b"Plan A: first floor.", "text/plain")),
+        ("files", ("planxa.txt", b"Plan X.", "text/plain")),
+    ]
+    admin.post("/api/documents/upload", files=files, data={"paths": ["plan_a.txt", "planxa.txt"]}, headers=H)
+    names = [d["name"] for d in admin.get("/api/documents", params={"q": "plan_a"}).json()["documents"]]
+    assert names == ["plan_a.txt"]

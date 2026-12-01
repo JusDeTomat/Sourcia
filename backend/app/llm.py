@@ -88,6 +88,9 @@ async def stream(messages: list[dict], usage: dict) -> AsyncIterator[str]:
         "max_tokens": 900,
         "stream": True,
     }
+    if ":11434" in s.llm_base_url:
+        # Ollama only sends token counts (Statistics page) when asked; strict APIs refuse unknown fields.
+        payload["stream_options"] = {"include_usage": True}
     async with (
         httpx.AsyncClient(timeout=s.llm_timeout) as client,
         client.stream(

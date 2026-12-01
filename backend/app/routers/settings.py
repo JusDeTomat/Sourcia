@@ -156,7 +156,7 @@ async def ollama():
         chat = chat or next((m for m in installed if "embed" not in m and m != embedding and "bge" not in m), None)
         return {
             "running": True,
-            "base_url": f"http://{host}:11434/v1",
+            "base_url": f"http://{'localhost' if host == '127.0.0.1' else host}:11434/v1",
             "models": installed,
             "chat": chat,
             "embedding": embedding,

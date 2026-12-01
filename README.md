@@ -31,10 +31,17 @@ cites its sources. Everything stays on the computer: documents, index and histor
 - **Comfort**: `⌘K` command palette, keyboard shortcuts, light / dark / system theme, native menu,
   remembered window size.
 - **English and French**: interface and answers, chosen in Settings.
+- **Welcome assistant** at the first start: company, documents, local AI (a running Ollama is found and set up
+  in one click), first question.
+- **Large libraries**: tested with 15,000 documents (66,000 passages): indexed in about a minute, the window
+  opens at once, search answers in 0.2 s.
 
 Supported formats, up to 50 MB per file:
-- documents: PDF (with text), Word (DOCX), Excel (XLSX), PowerPoint (PPTX), LibreOffice (ODT, ODS), RTF, HTML,
-  CSV / TSV, TXT, Markdown;
+- documents: PDF, Word (DOCX), Excel (XLSX), PowerPoint (PPTX), LibreOffice (ODT, ODS), RTF, HTML, CSV / TSV,
+  TXT, Markdown;
+- scans and images, read by text recognition (OCR) on the computer: scanned PDF pages, PNG, JPEG, TIFF, HEIC,
+  WebP, BMP. macOS uses its built-in recognition (Vision); elsewhere, install Tesseract
+  (`sudo apt install tesseract-ocr tesseract-ocr-fra`, included in the Docker image);
 - source code and configuration, read as text: Lua, Python, JavaScript / TypeScript, Java, Go, Rust, C / C++, C#,
   PHP, Ruby, Swift, SQL, shell, JSON, YAML, TOML, XML, CSS… (camelCase identifiers are searchable word by word).
 
@@ -216,7 +223,7 @@ backend/app
 ├── remote.py               online clouds through rclone (read-only copies)
 ├── serve.py                server mode (Docker, NAS)
 ├── storage.py              reading documents (encrypted copy or original file)
-├── ingest/                 extraction (PyMuPDF, python-docx, openpyxl), chunking, background indexing
+├── ingest/                 extraction (PyMuPDF, python-docx, openpyxl), OCR, chunking, background indexing
 ├── search.py               hybrid search BM25 + vectors, RRF fusion, highlighting
 ├── rag.py                  follow-up rewriting, retrieval, grounded generation, refusal
 ├── export.py               PDF / Markdown export

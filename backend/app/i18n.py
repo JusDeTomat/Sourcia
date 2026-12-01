@@ -25,7 +25,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "alcohol, a laptop is equipment), answer and make the link explicit.\n"
             '- Only if no excerpt deals with the question, reply exactly: "{not_found}" and nothing else.\n'
             "- If the information is only partial, give what the excerpts say and state what is missing.\n"
-            "- Be clear and concise: short sentences, bullet lists for steps, **bold** for key values."
+            "- Be clear and concise: short sentences, bullet lists for steps, **bold** for key values.\n"
+            "- Do not end with a list of references or sources: they are shown under the answer."
         ),
         "rewrite_prompt": (
             "Rewrite the employee's last question as a complete, standalone question, in English, "
@@ -134,7 +135,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "de l'alcool, un ordinateur portable est du matériel), réponds en explicitant le lien.\n"
             "- Seulement si aucun extrait ne traite de la question, réponds exactement : « {not_found} » et rien d'autre.\n"
             "- Si l'information n'est que partielle, donne ce que disent les extraits et précise ce qui manque.\n"
-            "- Sois clair et concis : phrases courtes, listes à puces pour les étapes, **gras** pour les valeurs importantes."
+            "- Sois clair et concis : phrases courtes, listes à puces pour les étapes, **gras** pour les valeurs importantes.\n"
+            "- Ne termine pas par une liste de références ou de sources : elles sont affichées sous la réponse."
         ),
         "rewrite_prompt": (
             "Reformule la dernière question du salarié en une question autonome et complète, "

@@ -32,10 +32,17 @@ historique.
 - **Statistiques** : questions, taux de réponse, avis, questions sans réponse, documents les plus cités, export CSV.
 - **Confort** : palette de commandes `⌘K`, raccourcis, thème clair / sombre / système, menu natif, fenêtre mémorisée.
 - **Français et anglais** : interface et réponses, au choix dans les Réglages.
+- **Assistant de bienvenue** au premier lancement : entreprise, documents, IA locale (un Ollama qui tourne est
+  trouvé et réglé en un clic), première question.
+- **Grandes bibliothèques** : testé avec 15 000 documents (66 000 passages) : indexés en une minute environ,
+  la fenêtre s'ouvre tout de suite, la recherche répond en 0,2 s.
 
 Formats pris en charge, 50 Mo maximum par fichier :
-- documents : PDF (avec texte), Word (DOCX), Excel (XLSX), PowerPoint (PPTX), LibreOffice (ODT, ODS), RTF, HTML,
-  CSV / TSV, TXT, Markdown ;
+- documents : PDF, Word (DOCX), Excel (XLSX), PowerPoint (PPTX), LibreOffice (ODT, ODS), RTF, HTML, CSV / TSV,
+  TXT, Markdown ;
+- scans et images, lus par reconnaissance de texte (OCR) sur l'ordinateur : pages de PDF scannées, PNG, JPEG,
+  TIFF, HEIC, WebP, BMP. macOS utilise sa reconnaissance intégrée (Vision) ; ailleurs, installez Tesseract
+  (`sudo apt install tesseract-ocr tesseract-ocr-fra`, inclus dans l'image Docker) ;
 - code source et configuration, lus comme du texte : Lua, Python, JavaScript / TypeScript, Java, Go, Rust,
   C / C++, C#, PHP, Ruby, Swift, SQL, shell, JSON, YAML, TOML, XML, CSS… (les identifiants en camelCase sont
   cherchables mot par mot).

@@ -39,7 +39,9 @@ const LANGUAGES = { en: 'English', fr: 'Français' }
 
 function detect(s) {
   if (!s.llm_base_url) return 'none'
-  for (const [id, p] of Object.entries(PRESETS)) if (p.url && s.llm_base_url === p.url) return id
+  // 127.0.0.1 and localhost are the same computer (the welcome assistant saves the former).
+  const url = s.llm_base_url.replace('//127.0.0.1:', '//localhost:')
+  for (const [id, p] of Object.entries(PRESETS)) if (p.url && url === p.url) return id
   return 'custom'
 }
 

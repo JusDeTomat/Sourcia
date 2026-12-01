@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { api } from '../api'
 import { DocLink, pickPaths, platform } from '../native'
-import RemoteSection from '../components/RemoteSection'
+import CloudsSection from '../components/CloudsSection'
 import { pending } from '../commands'
 import { Button, cx, formatDate, formatSize, inputClass, Modal, Page, PageHeader, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
@@ -125,39 +125,6 @@ function FolderRow({ folder, onRemove }) {
         <X className="size-4" />
       </button>
     </li>
-  )
-}
-
-/** Cloud folders found on the computer (iCloud Drive, Google Drive, OneDrive, Dropbox, Box) not synced yet. */
-function CloudSection({ clouds, busy, onSyncAll, onPick }) {
-  const available = clouds.filter((c) => !c.synced)
-  if (!available.length) return null
-  return (
-    <section className="mb-6 rounded-xl border border-zinc-200 dark:border-zinc-800">
-      <div className="border-b border-zinc-100 px-4 py-2.5 dark:border-zinc-800">
-        <h2 className="text-sm font-medium">{t('cloud.title')}</h2>
-        <p className="mt-0.5 text-xs text-zinc-500">{t('cloud.help')}</p>
-      </div>
-      <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-        {available.map((c) => (
-          <li key={c.path} className="flex flex-wrap items-center gap-3 px-4 py-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-              <Cloud className="size-4" aria-hidden />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium">{c.label}</div>
-              <div className="truncate text-xs text-zinc-400" title={c.path}>{c.path}</div>
-            </div>
-            <Button variant="secondary" className="px-2.5 py-1.5 text-xs" disabled={!!busy} onClick={() => onPick(c.path)}>
-              {t('cloud.pick')}
-            </Button>
-            <Button className="px-2.5 py-1.5 text-xs" disabled={!!busy} onClick={() => onSyncAll(c.path)}>
-              {t('cloud.sync_all')}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }
 
@@ -355,13 +322,14 @@ export default function DocumentsPage() {
           </p>
         )}
 
-        <CloudSection clouds={clouds} busy={busy} onSyncAll={(path) => syncPath(path)} onPick={(path) => addFolder(path)} />
-        <RemoteSection busy={busy} folders={folders} onFollowed={load} />
-        {!clouds.length && !docs.length && !folders.length && (
-          <p className="mb-4 flex items-center gap-2 text-sm text-zinc-500">
-            <Cloud className="size-4 shrink-0" aria-hidden /> {t('cloud.none')}
-          </p>
-        )}
+        <CloudsSection
+          busy={busy}
+          folders={folders}
+          clouds={clouds}
+          onPickLocal={(path) => addFolder(path)}
+          onSyncLocal={(path) => syncPath(path)}
+          onFollowed={load}
+        />
 
         {!docs.length && !folders.length ? (
           <div className="grid gap-4 sm:grid-cols-2">

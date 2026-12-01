@@ -1,6 +1,6 @@
-/** Online cloud storage through rclone: connect an account, pick one of its folders, follow it. */
+/** Clouds: drives kept on the computer by their app, and online clouds through rclone (connect, pick a folder, follow it). */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronRight, CloudCog, Folder, Globe, Loader2, X } from 'lucide-react'
+import { Check, ChevronRight, Cloud, CloudCog, Folder, Globe, Loader2, X } from 'lucide-react'
 import { api } from '../api'
 import { Button, Modal, Spinner, useToast } from './ui'
 import { t } from '../i18n'
@@ -89,7 +89,8 @@ function DisconnectDialog({ account, folders, onConfirm, onClose }) {
   )
 }
 
-export default function RemoteSection({ busy, folders = [], onFollowed }) {
+/** Every cloud in one place: drives kept on the computer by their app (iCloud Drive…) and rclone accounts. */
+export default function CloudsSection({ busy, folders = [], clouds = [], onPickLocal, onSyncLocal, onFollowed }) {
   const [info, setInfo] = useState(null)
   const [browsing, setBrowsing] = useState(null)
   const [removing, setRemoving] = useState(null)
@@ -161,8 +162,33 @@ export default function RemoteSection({ busy, folders = [], onFollowed }) {
       </div>
       {info.error && <p className="px-4 py-2 text-sm text-red-600">{info.error}</p>}
 
-      {info.remotes.length > 0 && (
+      {(clouds.length > 0 || info.remotes.length > 0) && (
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          {clouds.map((c) => (
+            <li key={c.path} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+                <Cloud className="size-4" aria-hidden />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{c.label}</div>
+                <div className="truncate text-xs text-zinc-400" title={c.path}>{t('remote.on_computer')}</div>
+              </div>
+              {c.synced ? (
+                <span className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
+                  <Check className="size-3.5" aria-hidden /> {t('remote.synced')}
+                </span>
+              ) : (
+                <>
+                  <Button variant="secondary" className="px-2.5 py-1.5 text-xs" disabled={!!busy} onClick={() => onPickLocal(c.path)}>
+                    {t('cloud.pick')}
+                  </Button>
+                  <Button className="px-2.5 py-1.5 text-xs" disabled={!!busy} onClick={() => onSyncLocal(c.path)}>
+                    {t('cloud.sync_all')}
+                  </Button>
+                </>
+              )}
+            </li>
+          ))}
           {info.remotes.map((r) => (
             <li key={r.name} className="flex items-center gap-3 px-4 py-3">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">

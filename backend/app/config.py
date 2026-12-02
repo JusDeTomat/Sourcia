@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     # Server mode (Docker, NAS): the interface opens in a browser instead of the desktop window.
     server: bool = False
     allowed_hosts: str = ""  # names or addresses the server answers to besides localhost, comma-separated
+    admin_token: str = ""  # opens the company console (server mode); set by app.serve
     encryption_key: str = ""  # generated and kept in data_dir when not provided
 
     onboarded: bool = False  # the welcome assistant was completed or skipped

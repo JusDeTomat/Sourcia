@@ -1,12 +1,12 @@
 """Window opening and app information."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import __version__
 from ..config import get_settings
 from ..i18n import t
-from ..security import COOKIE_NAME, SESSION_ID, check_launch_token, require_session
+from ..security import COOKIE_NAME, SESSION_ID, check_launch_token, is_admin, require_session
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -22,7 +22,7 @@ def open_window(token: str):
 
 
 @router.get("/app", dependencies=[Depends(require_session)])
-def app_info():
+def app_info(request: Request):
     s = get_settings()
     return {
         "version": __version__,
@@ -31,6 +31,7 @@ def app_info():
         "llm_enabled": s.llm_enabled,
         "data_dir": str(s.data_dir.resolve()),
         "server": s.server,
+        "admin": is_admin(request),  # company console opened with the administrator link
         # The welcome assistant is shown at the first start, not to someone who already has documents.
         "onboarded": s.onboarded or _has_documents(),
     }

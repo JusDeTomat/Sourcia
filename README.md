@@ -133,6 +133,27 @@ docker compose logs sourcia     # prints the access link: http://localhost:8000/
 
 Without Docker: `uv run --directory backend python -m app.serve --host 0.0.0.0`.
 
+## Company console
+
+For a rollout in a company, the server is also a console that manages the employees' desktop apps. At
+start-up it prints a second link, for the administrator only (`.admin_token` in the data volume, or
+`SOURCIA_ADMIN_TOKEN`); it opens the **Console** page:
+
+- **Enroll apps**: create a code (valid 1 to 90 days, for any number of apps) and give the team the console
+  address and the code. In each app: Settings → Company.
+- **Impose settings**: company name, language, AI service, models and API key, applied by every app within
+  5 minutes. **Locked**, employees can no longer change them; otherwise they are only suggested. An empty
+  field is left to each app.
+- **See the fleet**: every app with its user, state (online, offline, revoked, left), version (and whether an
+  update exists), documents, AI used and whether the company settings are applied.
+- **Statistics of the whole company**: questions, answer rate, useful answers, questions without a good answer
+  (with who asked them) and most cited documents, over 30 days.
+- **Revoke an app** (lost computer, departure): it no longer receives the settings nor the API key.
+
+The documents never leave the computers: an app sends its computer name, version, document counts, the AI
+it uses and its statistics (including the text of the questions left unanswered). Put the console behind
+HTTPS when the API key travels over the network.
+
 ## Install and build
 
 Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12) and Node 20.
@@ -226,6 +247,8 @@ backend/app
 ├── cloud.py                cloud drives on the computer
 ├── remote.py               online clouds through rclone (read-only copies)
 ├── serve.py                server mode (Docker, NAS)
+├── console.py              company console: imposed settings, enrollment codes, devices
+├── managed.py              a desktop app managed by the console (enrollment, reports)
 ├── storage.py              reading documents (encrypted copy or original file)
 ├── ingest/                 extraction (PyMuPDF, python-docx, openpyxl), OCR, chunking, background indexing
 ├── search.py               hybrid search BM25 + vectors, RRF fusion, highlighting

@@ -14,10 +14,10 @@ import secrets
 from pathlib import Path
 
 
-def _token(data_dir: Path) -> str:
-    if os.environ.get("SOURCIA_DESKTOP_TOKEN"):
-        return os.environ["SOURCIA_DESKTOP_TOKEN"]
-    path = data_dir / ".access_token"
+def _token(data_dir: Path, env: str = "SOURCIA_DESKTOP_TOKEN", name: str = ".access_token") -> str:
+    if os.environ.get(env):
+        return os.environ[env]
+    path = data_dir / name
     if not path.exists():
         data_dir.mkdir(parents=True, exist_ok=True)
         path.write_text(secrets.token_urlsafe(24))
@@ -35,6 +35,9 @@ def main() -> None:
     data_dir = Path(os.environ.setdefault("SOURCIA_DATA_DIR", "./data"))
     token = _token(data_dir)
     os.environ["SOURCIA_DESKTOP_TOKEN"] = token
+    # The company console (fleet of desktop apps, imposed settings) has its own link, for the administrator.
+    admin_token = _token(data_dir, "SOURCIA_ADMIN_TOKEN", ".admin_token")
+    os.environ["SOURCIA_ADMIN_TOKEN"] = admin_token
 
     import uvicorn
 
@@ -42,8 +45,12 @@ def main() -> None:
 
     port = int(os.environ.get("SOURCIA_PUBLIC_PORT", args.port))
     print("Sourcia is running. Open it with:", flush=True)
-    for host in sorted(get_settings().hosts - {"127.0.0.1"}):
+    hosts = sorted(get_settings().hosts - {"127.0.0.1"})
+    for host in hosts:
         print(f"  http://{host}:{port}/api/open?token={token}", flush=True)
+    print("Company console (administrator only):", flush=True)
+    for host in hosts:
+        print(f"  http://{host}:{port}/api/admin/open?token={admin_token}", flush=True)
     uvicorn.run("app.main:app", host=args.host, port=args.port, proxy_headers=False, log_level="warning")
 
 

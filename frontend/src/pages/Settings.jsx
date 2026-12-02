@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, FolderOpen, Monitor, Moon, Plug, Sparkles, Sun } from 'lucide-react'
+import { CheckCircle2, FolderOpen, Lock, Monitor, Moon, Plug, Sparkles, Sun } from 'lucide-react'
 import { getTheme, setTheme } from '../theme'
 import { api } from '../api'
+import CompanySection from '../components/CompanySection'
 import { Button, cx, ErrorText, Field, Input, inputClass, Page, PageHeader, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
 
@@ -194,7 +195,14 @@ export default function SettingsPage({ onSaved }) {
   return (
     <Page narrow>
       <PageHeader title={t('nav.settings')} />
+      {form.locked && (
+        <p className="mb-4 flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700 dark:bg-brand-700/20 dark:text-brand-100">
+          <Lock className="size-4 shrink-0" aria-hidden /> {t('settings.locked')}
+        </p>
+      )}
       <form onSubmit={submit} className="space-y-4">
+        {/* Settings imposed by the company console cannot be changed here. */}
+        <fieldset disabled={form.locked} className="space-y-4 disabled:opacity-70">
         <section className="grid gap-4 rounded-xl border border-zinc-200 p-5 sm:grid-cols-2 dark:border-zinc-800">
           <Field label={t('settings.company')}>
             <Input value={form.company_name} onChange={set('company_name')} placeholder={t('settings.company_placeholder')} required maxLength={120} />
@@ -282,8 +290,20 @@ export default function SettingsPage({ onSaved }) {
             </Button>
           )}
         </div>
+        </fieldset>
       </form>
       <div className="mt-4 space-y-4">
+        {info && !info.server && (
+          <CompanySection
+            onChanged={() =>
+              api.get('/api/settings').then((s) => {
+                setForm(s)
+                setPreset(detect(s))
+                onSaved(s)
+              })
+            }
+          />
+        )}
         <Appearance />
         {info && <About info={info} />}
       </div>

@@ -13,6 +13,7 @@ import StatsPage from './pages/Stats'
 import SettingsPage from './pages/Settings'
 import SearchPage from './pages/Search'
 import Welcome from './components/Welcome'
+import AdminPage from './pages/Admin'
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#/, '') || '/'
@@ -123,7 +124,7 @@ function Root() {
     )
   }
 
-  if (!config.onboarded) {
+  if (!config.onboarded && !config.admin) {
     return (
       <div className="h-full" key={config.language}>
         <Welcome onDone={() => { navigate('/'); loadConfig() }} />
@@ -133,7 +134,8 @@ function Root() {
 
   let page
   const convMatch = route.match(/^\/c\/(\d+)/)
-  if (route === '/documents') page = <DocumentsPage />
+  if (route === '/admin' && config.admin) page = <AdminPage />
+  else if (route === '/documents') page = <DocumentsPage />
   else if (route === '/stats') page = <StatsPage />
   else if (route.startsWith('/search')) page = <SearchPage key={route} />
   else if (route === '/settings')

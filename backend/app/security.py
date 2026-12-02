@@ -26,6 +26,31 @@ def _session_id() -> str:
 
 SESSION_ID = _session_id()
 
+# Company console (server mode): a separate link, for the administrator only.
+ADMIN_COOKIE = "sourcia_admin"
+
+
+def admin_session() -> str:
+    s = get_settings()
+    if not (s.server and s.admin_token):
+        return ""
+    return hmac.new(s.encryption_key.encode(), b"admin:" + s.admin_token.encode(), "sha256").hexdigest()
+
+
+def check_admin_token(token: str) -> bool:
+    expected = get_settings().admin_token
+    return bool(expected) and get_settings().server and hmac.compare_digest(token, expected)
+
+
+def is_admin(request: Request) -> bool:
+    expected = admin_session()
+    return bool(expected) and hmac.compare_digest(request.cookies.get(ADMIN_COOKIE, ""), expected)
+
+
+def require_admin(request: Request) -> None:
+    if not is_admin(request):
+        raise HTTPException(403, t("admin_only"))
+
 
 def aware(dt: datetime) -> datetime:
     """SQLite returns naive datetimes: treat them as UTC."""

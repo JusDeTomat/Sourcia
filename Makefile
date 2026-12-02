@@ -63,7 +63,7 @@ open: ## Open the built app (macOS)
 
 docker: ## Start Sourcia as a server in Docker (see docker-compose.yml)
 	docker compose up --build -d
-	@docker compose logs sourcia | grep -m1 "api/open" || true
+	@docker compose logs sourcia | grep "open?token=" || true
 
 clean: ## Remove build outputs (keeps the virtual environment and your data)
 	rm -rf build dist $(BACKEND)/static desktop/assets/Sourcia.icns .ruff_cache

@@ -9,12 +9,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import remote, sync
+from . import managed, remote, sync
 from .config import get_settings
 from .db import SessionLocal, init_db
 from .i18n import t
 from .ingest import worker
-from .routers import chat, documents, folders, preview, search, settings, stats, system
+from .routers import admin, chat, documents, fleet, folders, preview, search, settings, stats, system
+from .routers import managed as managed_router
 from .routers import remote as remote_router
 from .search import index
 
@@ -43,6 +44,7 @@ def _load_and_start() -> None:
     worker.start()
     sync.start()
     remote.start()
+    managed.start()
 
 
 @asynccontextmanager
@@ -52,6 +54,7 @@ async def lifespan(_: FastAPI):
     # A large library takes a few seconds to load: the window opens meanwhile, only search waits.
     threading.Thread(target=_load_and_start, name="sourcia-start", daemon=True).start()
     yield
+    managed.stop()
     remote.stop()
     sync.stop()
     worker.stop()
@@ -91,6 +94,9 @@ for r in (
     chat.router,
     stats.router,
     remote_router.router,
+    admin.router,
+    fleet.router,
+    managed_router.router,
 ):
     app.include_router(r)
 

@@ -133,6 +133,29 @@ docker compose logs sourcia     # affiche le lien d'accès : http://localhost:80
 
 Sans Docker : `uv run --directory backend python -m app.serve --host 0.0.0.0`.
 
+## Console d'entreprise
+
+Pour un déploiement en entreprise, le serveur est aussi une console qui gère les applications de bureau des
+salariés. Au démarrage, il affiche un second lien, réservé à l'administrateur (`.admin_token` dans le volume
+de données, ou `SOURCIA_ADMIN_TOKEN`) ; il ouvre la page **Console** :
+
+- **Inscrire des applications** : créez un code (valable 1 à 90 jours, pour autant d'applications que
+  nécessaire) et donnez à l'équipe l'adresse de la console et le code. Dans chaque application : Réglages →
+  Entreprise.
+- **Imposer des réglages** : nom de l'entreprise, langue, service d'IA, modèles et clé API, appliqués par
+  chaque application sous 5 minutes. **Verrouillés**, les salariés ne peuvent plus les changer ; sinon ils
+  sont seulement proposés. Un champ vide est laissé au choix de chaque application.
+- **Voir le parc** : chaque application avec son utilisateur, son état (en ligne, hors ligne, révoquée,
+  partie), sa version (et si une mise à jour existe), ses documents, l'IA utilisée et si les réglages de
+  l'entreprise sont appliqués.
+- **Statistiques de toute l'entreprise** : questions, taux de réponse, réponses utiles, questions sans bonne
+  réponse (avec qui les a posées) et documents les plus cités, sur 30 jours.
+- **Révoquer une application** (ordinateur perdu, départ) : elle ne reçoit plus les réglages ni la clé API.
+
+Les documents ne quittent jamais les ordinateurs : une application envoie le nom de l'ordinateur, sa version,
+le nombre de documents, l'IA utilisée et ses statistiques (dont le texte des questions restées sans réponse).
+Placez la console derrière HTTPS si la clé API circule sur le réseau.
+
 ## Installer et construire
 
 Prérequis : [uv](https://docs.astral.sh/uv/) (il installe Python 3.12) et Node 20.

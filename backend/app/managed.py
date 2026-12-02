@@ -1,0 +1,273 @@
+"""A desktop app managed by the company console (console.py on the server side).
+
+Enrolled once with the console's address and a code, the app reports its state every few minutes and
+applies the settings the administrator imposes (AI service, language, company name), locked if asked.
+What is sent: the computer's name, the app's version, document counts, the AI used, and the statistics
+of the last 30 days (number of questions, answer rate, questions without an answer, most cited documents).
+The documents themselves never leave the computer.
+"""
+
+import contextlib
+import json
+import logging
+import platform
+import socket
+import threading
+from datetime import UTC, datetime
+
+import httpx
+
+from . import __version__
+from .config import get_settings
+from .db import SessionLocal
+from .i18n import t
+from .models import Document, Folder
+from .security import decrypt, encrypt
+
+log = logging.getLogger("sourcia.managed")
+REPORT_INTERVAL = 5 * 60  # seconds
+HEADERS = {"X-Requested-With": "sourcia"}
+
+
+class ManagedError(Exception):
+    pass
+
+
+def _file():
+    return get_settings().data_dir / "managed.json"
+
+
+def state() -> dict | None:
+    """None when the app is not managed. The device token is stored encrypted."""
+    try:
+        return json.loads(_file().read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def _save(data: dict) -> None:
+    path = _file()
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    path.chmod(0o600)
+
+
+def _update(**fields) -> None:
+    data = state()
+    if data is not None:
+        _save(data | fields)
+
+
+def locked() -> bool:
+    """The administrator locked the settings: the employee cannot change them."""
+    data = state()
+    return bool(data and not data.get("revoked") and (data.get("policy") or {}).get("lock"))
+
+
+def public_state() -> dict:
+    data = state()
+    if not data:
+        return {"managed": False}
+    policy = data.get("policy") or {}
+    return {
+        "managed": True,
+        "console": data["console"],
+        "user": data.get("user", ""),
+        "enrolled_at": data.get("enrolled_at"),
+        "last_report": data.get("last_report"),
+        "last_error": data.get("last_error"),
+        "revoked": bool(data.get("revoked")),
+        "locked": locked(),
+        "policy": {
+            k: policy.get(k, "") for k in ("company_name", "language", "llm_base_url", "llm_model", "embedding_model")
+        }
+        if policy
+        else None,
+    }
+
+
+def _token(data: dict) -> str:
+    return decrypt(data["token"].encode()).decode()
+
+
+def _url(console: str, path: str) -> str:
+    return console.rstrip("/") + path
+
+
+def enroll(console: str, code: str, user: str) -> dict:
+    console = console.strip().rstrip("/")
+    if not console.startswith(("http://", "https://")):
+        console = "http://" + console
+    try:
+        r = httpx.post(
+            _url(console, "/api/fleet/enroll"),
+            headers=HEADERS,
+            json={
+                "code": code,
+                "name": socket.gethostname().removesuffix(".local"),
+                "user": user,
+                "platform": f"{platform.system()} {platform.release()}",
+                "version": __version__,
+            },
+            timeout=15,
+        )
+    except httpx.HTTPError as exc:
+        raise ManagedError(t("console_unreachable", url=console)) from exc
+    if r.status_code != 200:
+        raise ManagedError(_detail(r) or t("console_refused", code=r.status_code))
+    answer = r.json()
+    _save(
+        {
+            "console": console,
+            "device_id": answer["device_id"],
+            "token": encrypt(answer["token"].encode()).decode(),
+            "user": user,
+            "enrolled_at": datetime.now(UTC).isoformat(),
+            "last_report": None,
+            "last_error": None,
+            "revoked": False,
+            "policy": None,
+        }
+    )
+    _apply(answer)
+    trigger()
+    return public_state()
+
+
+def _detail(r: httpx.Response) -> str:
+    try:
+        return str(r.json().get("detail") or "")
+    except ValueError:
+        return ""
+
+
+def _report_body() -> dict:
+    from .routers.stats import stats
+
+    s = get_settings()
+    with SessionLocal() as db:
+        st = stats(days=30, db=db)
+        counts = {
+            "all": db.query(Document).count(),
+            "ready": db.query(Document).filter_by(status="ready").count(),
+            "error": db.query(Document).filter_by(status="error").count(),
+        }
+        folders = db.query(Folder).count()
+    rated = st["rated"]
+    return {
+        "version": __version__,
+        "platform": f"{platform.system()} {platform.release()}",
+        "documents": counts | {"folders": folders},
+        "ai": {
+            "model": s.llm_model if s.llm_enabled else "",
+            "embedding": s.embedding_model if s.embeddings_enabled else "",
+        },
+        "stats": {
+            "questions": st["questions"],
+            "answered": round((st["answered_rate"] or 0) * st["questions"]),
+            "rated": rated,
+            "useful": round((st["satisfaction"] or 0) * rated),
+            "unanswered": [
+                {"question": u["question"], "date": str(u["date"]), "reason": u["reason"]}
+                for u in st["unanswered"][:30]
+            ],
+            "top_documents": [{"name": d["name"], "count": d["count"]} for d in st["top_documents"]],
+        },
+        "errors": [t("documents_unreadable", count=counts["error"])] if counts["error"] else [],
+        "policy_updated_at": ((state() or {}).get("policy") or {}).get("updated_at"),
+    }
+
+
+def report() -> dict:
+    """Sends the state, applies the answer. Returns the public state."""
+    data = state()
+    if not data or data.get("revoked"):
+        return public_state()
+    try:
+        r = httpx.post(
+            _url(data["console"], "/api/fleet/report"),
+            headers=HEADERS | {"Authorization": f"Bearer {_token(data)}"},
+            json=_report_body(),
+            timeout=20,
+        )
+        if r.status_code == 401:
+            raise ManagedError(t("device_unknown"))
+        if r.status_code != 200:
+            raise ManagedError(_detail(r) or t("console_refused", code=r.status_code))
+        _apply(r.json())
+        _update(last_report=datetime.now(UTC).isoformat(), last_error=None)
+    except (httpx.HTTPError, ManagedError) as exc:
+        message = str(exc) if isinstance(exc, ManagedError) else t("console_unreachable", url=data["console"])
+        _update(last_error=message)
+        log.warning("Report to the console failed: %s", message)
+    return public_state()
+
+
+def _apply(answer: dict) -> None:
+    """Applies the console's answer: revocation, or the imposed settings."""
+    if answer.get("revoked"):
+        if (state() or {}).get("key_imposed"):
+            # The API key came from the company: a revoked computer must not keep it.
+            from .routers.settings import forget_api_key
+
+            forget_api_key()
+        _update(revoked=True, policy=None, key_imposed=False)
+        log.warning("Access revoked by the company console")
+        return
+    policy = answer.get("policy")
+    previous = (state() or {}).get("policy") or {}
+    stored = dict(policy or {})
+    stored.pop("llm_api_key", None)  # kept in the settings (encrypted), not here
+    _update(policy=stored or None)
+    if policy and policy.get("updated_at") != previous.get("updated_at"):
+        from .routers.settings import apply_policy
+
+        apply_policy(policy)
+        if policy.get("llm_api_key") and policy.get("llm_base_url"):
+            _update(key_imposed=True)
+        log.info("Company settings applied")
+
+
+def leave() -> None:
+    """Stops the management (the console is told; the local settings stay as they are)."""
+    data = state()
+    if not data:
+        return
+    if not data.get("revoked"):
+        with contextlib.suppress(httpx.HTTPError):  # the console may be unreachable: leave anyway
+            httpx.post(
+                _url(data["console"], "/api/fleet/leave"),
+                headers=HEADERS | {"Authorization": f"Bearer {_token(data)}"},
+                timeout=10,
+            )
+    _file().unlink(missing_ok=True)
+
+
+_wake = threading.Event()
+_stop = threading.Event()
+
+
+def trigger() -> None:
+    _wake.set()
+
+
+def _loop() -> None:
+    while not _stop.is_set():
+        if state():
+            try:
+                report()
+            except Exception:
+                log.exception("Report to the console failed")
+        _wake.wait(timeout=REPORT_INTERVAL)
+        _wake.clear()
+
+
+def start() -> None:
+    if get_settings().server:
+        return  # a server is the console, not a managed app
+    _stop.clear()
+    threading.Thread(target=_loop, name="sourcia-managed", daemon=True).start()
+
+
+def stop() -> None:
+    _stop.set()
+    _wake.set()

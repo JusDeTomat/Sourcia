@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from .. import managed
 from ..config import Settings, get_settings
 from ..db import get_db
 from ..i18n import t
@@ -61,6 +62,7 @@ def _out(s: Settings) -> dict:
         "embedding_model": s.embedding_model,
         "has_api_key": bool(s.llm_api_key),
         "llm_enabled": s.llm_enabled,
+        "locked": managed.locked(),  # imposed by the company console
     }
 
 
@@ -81,6 +83,17 @@ class SettingsIn(BaseModel):
 @router.put("")
 def update(body: SettingsIn, db: Session = Depends(get_db)):
     s = get_settings()
+    if managed.locked():
+        imposed = (s.company_name, s.language, s.llm_base_url, s.llm_model, s.embedding_model)
+        asked = (
+            body.company_name.strip(),
+            body.language,
+            body.llm_base_url.strip().rstrip("/"),
+            body.llm_model.strip(),
+            body.embedding_model.strip() if body.llm_base_url.strip() else "",
+        )
+        if asked != imposed or body.llm_api_key is not None:
+            raise HTTPException(403, t("settings_locked"))
     url = body.llm_base_url.strip().rstrip("/")
     if url and not url.startswith(("http://", "https://")):
         raise HTTPException(400, t("url_scheme"))
@@ -95,7 +108,39 @@ def update(body: SettingsIn, db: Session = Depends(get_db)):
         s.llm_api_key = body.llm_api_key.strip()
     _save(s)
 
-    # Vectors depend on the embedding model: reindex when it changes.
+    reindex = _after_change(db, previous_embedding)
+    audit(db, "settings_updated", f"llm={url} model={s.llm_model} emb={s.embedding_model}")
+    return _out(s) | {"reindexing": reindex}
+
+
+def apply_policy(policy: dict) -> None:
+    """Settings imposed by the company console (managed.py). An empty field is not imposed."""
+    from ..db import SessionLocal
+
+    s = get_settings()
+    previous_embedding = (s.llm_base_url, s.embedding_model) if s.embeddings_enabled else None
+    for key in ("company_name", "language", "llm_base_url", "llm_model", "embedding_model"):
+        if policy.get(key):
+            setattr(s, key, policy[key])
+    if policy.get("llm_base_url") and not policy.get("embedding_model"):
+        s.embedding_model = ""
+    if policy.get("llm_api_key") is not None and policy.get("llm_base_url"):
+        s.llm_api_key = policy["llm_api_key"]
+    _save(s)
+    with SessionLocal() as db:
+        _after_change(db, previous_embedding)
+        audit(db, "settings_imposed", f"llm={s.llm_base_url} model={s.llm_model} emb={s.embedding_model}")
+
+
+def forget_api_key() -> None:
+    s = get_settings()
+    s.llm_api_key = ""
+    _save(s)
+
+
+def _after_change(db: Session, previous_embedding: tuple | None) -> bool:
+    """Vectors depend on the embedding model: reindex when it changes. Returns whether it reindexes."""
+    s = get_settings()
     current_embedding = (s.llm_base_url, s.embedding_model) if s.embeddings_enabled else None
     reindex = previous_embedding != current_embedding
     if reindex:
@@ -108,8 +153,7 @@ def update(body: SettingsIn, db: Session = Depends(get_db)):
         db.query(Document).filter_by(status="error").update({"status": "pending", "error": None})
         db.commit()
         worker.resume_backfill()
-    audit(db, "settings_updated", f"llm={url} model={s.llm_model} emb={s.embedding_model}")
-    return _out(s) | {"reindexing": reindex}
+    return reindex
 
 
 class OnboardingIn(BaseModel):

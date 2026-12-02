@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, FileText, MessageSquarePlus, Pencil, Pin, PinOff, Search, Settings, Trash2 } from 'lucide-react'
+import { BarChart3, Building2, FileText, MessageSquarePlus, Pencil, Pin, PinOff, Search, Settings, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import { MOD, runCommand } from '../commands'
 import { t } from '../i18n'
@@ -166,6 +166,7 @@ export default function Sidebar({ route, config, conversations, onChanged }) {
         <NavLink href="#/documents" active={route === '/documents'} icon={FileText} shortcut={`${MOD}D`}>{t('nav.documents')}</NavLink>
         <NavLink href="#/stats" active={route === '/stats'} icon={BarChart3}>{t('nav.stats')}</NavLink>
         <NavLink href="#/settings" active={route === '/settings'} icon={Settings} shortcut={`${MOD},`}>{t('nav.settings')}</NavLink>
+        {config.admin && <NavLink href="#/admin" active={route === '/admin'} icon={Building2}>{t('nav.admin')}</NavLink>}
       </div>
     </aside>
   )

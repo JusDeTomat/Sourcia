@@ -121,6 +121,14 @@ function Actions({ message, onRated }) {
   )
 }
 
+/** What the answer says with source n: its sentences that cite [n] (the whole answer if none does). The
+ *  preview then highlights only the matching sentences of the passage. */
+function saidWith(answer, n) {
+  // Split after the end of a sentence, but not before its citations ("… 5 days. [1]" stays one sentence).
+  const sentences = answer.split(/\n+|(?<=[.!?;:])\s+(?!\[\d)/).filter((s) => s.includes(`[${n}]`))
+  return (sentences.length ? sentences : [answer]).join(' ').replace(/\[\d+\]|[*_`#>]/g, ' ').slice(0, 2000)
+}
+
 function AssistantMessage({ message, onRated, onAsk }) {
   const preview = usePreview()
   const [active, setActive] = useState(null)
@@ -129,7 +137,14 @@ function AssistantMessage({ message, onRated, onAsk }) {
 
   const show = (src) => {
     setActive(src.chunk_id)
-    preview.open({ documentId: src.document_id, chunkId: src.chunk_id, page: src.page, name: src.document })
+    preview.open({
+      documentId: src.document_id,
+      chunkId: src.chunk_id,
+      page: src.page,
+      name: src.document,
+      focus: message.content ? saidWith(message.content, src.n) : '',
+      passage: src.text, // to find the passage again if the document was indexed again since
+    })
   }
   const cite = (n) => {
     const src = (lookup || []).find((s) => s.n === n)

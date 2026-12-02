@@ -184,6 +184,31 @@ def best_sentences(sources: list[Source], query: str, limit: int = 2) -> list[tu
     return [(c[4], c[3]) for c in sorted(chosen, key=lambda c: (c[1], c[2]))]
 
 
+NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def focus(passage: str, answer: str, limit: int = 4) -> list[str]:
+    """The sentences (or lines) of a passage that an answer relies on: the preview highlights only them,
+    not the whole passage. Empty when nothing stands out (the whole passage is then shown)."""
+    said = set(tokenize(answer))
+    numbers = set(NUMBER.findall(answer))
+    scored = []
+    for pos, unit in enumerate(_units(passage)):
+        terms = set(tokenize(unit))
+        if not terms:
+            continue
+        shared = terms & said
+        figures = set(NUMBER.findall(unit)) & numbers  # a price, a delay: the strongest sign of use
+        if len(shared) < 2 and not figures:
+            continue
+        scored.append(((len(shared) + 2 * len(figures)) / len(terms) ** 0.5, pos, unit))
+    if not scored:
+        return []
+    best = max(s for s, _, _ in scored)
+    chosen = sorted((c for c in scored if c[0] >= 0.6 * best), key=lambda c: -c[0])[:limit]
+    return [unit for _, _, unit in sorted(chosen, key=lambda c: c[1])]
+
+
 def extractive_answer(sources: list[Source], query: str = "") -> str:
     """Answer without an LLM: the sentences of the retrieved passages that best match the question."""
     chosen = best_sentences(sources, query)

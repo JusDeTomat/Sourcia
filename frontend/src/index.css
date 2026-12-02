@@ -63,6 +63,11 @@ body { @apply bg-white text-zinc-900 antialiased; }
 :is(.prose-answer, .prose-doc) td { @apply border-t border-zinc-100 px-3 py-1.5 align-top dark:border-zinc-800; }
 ::highlight(preview-find) { background-color: rgb(253 230 138 / 0.7); color: inherit; }
 ::highlight(preview-find-current) { background-color: rgb(251 146 60 / 0.8); color: inherit; }
+::highlight(preview-focus) { background-color: rgb(253 224 71 / 0.75); color: inherit; }
+/* Dark mode: a deeper tint, so that light text stays readable. */
+.dark ::highlight(preview-focus), .dark ::highlight(preview-passage) { background-color: rgb(245 158 11 / 0.4); }
+.dark ::highlight(preview-find) { background-color: rgb(245 158 11 / 0.3); }
+.dark ::highlight(preview-find-current) { background-color: rgb(249 115 22 / 0.6); }
 ::highlight(preview-passage) { background-color: rgb(253 230 138 / 0.6); }
 /* Source code: line numbers, the cited lines, and the colours of highlight.js (light and dark). */
 .code-view { @apply overflow-x-auto py-2 font-mono text-[0.78rem] leading-[1.6] text-zinc-800 dark:text-zinc-200; }

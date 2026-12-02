@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from .. import storage
+from .. import rag, storage
 from ..db import get_db
 from ..i18n import t
 from ..ingest.extract import CODE, IMAGES, _decode
@@ -79,6 +79,15 @@ def preview(doc_id: int, db: Session = Depends(get_db)):
     return out
 
 
+@router.get("/{doc_id}/focus")
+def focus(doc_id: int, chunk_id: int, text: str = "", passage: str = "", db: Session = Depends(get_db)):
+    """The sentences of a cited passage that the answer uses (highlighted alone in the preview). `passage`:
+    the text kept with the citation, for a document indexed again since the answer."""
+    chunk = db.get(Chunk, chunk_id)
+    source = chunk.text if chunk and chunk.document_id == doc_id else passage[:8000]
+    return {"fragments": rag.focus(source, text[:4000]) if source else []}
+
+
 @router.get("/{doc_id}/image")
 def image(doc_id: int, db: Session = Depends(get_db)):
     """An image document, to show it next to the text recognised in it."""
@@ -126,13 +135,23 @@ def _lines_to_find(text: str) -> list[str]:
         words = line.split()
         for i in range(0, len(words), 6):
             frag = " ".join(words[i : i + 6])
+            if len(frag) < 12 and i:
+                frag = " ".join(words[-6:])  # a short end of line: searched with the words before it
             if len(frag) >= 12:
                 out.append(frag)
     return out[:80]
 
 
 @router.get("/{doc_id}/page/{page}.png")
-def page_image(doc_id: int, page: int, chunk_id: int | None = None, q: str = "", db: Session = Depends(get_db)):
+def page_image(
+    doc_id: int,
+    page: int,
+    chunk_id: int | None = None,
+    q: str = "",
+    focus: str = "",
+    passage: str = "",
+    db: Session = Depends(get_db),
+):
     doc = _document(db, doc_id)
     if doc.extension != "pdf":
         raise HTTPException(400, t("pdf_only"))
@@ -146,8 +165,12 @@ def page_image(doc_id: int, page: int, chunk_id: int | None = None, q: str = "",
         p = pdf[page - 1]
         if chunk_id:
             chunk = db.get(Chunk, chunk_id)
-            if chunk and chunk.document_id == doc.id:
-                for frag in _lines_to_find(chunk.text):
+            # `passage`: the text kept with an older citation, when the document was indexed again since.
+            text = chunk.text if chunk and chunk.document_id == doc.id else passage[:8000]
+            if text:
+                # Only what the answer uses (`focus`: its text), else the whole passage.
+                used = rag.focus(text, focus[:4000]) if focus else []
+                for frag in _lines_to_find("\n".join(used) or text):
                     for quad in p.search_for(frag, quads=True):
                         annot = p.add_highlight_annot(quad)
                         annot.set_colors(stroke=(1, 0.9, 0.55))

@@ -260,3 +260,18 @@ def test_document_filter_is_literal(admin):
     admin.post("/api/documents/upload", files=files, data={"paths": ["plan_a.txt", "planxa.txt"]}, headers=H)
     names = [d["name"] for d in admin.get("/api/documents", params={"q": "plan_a"}).json()["documents"]]
     assert names == ["plan_a.txt"]
+
+
+def test_focus_keeps_only_what_the_answer_uses():
+    from app.rag import focus
+
+    passage = (
+        "1. The customer reports the defect within 30 days of delivery, with the order number.\n"
+        "2. The technician opens a return ticket and sends a prepaid label within 48 hours.\n"
+        "3. On receipt, the workshop checks the product within 5 working days."
+    )
+    assert focus(passage, "The workshop checks a returned product within 5 working days [1].") == [
+        "3. On receipt, the workshop checks the product within 5 working days."
+    ]
+    assert len(focus(passage, "Report it within 30 days; a label comes within 48 hours [1].")) == 2
+    assert focus(passage, "I couldn't find this information in your documents.") == []

@@ -36,7 +36,7 @@ export function PreviewProvider({ children }) {
     <PreviewContext.Provider value={{ open, close }}>
       <div className="flex h-full">
         <div className="min-w-0 flex-1">{children}</div>
-        {target && <PreviewPanel key={`${target.documentId}-${target.chunkId}`} target={target} onClose={close} />}
+        {target && <PreviewPanel key={`${target.documentId}-${target.chunkId}-${target.focus || ''}`} target={target} onClose={close} />}
       </div>
     </PreviewContext.Provider>
   )
@@ -63,6 +63,37 @@ function textRanges(root, needle) {
     }
   }
   return ranges
+}
+
+/** A sentence in the page, even across formatting (bold, links: several text nodes), whatever the spaces. */
+function findText(root, needle) {
+  if (!root || !needle) return null
+  const flat = []
+  const where = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.nodeValue
+    for (let i = 0; i < text.length; i++) {
+      const ch = /\s/.test(text[i]) ? ' ' : text[i].toLocaleLowerCase()
+      if (ch === ' ' && (flat.length === 0 || flat[flat.length - 1] === ' ')) continue
+      flat.push(ch)
+      where.push([node, i])
+    }
+  }
+  const target = needle.replace(/\s+/g, ' ').trim().toLocaleLowerCase()
+  // The passage may number or prefix a line differently ("1. ", "- "): try the sentence, then its main part.
+  for (const candidate of [target, target.replace(/^(\d+[.)]|[-*•])\s+/, ''), target.slice(0, 80)]) {
+    if (candidate.length < 8) continue
+    const at = flat.join('').indexOf(candidate)
+    if (at === -1) continue
+    const [startNode, startOffset] = where[at]
+    const [endNode, endOffset] = where[at + candidate.length - 1]
+    const range = new Range()
+    range.setStart(startNode, startOffset)
+    range.setEnd(endNode, endOffset + 1)
+    return range
+  }
+  return null
 }
 
 /** The whole phrase where it appears, otherwise each of its words (a search like "hotel limit"). */
@@ -107,7 +138,7 @@ function useFind(rootRef, scrollRef, query, deps) {
 
 /* --- Bodies by kind ---------------------------------------------------------------------------------------- */
 
-function Passages({ doc, chunkId, hitRef }) {
+function Passages({ doc, chunkId, hitRef, focused }) {
   return (
     <article className="space-y-3 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
       {doc.passages.map((p, i) => {
@@ -116,7 +147,7 @@ function Passages({ doc, chunkId, hitRef }) {
         return (
           <div key={p.chunk_id} ref={hit ? hitRef : undefined}>
             {showSection && <h3 className="mb-1 mt-3 font-semibold text-zinc-900 dark:text-zinc-100">{p.section}</h3>}
-            <p className={cx('whitespace-pre-line', hit && 'md-hit')}>{p.text}</p>
+            <p className={cx('whitespace-pre-line', hit && !focused && 'md-hit')}>{p.text}</p>
           </div>
         )
       })}
@@ -177,9 +208,10 @@ function passageText(doc, chunkId) {
 }
 
 /** Code and plain text: the cited passage is found in the source by its first line. */
-function Source({ doc, chunkId, code, scrollRef }) {
+function Source({ doc, chunkId, code, scrollRef, focused }) {
   const ref = useRef(null)
   useEffect(() => {
+    if (focused) return
     const first = passageText(doc, chunkId).split('\n').find((l) => l.trim().length > 8)
     if (!first || !ref.current) return
     const [range] = textRanges(ref.current, first.trim().slice(0, 80))
@@ -187,7 +219,7 @@ function Source({ doc, chunkId, code, scrollRef }) {
     if (supportsHighlights) CSS.highlights.set('preview-passage', new Highlight(range))
     setTimeout(() => scrollRef.current && scrollToRange(range, scrollRef.current), 50)
     return () => supportsHighlights && CSS.highlights.delete('preview-passage')
-  }, [doc, chunkId, scrollRef])
+  }, [doc, chunkId, scrollRef, focused])
   return (
     <pre
       ref={ref}
@@ -202,7 +234,7 @@ function Source({ doc, chunkId, code, scrollRef }) {
 }
 
 /** Source code: coloured, with line numbers; the lines of the cited passage are highlighted. */
-function CodeView({ doc, chunkId }) {
+function CodeView({ doc, chunkId, focused }) {
   const lines = useMemo(() => highlightLines(doc.content, doc.extension), [doc])
   const passage = doc.passages?.find((p) => p.chunk_id === chunkId)
   const first = passage?.page || 0 // for code, a passage's `page` is its first line
@@ -226,7 +258,7 @@ function CodeView({ doc, chunkId }) {
       <code>
         {lines.map((html, i) => {
           const n = i + 1
-          const hit = n >= first && n <= last
+          const hit = !focused && n >= first && n <= last
           return (
             <div
               key={n}
@@ -243,7 +275,7 @@ function CodeView({ doc, chunkId }) {
   )
 }
 
-function ImageDoc({ doc, chunkId, hitRef }) {
+function ImageDoc({ doc, chunkId, hitRef, focused }) {
   const [failed, setFailed] = useState(false)
   return (
     <div className="space-y-4">
@@ -258,7 +290,7 @@ function ImageDoc({ doc, chunkId, hitRef }) {
       {doc.passages.length > 0 && (
         <section>
           <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-400">{t('preview.recognized_text')}</h3>
-          <Passages doc={doc} chunkId={chunkId} hitRef={hitRef} />
+          <Passages doc={doc} chunkId={chunkId} hitRef={hitRef} focused={focused} />
         </section>
       )}
     </div>
@@ -279,6 +311,10 @@ function PreviewPanel({ target, onClose }) {
   const [finding, setFinding] = useState(Boolean(target.query))
   const [query, setQuery] = useState(target.query || '')
   const [pdfHits, setPdfHits] = useState(null)
+  const [chunkId, setChunkId] = useState(target.chunkId)
+  // From an answer: only the sentences of the passage the answer uses are highlighted.
+  const [fragments, setFragments] = useState([])
+  const [focusMissed, setFocusMissed] = useState(false)
   const hitRef = useRef(null)
   const bodyRef = useRef(null)
   const scrollRef = useRef(null)
@@ -288,13 +324,41 @@ function PreviewPanel({ target, onClose }) {
     api
       .get(`/api/documents/${target.documentId}/preview`)
       .then((d) => {
+        // A citation from before the document was indexed again: find its passage by its text.
+        if (target.passage && d.passages && !d.passages.some((p) => p.chunk_id === target.chunkId)) {
+          const start = target.passage.slice(0, 60)
+          const found = d.passages.find((p) => p.text.startsWith(start) || target.passage.startsWith(p.text.slice(0, 60)))
+          if (found) setChunkId(found.chunk_id)
+        }
         setDoc(d)
         if (d.kind === 'pdf' && !target.page && target.chunkId) setPage(d.chunk_pages[target.chunkId] || 1)
       })
       .catch((e) => setError(e.message))
   }, [target])
 
+  useEffect(() => {
+    if (!target.focus || !target.chunkId) return
+    const params = new URLSearchParams({ chunk_id: target.chunkId, text: target.focus, passage: (target.passage || '').slice(0, 1500) })
+    api.get(`/api/documents/${target.documentId}/focus?${params}`).then((r) => setFragments(r.fragments)).catch(() => {})
+  }, [target])
+
   const pdf = doc?.kind === 'pdf'
+  const focused = fragments.length > 0 && !focusMissed
+
+  useEffect(() => {
+    if (!doc || pdf || !fragments.length || !supportsHighlights) return
+    const timer = setTimeout(() => {
+      const ranges = fragments.map((f) => findText(bodyRef.current, f)).filter(Boolean)
+      if (!ranges.length) return setFocusMissed(true) // not found as displayed: the whole passage is shown
+      CSS.highlights.set('preview-focus', new Highlight(...ranges))
+      if (scrollRef.current) scrollToRange(ranges[0], scrollRef.current)
+    }, 80)
+    return () => {
+      clearTimeout(timer)
+      CSS.highlights.delete('preview-focus')
+    }
+  }, [doc, pdf, fragments])
+
   const goTo = useCallback(
     (p) => {
       if (!doc || p < 1 || p > doc.pages || p === page) return
@@ -310,8 +374,8 @@ function PreviewPanel({ target, onClose }) {
   }, [pdf, doc, target.chunkId, goTo])
 
   useEffect(() => {
-    if (doc && !pdf) setTimeout(() => hitRef.current?.scrollIntoView({ block: 'center' }), 50)
-  }, [doc, pdf])
+    if (doc && !pdf && !target.focus) setTimeout(() => hitRef.current?.scrollIntoView({ block: 'center' }), 50)
+  }, [doc, pdf, target.focus])
 
   // Keyboard: Esc closes, ⌘F / Ctrl+F finds in the document, ← → turn the PDF pages.
   useEffect(() => {
@@ -375,6 +439,8 @@ function PreviewPanel({ target, onClose }) {
 
   const params = new URLSearchParams()
   if (target.chunkId) params.set('chunk_id', target.chunkId)
+  if (target.focus) params.set('focus', target.focus)
+  if (target.passage) params.set('passage', target.passage.slice(0, 1500))
   if (query.trim().length >= 2) params.set('q', query.trim())
   const Icon = KIND_ICON[doc?.kind] || FileText
   const meta =
@@ -407,12 +473,12 @@ function PreviewPanel({ target, onClose }) {
       </div>
     )
   else if (doc.kind === 'markdown')
-    body = <Markdown text={doc.content} highlight={passageText(doc, target.chunkId)} className="prose-doc" />
+    body = <Markdown text={doc.content} highlight={focused ? '' : passageText(doc, chunkId)} className="prose-doc" />
   else if (doc.kind === 'plain' && ['csv', 'tsv'].includes(doc.extension)) body = <CsvTable doc={doc} />
-  else if (doc.kind === 'code') body = <CodeView doc={doc} chunkId={target.chunkId} />
-  else if (doc.kind === 'plain') body = <Source doc={doc} chunkId={target.chunkId} code={false} scrollRef={scrollRef} />
-  else if (doc.kind === 'image') body = <ImageDoc doc={doc} chunkId={target.chunkId} hitRef={hitRef} />
-  else body = <Passages doc={doc} chunkId={target.chunkId} hitRef={hitRef} />
+  else if (doc.kind === 'code') body = <CodeView doc={doc} chunkId={chunkId} focused={focused} />
+  else if (doc.kind === 'plain') body = <Source doc={doc} chunkId={chunkId} code={false} scrollRef={scrollRef} focused={focused} />
+  else if (doc.kind === 'image') body = <ImageDoc doc={doc} chunkId={chunkId} hitRef={hitRef} focused={focused} />
+  else body = <Passages doc={doc} chunkId={chunkId} hitRef={hitRef} focused={focused} />
 
   const findCount = pdf
     ? pdfHits && (pdfHits.length ? t('preview.found_pages', { count: pdfHits.length }) : t('preview.not_found'))

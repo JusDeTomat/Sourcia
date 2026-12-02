@@ -24,3 +24,6 @@ desktop/assets/Sourcia.icns
 build/
 dist/
 documents/
+
+# Local tool configuration
+.claude/

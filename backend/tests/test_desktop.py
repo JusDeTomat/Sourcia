@@ -44,3 +44,19 @@ def test_import_folder(admin, tmp_path):
     assert docs["Procedures/welcome.md"]["status"] == "ready"
     r = admin.post("/api/documents/import", json={"paths": [str(folder)]}, headers=H)
     assert sorted(r.json()["unchanged"]) == ["note.txt", "welcome.md"]
+
+
+def test_static_files_through_a_symbolic_link(tmp_path, monkeypatch):
+    """In the macOS app the interface folder is a symbolic link: its files are still served (the logo)."""
+    from app import main
+
+    real = tmp_path / "Resources" / "static"
+    real.mkdir(parents=True)
+    (real / "favicon.svg").write_text("<svg/>")
+    (real / "index.html").write_text("<html></html>")
+    link = tmp_path / "Frameworks" / "static"
+    link.parent.mkdir()
+    link.symlink_to(real)
+    monkeypatch.setattr(main, "STATIC_DIR", link.resolve())
+    assert str(main.spa("favicon.svg").path) == str(real / "favicon.svg")
+    assert str(main.spa("../../etc/passwd").path) == str(real / "index.html")

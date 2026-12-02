@@ -32,7 +32,8 @@ _handler.setFormatter(JsonFormatter())
 logging.basicConfig(level=logging.INFO, handlers=[_handler])
 log = logging.getLogger("sourcia")
 
-STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+# Resolved: in the macOS app this folder is reached through a symbolic link (Frameworks/static -> Resources/static).
+STATIC_DIR = (Path(__file__).resolve().parent.parent / "static").resolve()
 
 
 def _load_and_start() -> None:

@@ -4,7 +4,7 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -106,12 +106,17 @@ def health():
     return {"ok": True, "ready": index.ready, "passages": index.size}
 
 
-if (STATIC_DIR / "index.html").exists():
+if (STATIC_DIR / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
 
-    @app.get("/{path:path}", include_in_schema=False)
-    def spa(path: str):
-        target = (STATIC_DIR / path).resolve()
-        if path and target.is_file() and STATIC_DIR in target.parents:
-            return FileResponse(target)
-        return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/{path:path}", include_in_schema=False)
+def spa(path: str):
+    """The interface (built into backend/static): its files, and index.html for every other address."""
+    target = (STATIC_DIR / path).resolve()
+    if path and target.is_file() and STATIC_DIR in target.parents:
+        return FileResponse(target)
+    index_file = STATIC_DIR / "index.html"
+    if not index_file.exists():
+        raise HTTPException(404, t("interface_missing"))
+    return FileResponse(index_file)

@@ -100,6 +100,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "key_rejected": "API key rejected by the service.",
         "service_error": "The service returned an error ({code}). Check the model name.",
         "server_only_desktop": "Only available in the desktop app.",
+        "interface_missing": "The interface is not built: run make frontend.",
         # Company console
         "admin_only": "Reserved for the administrator (open the console with its administrator link).",
         "console_only": "This Sourcia is not a company console.",
@@ -247,6 +248,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "key_rejected": "Clé API refusée par le service.",
         "service_error": "Le service a répondu une erreur ({code}). Vérifiez le nom du modèle.",
         "server_only_desktop": "Disponible uniquement dans le logiciel de bureau.",
+        "interface_missing": "L'interface n'est pas construite : lancez make frontend.",
         "admin_only": "Réservé à l'administrateur (ouvrez la console avec son lien administrateur).",
         "console_only": "Ce Sourcia n'est pas une console d'entreprise.",
         "device_unknown": "Cette application n'est plus inscrite dans la console.",

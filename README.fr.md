@@ -137,7 +137,11 @@ Sans Docker : `uv run --directory backend python -m app.serve --host 0.0.0.0`.
 
 Pour un déploiement en entreprise, le serveur est aussi une console qui gère les applications de bureau des
 salariés. Au démarrage, il affiche un second lien, réservé à l'administrateur (`.admin_token` dans le volume
-de données, ou `SOURCIA_ADMIN_TOKEN`) ; il ouvre la page **Console** :
+de données, ou `SOURCIA_ADMIN_TOKEN`). Il ouvre la console, une interface à part avec un **tableau de bord**
+(parc, chiffres, points à vérifier : application silencieuse depuis 3 jours, documents illisibles, mise à jour,
+réglages non appliqués), les **applications** (recherche, filtres, et une page par application avec son
+activité), les **inscriptions**, les **réglages imposés**, les **statistiques** et un **journal** de toutes
+les actions :
 
 - **Inscrire des applications** : créez un code (valable 1 à 90 jours, pour autant d'applications que
   nécessaire) et donnez à l'équipe l'adresse de la console et le code. Dans chaque application : Réglages →

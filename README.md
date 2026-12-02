@@ -137,7 +137,10 @@ Without Docker: `uv run --directory backend python -m app.serve --host 0.0.0.0`.
 
 For a rollout in a company, the server is also a console that manages the employees' desktop apps. At
 start-up it prints a second link, for the administrator only (`.admin_token` in the data volume, or
-`SOURCIA_ADMIN_TOKEN`); it opens the **Console** page:
+`SOURCIA_ADMIN_TOKEN`). It opens the console, an interface of its own with a **dashboard** (fleet, figures,
+what needs a look: an app silent for 3 days, unreadable documents, an update, settings not applied), the
+**apps** (search, filters, and a page per app with its activity), **enrollment**, **imposed settings**,
+**statistics** and a **journal** of every action:
 
 - **Enroll apps**: create a code (valid 1 to 90 days, for any number of apps) and give the team the console
   address and the code. In each app: Settings → Company.

@@ -171,6 +171,8 @@ def _report_body() -> dict:
                 for u in st["unanswered"][:30]
             ],
             "top_documents": [{"name": d["name"], "count": d["count"]} for d in st["top_documents"]],
+            "timeline": st["timeline"],  # questions per day
+            "p95_latency_ms": st["p95_latency_ms"],
         },
         "errors": [t("documents_unreadable", count=counts["error"])] if counts["error"] else [],
         "policy_updated_at": ((state() or {}).get("policy") or {}).get("updated_at"),

@@ -49,7 +49,7 @@ def enroll(body: EnrollIn, db: Session = Depends(get_db)):
         time.sleep(1)  # slows down guessing
         raise HTTPException(403, t("enrollment_code_invalid"))
     device, token = console.enroll(db, body.name, body.user, body.platform, body.version)
-    audit(db, "device_enrolled", f"{device.name} ({device.user})")
+    audit(db, "device_enrolled", f"{device.name} ({device.user})" if device.user else device.name)
     return {"device_id": device.id, "token": token} | _answer(device)
 
 

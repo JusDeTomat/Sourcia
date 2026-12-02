@@ -90,6 +90,13 @@ def test_enroll_impose_report_revoke(company):
 
     # Back on the console: the app is listed, with its documents, and counts in the company statistics.
     s.server = True
+    home = company.get("/api/admin/overview").json()
+    assert home["devices"]["active"] == 1 and home["devices"]["online"] == 1 and home["policy"]["lock"]
+    detail = company.get(f"/api/admin/devices/{home['recent'][0]['id']}").json()
+    assert detail["user"] == "Anne" and len(detail["stats"]["timeline"]) == 30
+    assert len(company.get("/api/admin/stats").json()["timeline"]) == 30
+    actions = [e["action"] for e in company.get("/api/admin/journal").json()]
+    assert {"device_enrolled", "policy_updated", "enrollment_code_created"} <= set(actions)
     device = company.get("/api/admin/devices").json()[0]
     assert device["user"] == "Anne" and device["online"] and device["policy_applied"]
     assert {"all", "ready", "error", "folders"} <= set(device["documents"])

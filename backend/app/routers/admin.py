@@ -2,7 +2,7 @@
 enrollment codes and the statistics of the whole company."""
 
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from .. import __version__, console
 from ..db import get_db
 from ..i18n import t
-from ..models import Device, EnrollmentCode
+from ..models import AuditLog, Device, EnrollmentCode
 from ..security import (
     ADMIN_COOKIE,
     COOKIE_NAME,
@@ -86,6 +86,7 @@ def forget(device_id: int, db: Session = Depends(get_db)):
         raise HTTPException(400, t("device_revoke_first"))
     db.delete(d)
     db.commit()
+    audit(db, "device_removed", d.name)
     return {"ok": True}
 
 
@@ -157,15 +158,21 @@ def revoke_code(code_id: int, db: Session = Depends(get_db)):
     if c:
         c.revoked = True
         db.commit()
+        audit(db, "enrollment_code_revoked", c.label or c.hint)
     return {"ok": True}
+
+
+def _active(db: Session):
+    return db.query(Device).filter(Device.revoked_at.is_(None))
 
 
 @router.get("/stats", dependencies=admin)
 def stats(db: Session = Depends(get_db)):
     """The statistics of the whole company: the sum of the last report of every app (30 days)."""
-    totals = Counter()
-    unanswered, cited = [], Counter()
-    for d in db.query(Device).filter(Device.revoked_at.is_(None)):
+    totals: Counter = Counter()
+    per_day: Counter = Counter()
+    unanswered, cited, per_device = [], Counter(), []
+    for d in _active(db):
         r = (d.report or {}).get("stats") or {}
         for key in ("questions", "answered", "rated", "useful"):
             totals[key] += int(r.get(key) or 0)
@@ -173,13 +180,115 @@ def stats(db: Session = Depends(get_db)):
         unanswered += [u | {"device": d.name, "user": d.user} for u in r.get("unanswered", [])]
         for doc in r.get("top_documents", []):
             cited[doc["name"]] += int(doc["count"])
+        for day in r.get("timeline", []):
+            per_day[day["date"]] += int(day["count"])
+        q = int(r.get("questions") or 0)
+        per_device.append(
+            {
+                "id": d.id,
+                "name": d.name,
+                "user": d.user,
+                "questions": q,
+                "answered_rate": int(r.get("answered") or 0) / q if q else None,
+            }
+        )
     q = totals["questions"]
+    today = datetime.now(UTC).date()
+    days = [(today - timedelta(days=i)).isoformat() for i in range(29, -1, -1)]
     return {
-        "devices": db.query(Device).filter(Device.revoked_at.is_(None)).count(),
+        "devices": _active(db).count(),
         "questions": q,
         "answered_rate": totals["answered"] / q if q else None,
         "satisfaction": totals["useful"] / totals["rated"] if totals["rated"] else None,
+        "rated": totals["rated"],
         "documents": totals["documents"],
+        "timeline": [{"date": d, "count": per_day.get(d, 0)} for d in days],
+        "per_device": sorted(per_device, key=lambda x: -x["questions"]),
         "unanswered": sorted(unanswered, key=lambda u: str(u.get("date")), reverse=True)[:100],
         "top_documents": [{"name": n, "count": c} for n, c in cited.most_common(10)],
     }
+
+
+@router.get("/overview", dependencies=admin)
+def overview(db: Session = Depends(get_db)):
+    """The console's home: state of the fleet, of the imposed settings and of the codes, and what needs a look."""
+    devices = [_device_out(d) for d in db.query(Device)]
+    active = [d for d in devices if not d["revoked"]]
+    p = console.policy()
+    now_ = datetime.now(UTC)
+    alerts = []
+    for d in active:
+        if not d["last_seen"] or now_ - aware(d["last_seen"]) > timedelta(days=3):
+            alerts.append(
+                {"kind": "silent", "device": d["id"], "name": d["name"], "user": d["user"], "since": d["last_seen"]}
+            )
+        if d["errors"]:
+            alerts.append(
+                {"kind": "errors", "device": d["id"], "name": d["name"], "user": d["user"], "detail": d["errors"][0]}
+            )
+        if d["outdated"]:
+            alerts.append(
+                {"kind": "outdated", "device": d["id"], "name": d["name"], "user": d["user"], "detail": d["version"]}
+            )
+        if p["enabled"] and d["online"] and not d["policy_applied"]:
+            alerts.append({"kind": "policy", "device": d["id"], "name": d["name"], "user": d["user"]})
+    codes = db.query(EnrollmentCode).filter(EnrollmentCode.revoked.is_(False)).all()
+    return {
+        "version": __version__,
+        "devices": {
+            "active": len(active),
+            "online": sum(1 for d in active if d["online"]),
+            "revoked": sum(1 for d in devices if d["revoked"]),
+            "outdated": sum(1 for d in active if d["outdated"]),
+            "policy_applied": sum(1 for d in active if d["policy_applied"]),
+        },
+        "policy": {"enabled": p["enabled"], "lock": p["lock"], "model": p["llm_model"], "updated_at": p["updated_at"]},
+        "codes": sum(1 for c in codes if aware(c.expires_at) > now_),
+        "alerts": alerts,
+        "recent": [d for d in sorted(active, key=lambda d: str(d["last_seen"] or ""), reverse=True)][:5],
+    }
+
+
+@router.get("/devices/{device_id}", dependencies=admin)
+def device_detail(device_id: int, db: Session = Depends(get_db)):
+    """One app: its state and the statistics of its last report."""
+    d = db.get(Device, device_id) or _not_found()
+    r = d.report or {}
+    st = r.get("stats") or {}
+    q = int(st.get("questions") or 0)
+    return _device_out(d) | {
+        "token_hint": d.token_hash[:8],
+        "stats": {
+            "questions": q,
+            "answered_rate": int(st.get("answered") or 0) / q if q else None,
+            "satisfaction": int(st.get("useful") or 0) / int(st["rated"]) if st.get("rated") else None,
+            "p95_latency_ms": st.get("p95_latency_ms"),
+            "timeline": st.get("timeline", []),
+            "unanswered": st.get("unanswered", []),
+            "top_documents": st.get("top_documents", []),
+        },
+    }
+
+
+# Actions recorded by the console (and by the server itself).
+CONSOLE_ACTIONS = {
+    "device_enrolled",
+    "device_revoked",
+    "device_left",
+    "device_removed",
+    "enrollment_code_revoked",
+    "policy_updated",
+    "enrollment_code_created",
+}
+
+
+@router.get("/journal", dependencies=admin)
+def journal(limit: int = 200, everything: bool = False, db: Session = Depends(get_db)):
+    """What happened: enrollments, revocations, imposed settings, codes (or every action with `everything`)."""
+    query = db.query(AuditLog).order_by(AuditLog.created_at.desc())
+    if not everything:
+        query = query.filter(AuditLog.action.in_(sorted(CONSOLE_ACTIONS)))
+    return [
+        {"id": a.id, "action": a.action, "detail": a.detail, "date": a.created_at}
+        for a in query.limit(min(limit, 1000))
+    ]

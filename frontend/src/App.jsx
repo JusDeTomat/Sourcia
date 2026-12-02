@@ -13,7 +13,7 @@ import StatsPage from './pages/Stats'
 import SettingsPage from './pages/Settings'
 import SearchPage from './pages/Search'
 import Welcome from './components/Welcome'
-import AdminPage from './pages/Admin'
+import ConsoleApp from './console/ConsoleApp'
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#/, '') || '/'
@@ -140,10 +140,18 @@ function Root() {
     )
   }
 
+  // The company console has its own interface (administrator link, server mode).
+  if (config.admin && route.startsWith('/admin')) {
+    return (
+      <div className="h-full" key={config.language}>
+        <ConsoleApp route={route} config={config} />
+      </div>
+    )
+  }
+
   let page
   const convMatch = route.match(/^\/c\/(\d+)/)
-  if (route === '/admin' && config.admin) page = <AdminPage />
-  else if (route === '/documents') page = <DocumentsPage />
+  if (route === '/documents') page = <DocumentsPage />
   else if (route === '/stats') page = <StatsPage />
   else if (route.startsWith('/search')) page = <SearchPage key={route} />
   else if (route === '/settings')

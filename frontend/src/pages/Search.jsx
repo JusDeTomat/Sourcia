@@ -4,6 +4,7 @@ import { api } from '../api'
 import { pending } from '../commands'
 import { cx, Page, Spinner } from '../components/ui'
 import { t } from '../i18n'
+import { isCode } from '../code'
 import { usePreview } from '../components/Preview'
 
 function Highlighted({ text, spans }) {
@@ -118,8 +119,18 @@ export default function SearchPage() {
                     onClick={() => preview.open({ documentId: g.document_id, chunkId: m.chunk_id, page: m.page, name: g.document, query })}
                     className="block w-full px-4 py-3 text-left text-sm leading-relaxed text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
                   >
-                    <span className={cx('mb-1 block text-xs text-zinc-400')}>{m.page ? t('search.page', { n: m.page }) : m.section || t('search.excerpt')}</span>
-                    <Highlighted text={m.snippet} spans={m.highlights} />
+                    <span className={cx('mb-1 block text-xs text-zinc-400')}>{m.page && isCode(g.extension)
+                        ? [m.section, t('chat.line_short', { n: m.page })].filter(Boolean).join(' · ')
+                        : m.page
+                          ? t('search.page', { n: m.page })
+                          : m.section || t('search.excerpt')}</span>
+                    {isCode(g.extension) ? (
+                      <pre className="overflow-x-auto whitespace-pre font-mono text-[0.78rem] leading-relaxed">
+                        <Highlighted text={m.snippet} spans={m.highlights} />
+                      </pre>
+                    ) : (
+                      <Highlighted text={m.snippet} spans={m.highlights} />
+                    )}
                   </button>
                 </li>
               ))}

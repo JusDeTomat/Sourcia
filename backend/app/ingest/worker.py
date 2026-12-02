@@ -39,6 +39,30 @@ def reindex_if_outdated() -> None:
             log.info("Index format changed: reindexing %d documents", count)
     marker.write_text(str(INDEX_VERSION))
     _retry_with_ocr()
+    _reindex_code()
+
+
+CODE_INDEX_VERSION = "2"  # 2: source code read by definition (class, function) with line numbers
+
+
+def _reindex_code() -> None:
+    """Source code files are read again when the way they are read changes (not the other documents,
+    whose vectors would be computed again for nothing)."""
+    from .extract import CODE
+
+    marker = get_settings().data_dir / "code_index_version"
+    if (marker.read_text().strip() if marker.exists() else "1") == CODE_INDEX_VERSION:
+        return
+    with SessionLocal() as db:
+        count = (
+            db.query(Document)
+            .filter(Document.extension.in_(sorted(CODE)), Document.status != "error")
+            .update({"status": "pending"}, synchronize_session=False)
+        )
+        db.commit()
+    if count:
+        log.info("Source code read by definition: reading %d files again", count)
+    marker.write_text(CODE_INDEX_VERSION)
 
 
 def _retry_with_ocr() -> None:

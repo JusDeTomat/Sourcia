@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { t } from '../i18n'
+import { highlight } from '../code'
 
 const TRAILING_REFERENCES = /^\**(sources?|r[ée]f[ée]rences?)\**\s*:?\s*(\[\d+\][\s,]*)+\.?$/i
 const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([\w+-]*)/
@@ -237,7 +238,8 @@ function Block({ block: b, onCite, onAsk, k }) {
     case 'code':
       return (
         <pre data-lang={b.lang || undefined}>
-          <code>{b.text}</code>
+          {/* highlight.js escapes the code: only its own <span class="hljs-…"> tags are in this HTML. */}
+          <code dangerouslySetInnerHTML={{ __html: highlight(b.text, b.lang) }} />
         </pre>
       )
     case 'quote':

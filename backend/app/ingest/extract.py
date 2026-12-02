@@ -108,7 +108,7 @@ def extract(data: bytes, extension: str) -> tuple[list[Block], int]:
         if ext == "rtf":
             return _rtf(data), 0
         if ext in CODE:
-            return _code(data), 0
+            return _code(data, ext), 0
         if ext in IMAGES:
             return _image(data, ext), 0
     except ExtractionError:
@@ -351,12 +351,95 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
-def _code(data: bytes) -> list[Block]:
-    """Source code and configuration: paragraphs separated by blank lines, line breaks kept."""
+# Definitions that open a section in source code: "class Invoice", "def total", "function render"…
+_DEFINITION = re.compile(
+    r"^(?P<indent>\s*)(?:export\s+)?(?:default\s+)?(?:pub(?:\([\w:]+\))?\s+)?"
+    r"(?:(?:public|private|protected|internal|static|final|abstract|async|override|open|inline|suspend|sealed|data|"
+    r"partial|virtual|unsafe|extern|const|local)\s+)*"
+    r"(?P<kind>class|interface|struct|enum|trait|impl|object|module|record|protocol|extension|def|defp|defmodule|fn|"
+    r"func|function|fun|sub|procedure|macro)\s+(?:\([^)]*\)\s*)?(?P<name>[A-Za-z_$][\w$.:<>]*)"
+)
+# const render = (props) => …  /  render: function (…)
+_ARROW = re.compile(
+    r"^(?P<indent>\s*)(?:export\s+)?(?:const|let|var)\s+(?P<name>[A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>"
+)
+_SQL = re.compile(
+    r"^(?P<indent>\s*)create\s+(?:or\s+replace\s+)?(?P<kind>table|view|function|procedure|trigger|index)\s+(?:if\s+not\s+exists\s+)?(?P<name>[\w.\"`]+)",
+    re.I,
+)
+_CONFIG_SECTION = re.compile(r"^(?P<indent>)\[\[?(?P<name>[^\]]+)\]\]?\s*$")  # [section] of INI / TOML
+_FUNCTIONS = {"def", "defp", "fn", "func", "fun", "function", "sub", "procedure", "macro"}
+_CONFIG = {"ini", "cfg", "conf", "toml"}
+_CODE_BLOCK_TOKENS = 220  # a long function is cut into pieces of about this size, at line boundaries
+
+
+def _definition(line: str, ext: str) -> tuple[int, str] | None:
+    """(indentation, label) when the line opens a definition."""
+    for pattern in (_DEFINITION, _ARROW, _SQL) if ext not in _CONFIG else (_CONFIG_SECTION,):
+        if m := pattern.match(line):
+            name = re.sub(r"<.*$", "", m.group("name")).strip('"`:')
+            kind = (m.groupdict().get("kind") or "").lower()
+            if pattern is _CONFIG_SECTION:
+                label = name
+            elif pattern is _ARROW or kind in _FUNCTIONS:
+                label = f"{name}()"
+            else:
+                label = f"{kind} {name}"  # class Invoice, table invoices…
+            return len(m.group("indent").expandtabs(4)), label
+    return None
+
+
+def _code(data: bytes, ext: str = "") -> list[Block]:
+    """Source code and configuration, line breaks kept. Each piece knows its definition (the section,
+    "class Invoice › total()") and its first line (kept in `page`: shown as "line 42" for code)."""
     if b"\x00" in data[:4096]:
         raise ExtractionError(t("empty_file"))  # binary content with a text extension
-    text = _decode(data).replace("\r\n", "\n")
-    blocks = [Block(p.strip("\n")) for p in re.split(r"\n\s*\n", text) if p.strip()]
+    from .chunk import count_tokens
+
+    lines = _decode(data).replace("\r\n", "\n").split("\n")
+    blocks: list[Block] = []
+    stack: list[tuple[int, str]] = []  # open definitions: (indentation, label)
+    piece: list[str] = []
+    start = 1
+
+    def flush() -> None:
+        nonlocal piece
+        text = "\n".join(piece).strip("\n")
+        if text.strip():
+            first = start + next(i for i, ln in enumerate(piece) if ln.strip())
+            blocks.append(Block(text, page=first, section=" › ".join(label for _, label in stack) or None))
+        piece = []
+
+    for number, line in enumerate(lines, start=1):
+        definition = _definition(line, ext)
+        indent = len(line) - len(line.lstrip()) if line.strip() else None
+        if definition:
+            flush()
+            start = number
+            while stack and stack[-1][0] >= definition[0]:
+                stack.pop()
+            stack.append(definition)
+        elif (
+            ext not in _CONFIG
+            and indent is not None
+            and stack
+            and indent <= stack[-1][0]
+            and not re.match(r"^\s*[}\])]|^\s*end\b", line)
+        ):
+            # Back at the level of the definition (Python, YAML…): its body is over.
+            flush()
+            start = number
+            while stack and indent <= stack[-1][0]:
+                stack.pop()
+        if not piece:
+            start = number
+        if not line.strip() and piece and count_tokens("\n".join(piece)) >= _CODE_BLOCK_TOKENS // 2:
+            flush()  # a blank line in a long piece: a good place to cut
+            continue
+        piece.append(line)
+        if count_tokens("\n".join(piece)) >= _CODE_BLOCK_TOKENS:
+            flush()
+    flush()
     if not blocks:
         raise ExtractionError(t("empty_file"))
     return blocks

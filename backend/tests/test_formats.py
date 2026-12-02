@@ -122,3 +122,31 @@ def test_preview_kinds(admin):
         p = admin.get(f"/api/documents/{docs[name]['id']}/preview").json()
         assert p["kind"] == kind and p["content"] and p["passages"], name
     assert admin.get(f"/api/documents/{docs['guide.md']['id']}/preview").json()["content"] == MARKDOWN
+
+
+PYTHON = '''"""Invoices."""
+TAX = 0.2
+
+
+class Invoice:
+    """An invoice."""
+
+    def total(self):
+        return sum(self.lines) * (1 + TAX)
+
+
+def send(invoice):
+    return mailer.send(invoice)
+'''
+
+
+def test_code_is_read_by_definition_with_line_numbers():
+    blocks, _ = extract(PYTHON.encode(), "py")
+    where = {b.section: b.page for b in blocks}
+    assert where == {None: 1, "class Invoice": 5, "class Invoice › total()": 8, "send()": 12}
+    assert "    def total(self):\n        return sum(self.lines) * (1 + TAX)" in [b.text for b in blocks]
+
+    ts = "export interface Order {\n  ref: string\n}\n\nexport const delay = (o: Order) => {\n  return 5\n}\n"
+    assert [(b.section, b.page) for b in extract(ts.encode(), "ts")[0]] == [("interface Order", 1), ("delay()", 5)]
+    toml = "[project]\nname = 'x'\n\n[tool.ruff]\nline-length = 120\n"
+    assert [b.section for b in extract(toml.encode(), "toml")[0]] == ["project", "tool.ruff"]

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..i18n import t
+from ..ingest.extract import CODE
 from ..models import Chunk, Document
 from ..search import highlight_spans, index
 from ..security import require_session
@@ -53,6 +54,19 @@ def _snippet(text: str, query: str, width: int = 280) -> tuple[str, list[tuple[i
     return prefix + text[start:end] + suffix, out
 
 
+def _code_snippet(text: str, query: str, before: int = 2, after: int = 5) -> tuple[str, list[tuple[int, int]]]:
+    """Source code keeps its lines: a few lines around the first match, without their common indentation."""
+    lines = text.split("\n")
+    spans = highlight_spans(text, query)
+    first = text.count("\n", 0, spans[0][0]) if spans else 0
+    start, end = max(0, first - before), min(len(lines), first + after + 1)
+    window = lines[start:end]
+    indent = min((len(ln) - len(ln.lstrip()) for ln in window if ln.strip()), default=0)
+    snippet = "\n".join(ln[indent:] for ln in window).strip("\n")
+    snippet = ("…\n" if start > 0 else "") + snippet + ("\n…" if end < len(lines) else "")
+    return snippet, highlight_spans(snippet, query)
+
+
 @router.get("/search")
 def search(q: str, folder_id: int | None = None, document_id: int | None = None, db: Session = Depends(get_db)):
     if not index.ready:
@@ -83,7 +97,7 @@ def search(q: str, folder_id: int | None = None, document_id: int | None = None,
             },
         )
         if len(g["matches"]) < 3:
-            snippet, spans = _snippet(c.text, q)
+            snippet, spans = _code_snippet(c.text, q) if d.extension in CODE else _snippet(c.text, q)
             g["matches"].append(
                 {"chunk_id": c.id, "page": c.page, "section": c.section, "snippet": snippet, "highlights": spans}
             )

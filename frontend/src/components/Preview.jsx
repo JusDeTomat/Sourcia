@@ -7,6 +7,7 @@ import { api } from '../api'
 import { openDocument, platform } from '../native'
 import { t } from '../i18n'
 import Markdown from './Markdown'
+import { highlightLines, isCode, languageName } from '../code'
 import { cx, formatSize, IconButton, Spinner } from './ui'
 
 const PreviewContext = createContext({ open: () => {}, close: () => {} })
@@ -200,6 +201,48 @@ function Source({ doc, chunkId, code, scrollRef }) {
   )
 }
 
+/** Source code: coloured, with line numbers; the lines of the cited passage are highlighted. */
+function CodeView({ doc, chunkId }) {
+  const lines = useMemo(() => highlightLines(doc.content, doc.extension), [doc])
+  const passage = doc.passages?.find((p) => p.chunk_id === chunkId)
+  const first = passage?.page || 0 // for code, a passage's `page` is its first line
+  // Its last line: found in the source (the passage leaves out blank lines, so counting would fall short).
+  const last = useMemo(() => {
+    if (!first) return 0
+    const end = passage.text.trimEnd().split('\n').pop().trim()
+    const source = doc.content.split('\n')
+    const count = passage.text.split('\n').length
+    for (let i = first - 1 + count - 1; i < Math.min(source.length, first - 1 + count * 3 + 20); i++) {
+      if (end && source[i]?.trim() === end) return i + 1
+    }
+    return first + count - 1
+  }, [first, passage, doc])
+  const hitRef = useRef(null)
+  useEffect(() => {
+    if (first) setTimeout(() => hitRef.current?.scrollIntoView({ block: 'center' }), 50)
+  }, [first])
+  return (
+    <pre className="code-view">
+      <code>
+        {lines.map((html, i) => {
+          const n = i + 1
+          const hit = n >= first && n <= last
+          return (
+            <div
+              key={n}
+              ref={n === first ? hitRef : undefined}
+              data-n={n}
+              className={cx('code-line', hit && 'code-hit')}
+              // highlight.js escapes the code: only its own <span class="hljs-…"> tags are in this HTML.
+              dangerouslySetInnerHTML={{ __html: html || ' ' }}
+            />
+          )
+        })}
+      </code>
+    </pre>
+  )
+}
+
 function ImageDoc({ doc, chunkId, hitRef }) {
   const [failed, setFailed] = useState(false)
   return (
@@ -334,7 +377,16 @@ function PreviewPanel({ target, onClose }) {
   if (target.chunkId) params.set('chunk_id', target.chunkId)
   if (query.trim().length >= 2) params.set('q', query.trim())
   const Icon = KIND_ICON[doc?.kind] || FileText
-  const meta = doc && [doc.extension.toUpperCase(), doc.size ? formatSize(doc.size) : null, doc.pages > 1 ? t('preview.pages', { count: doc.pages }) : null].filter(Boolean).join(' · ')
+  const meta =
+    doc &&
+    [
+      isCode(doc.extension) ? languageName(doc.extension) : doc.extension.toUpperCase(),
+      doc.size ? formatSize(doc.size) : null,
+      doc.pages > 1 ? t('preview.pages', { count: doc.pages }) : null,
+      doc.kind === 'code' && doc.content ? t('preview.lines', { count: doc.content.split('\n').length }) : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
 
   let body
   if (error) body = <p className="text-sm text-red-600">{error}</p>
@@ -357,7 +409,8 @@ function PreviewPanel({ target, onClose }) {
   else if (doc.kind === 'markdown')
     body = <Markdown text={doc.content} highlight={passageText(doc, target.chunkId)} className="prose-doc" />
   else if (doc.kind === 'plain' && ['csv', 'tsv'].includes(doc.extension)) body = <CsvTable doc={doc} />
-  else if (doc.kind === 'code' || doc.kind === 'plain') body = <Source doc={doc} chunkId={target.chunkId} code={doc.kind === 'code'} scrollRef={scrollRef} />
+  else if (doc.kind === 'code') body = <CodeView doc={doc} chunkId={target.chunkId} />
+  else if (doc.kind === 'plain') body = <Source doc={doc} chunkId={target.chunkId} code={false} scrollRef={scrollRef} />
   else if (doc.kind === 'image') body = <ImageDoc doc={doc} chunkId={target.chunkId} hitRef={hitRef} />
   else body = <Passages doc={doc} chunkId={target.chunkId} hitRef={hitRef} />
 
@@ -474,7 +527,13 @@ function PreviewPanel({ target, onClose }) {
       </header>
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-4">
-        <div ref={bodyRef} className={cx(!pdf && doc && 'rounded-md bg-white p-5 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800')}>
+        <div
+          ref={bodyRef}
+          className={cx(
+            !pdf && doc && 'rounded-md bg-white shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800',
+            !pdf && doc && (doc.kind === 'code' ? 'overflow-hidden' : 'p-5'),
+          )}
+        >
           {body}
           {doc?.truncated && <p className="mt-3 text-xs text-zinc-400">{t('preview.truncated')}</p>}
         </div>

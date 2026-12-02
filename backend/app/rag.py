@@ -50,7 +50,12 @@ class Source:
 
     @property
     def label(self) -> str:
-        loc = t("page_short", n=self.page) if self.page else (self.section or "")
+        from .ingest.extract import CODE
+
+        if self.page and self.extension in CODE:  # for source code, `page` is the first line
+            loc = " — ".join(x for x in (self.section, t("line_short", n=self.page)) if x)
+        else:
+            loc = t("page_short", n=self.page) if self.page else (self.section or "")
         return f"{self.document}" + (f" — {loc}" if loc else "")
 
 

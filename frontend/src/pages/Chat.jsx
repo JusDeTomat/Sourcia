@@ -8,8 +8,11 @@ import { usePreview } from '../components/Preview'
 import ScopePicker, { EMPTY_SCOPE } from '../components/ScopePicker'
 import { Button, cx, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
+import { isCode } from '../code'
 
 function location(src) {
+  // For source code, `page` is the first line of the passage, and the section its function or class.
+  if (src.page && isCode(src.extension)) return [src.section, t('chat.line_short', { n: src.page })].filter(Boolean).join(' · ')
   if (src.page) return t('chat.page_short', { n: src.page })
   return src.section || ''
 }

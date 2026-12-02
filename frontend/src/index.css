@@ -64,6 +64,26 @@ body { @apply bg-white text-zinc-900 antialiased; }
 ::highlight(preview-find) { background-color: rgb(253 230 138 / 0.7); color: inherit; }
 ::highlight(preview-find-current) { background-color: rgb(251 146 60 / 0.8); color: inherit; }
 ::highlight(preview-passage) { background-color: rgb(253 230 138 / 0.6); }
+/* Source code: line numbers, the cited lines, and the colours of highlight.js (light and dark). */
+.code-view { @apply overflow-x-auto py-2 font-mono text-[0.78rem] leading-[1.6] text-zinc-800 dark:text-zinc-200; }
+.code-line { @apply whitespace-pre pr-4; padding-left: 3.75rem; position: relative; min-height: 1.6em; }
+.code-line::before { content: attr(data-n); @apply absolute left-0 w-12 select-none pr-3 text-right text-zinc-400 dark:text-zinc-600; }
+.code-hit { @apply bg-amber-100/80 dark:bg-amber-500/15; box-shadow: inset 3px 0 0 rgb(245 158 11); }
+.hljs-keyword, .hljs-built_in, .hljs-selector-tag, .hljs-literal { @apply text-violet-700 dark:text-violet-300; }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-variable { @apply text-emerald-700 dark:text-emerald-300; }
+.hljs-comment, .hljs-quote, .hljs-meta { @apply italic text-zinc-400 dark:text-zinc-500; }
+.hljs-number, .hljs-symbol, .hljs-bullet { @apply text-amber-700 dark:text-amber-300; }
+.hljs-title, .hljs-title.function_, .hljs-section { @apply text-sky-700 dark:text-sky-300; }
+.hljs-title.class_, .hljs-type { @apply text-rose-700 dark:text-rose-300; }
+.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-params, .hljs-property { @apply text-orange-700 dark:text-orange-300; }
+.hljs-tag, .hljs-name { @apply text-blue-700 dark:text-blue-300; }
+.hljs-deletion { @apply text-red-700 dark:text-red-300; }
+:is(.prose-answer, .prose-doc) pre .hljs-keyword, :is(.prose-answer, .prose-doc) pre .hljs-built_in { color: #c4b5fd; }
+:is(.prose-answer, .prose-doc) pre .hljs-string { color: #6ee7b7; }
+:is(.prose-answer, .prose-doc) pre .hljs-comment { color: #71717a; }
+:is(.prose-answer, .prose-doc) pre .hljs-number { color: #fcd34d; }
+:is(.prose-answer, .prose-doc) pre :is(.hljs-title, .hljs-section) { color: #7dd3fc; }
+:is(.prose-answer, .prose-doc) pre :is(.hljs-attr, .hljs-variable, .hljs-params, .hljs-property) { color: #fdba74; }
 .md-hit { @apply -mx-2 rounded-md bg-amber-100/80 px-2 py-1 ring-1 ring-amber-200 dark:bg-amber-500/15 dark:ring-amber-500/30; }
 
 .caret::after { content: "▍"; @apply ml-0.5 animate-pulse text-zinc-400; }

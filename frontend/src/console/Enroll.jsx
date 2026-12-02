@@ -21,7 +21,7 @@ function Copyable({ label, value, large }) {
   )
 }
 
-export default function Enroll() {
+export default function Enroll({ embedded = false }) {
   const [codes, setCodes] = useState([])
   const [created, setCreated] = useState(null)
   const [label, setLabel] = useState('')
@@ -40,7 +40,11 @@ export default function Enroll() {
 
   return (
     <>
-      <Header title={t('admin.enroll')} subtitle={t('admin.enroll_help')} />
+      {embedded ? (
+        <Header title={t('deploy.codes_title')} subtitle={t('deploy.codes_help')} />
+      ) : (
+        <Header title={t('admin.enroll')} subtitle={t('admin.enroll_help')} />
+      )}
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">
           <Card title={t('admin.code_create')}>

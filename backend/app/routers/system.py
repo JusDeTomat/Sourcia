@@ -32,9 +32,20 @@ def app_info(request: Request):
         "data_dir": str(s.data_dir.resolve()),
         "server": s.server,
         "admin": is_admin(request),  # company console opened with the administrator link
+        "company": _company(s),
         # The welcome assistant is shown at the first start, not to someone who already has documents.
         "onboarded": s.onboarded or _has_documents(),
     }
+
+
+def _company(s) -> dict | None:
+    """A desktop app of a company: the configuration file found (account not created yet), or the account."""
+    if s.server:
+        return None
+    from .. import managed
+
+    state = managed.public_state()
+    return {"provisioning": state.get("provisioning"), "account": state.get("account"), "managed": state["managed"]}
 
 
 def _has_documents() -> bool:

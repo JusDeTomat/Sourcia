@@ -7,14 +7,16 @@ Documents never leave the computers: a report holds counts, the AI used, and the
 """
 
 import hashlib
+import hmac
 import json
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .models import Device, EnrollmentCode
+from .models import Account, Device, EnrollmentCode
 from .security import aware, decrypt, encrypt
 
 ONLINE_MINUTES = 15  # an app that reported within this delay is shown online (it reports every 5 minutes)
@@ -118,3 +120,101 @@ def device_for(db: Session, token: str) -> Device | None:
 
 def online(device: Device) -> bool:
     return bool(device.last_seen) and datetime.now(UTC) - aware(device.last_seen) < timedelta(minutes=ONLINE_MINUTES)
+
+
+# --- Accounts and deployment ------------------------------------------------------------------------------
+
+
+PASSWORD_MIN = 8
+_SCRYPT = {"n": 2**14, "r": 8, "p": 1}
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest_ = hashlib.scrypt(password.encode(), salt=salt, dklen=32, **_SCRYPT)
+    return f"scrypt${_SCRYPT['n']}${_SCRYPT['r']}${_SCRYPT['p']}${salt.hex()}${digest_.hex()}"
+
+
+def check_password(password: str, stored: str) -> bool:
+    try:
+        _, n, r, p, salt, expected = stored.split("$")
+        got = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), dklen=32, n=int(n), r=int(r), p=int(p))
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(got.hex(), expected)
+
+
+def _deployment_file():
+    return get_settings().data_dir / "deployment.json"
+
+
+def deployment(with_key: bool = False) -> dict:
+    """How the software is distributed: the console address written in the configuration file, the e-mail
+    domains allowed to create an account, and the deployment key (shown only in the file)."""
+    try:
+        data = json.loads(_deployment_file().read_text())
+    except (OSError, ValueError):
+        data = {}
+    out = {
+        "console_url": data.get("console_url", ""),
+        "domains": data.get("domains", []),
+        "has_key": bool(data.get("key")),
+        "key_created_at": data.get("key_created_at"),
+    }
+    if with_key and data.get("key"):
+        out["key"] = decrypt(data["key"].encode()).decode()
+    return out
+
+
+def _save_deployment(data: dict) -> None:
+    path = _deployment_file()
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    path.chmod(0o600)
+
+
+def save_deployment(console_url: str, domains: list[str]) -> dict:
+    try:
+        data = json.loads(_deployment_file().read_text())
+    except (OSError, ValueError):
+        data = {}
+    data["console_url"] = console_url.strip().rstrip("/")
+    data["domains"] = sorted({d.strip().lower().lstrip("@") for d in domains if d.strip()})
+    if not data.get("key"):
+        data |= _new_key()
+    _save_deployment(data)
+    return deployment()
+
+
+def _new_key() -> dict:
+    return {
+        "key": encrypt(secrets.token_urlsafe(24).encode()).decode(),
+        "key_created_at": datetime.now(UTC).isoformat(),
+    }
+
+
+def regenerate_key() -> dict:
+    """A new key: configuration files already distributed can no longer create accounts (signing in still works)."""
+    try:
+        data = json.loads(_deployment_file().read_text())
+    except (OSError, ValueError):
+        data = {}
+    _save_deployment(data | _new_key())
+    return deployment()
+
+
+def key_ok(key: str) -> bool:
+    expected = deployment(with_key=True).get("key")
+    return bool(expected) and hmac.compare_digest(key or "", expected)
+
+
+EMAIL = re.compile(r"^[^@\s]+@([^@\s]+\.[^@\s]+)$")
+
+
+def email_allowed(email: str) -> bool:
+    m = EMAIL.match(email)
+    domains = deployment()["domains"]
+    return bool(m) and (not domains or m.group(1).lower() in domains)
+
+
+def account_for(db: Session, email: str) -> Account | None:
+    return db.query(Account).filter_by(email=email.strip().lower()).first()

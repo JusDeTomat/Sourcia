@@ -58,10 +58,27 @@ def _archive_old_database() -> None:
     log.warning("Database from a previous version moved to %s", target)
 
 
+# Columns added to existing tables since SCHEMA_VERSION 2 (added in place: nothing is lost).
+ADDED_COLUMNS = {"devices": {"account_id": "INTEGER REFERENCES accounts(id) ON DELETE SET NULL"}}
+
+
+def _add_missing_columns() -> None:
+    inspector = inspect(engine)
+    with engine.begin() as conn:
+        for table, columns in ADDED_COLUMNS.items():
+            if table not in inspector.get_table_names():
+                continue
+            present = {c["name"] for c in inspector.get_columns(table)}
+            for name, definition in columns.items():
+                if name not in present:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {definition}"))
+
+
 def init_db() -> None:
     from . import models  # noqa: F401
 
     _archive_old_database()
     Base.metadata.create_all(engine)
+    _add_missing_columns()
     with engine.begin() as conn:
         conn.execute(text(f"PRAGMA user_version = {SCHEMA_VERSION}"))

@@ -142,8 +142,18 @@ what needs a look: an app silent for 3 days, unreadable documents, an update, se
 **apps** (search, filters, and a page per app with its activity), **enrollment**, **imposed settings**,
 **statistics** and a **journal** of every action:
 
-- **Enroll apps**: create a code (valid 1 to 90 days, for any number of apps) and give the team the console
-  address and the code. In each app: Settings → Company.
+- **Deploy with accounts** (the usual way): on the Deployment page, enter the console address as the
+  computers reach it and the company's e-mail domains (e.g. `@durand.fr`), then download
+  `sourcia-entreprise.json`. Distribute Sourcia with this file next to it (next to `Sourcia.app` or
+  `Sourcia.exe`), or let a fleet management tool place it in `/Library/Application Support/Sourcia/`
+  (macOS), `%ProgramData%\Sourcia\` (Windows) or `/etc/sourcia/` (Linux). At first launch the software
+  shows the account screen: each person creates an account with their company e-mail and a password (or
+  signs in on another computer), and gets the company settings at once. Without the file next to the app,
+  it can be opened from the first screen. The People page lists the accounts and their computers;
+  deactivating someone who left revokes all their computers. Renewing the key stops the files already
+  distributed from creating accounts.
+- **Enroll an app without an account**: create a code (valid 1 to 90 days, for any number of apps) and give
+  the console address and the code. In the app: Settings → Company.
 - **Impose settings**: company name, language, AI service, models and API key, applied by every app within
   5 minutes. **Locked**, employees can no longer change them; otherwise they are only suggested. An empty
   field is left to each app.

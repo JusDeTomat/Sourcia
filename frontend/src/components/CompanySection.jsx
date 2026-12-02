@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Building2, CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react'
 import { api } from '../api'
 import { formatDate, Button, ErrorText, Field, Input, useToast } from './ui'
+import { openCompanyFile } from './Welcome'
 import { t } from '../i18n'
 
 export default function CompanySection({ onChanged }) {
@@ -48,6 +49,14 @@ export default function CompanySection({ onChanged }) {
           }}
         >
           <p className="text-sm text-zinc-500">{t('company.help')}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => openCompanyFile().then((ok) => ok && window.location.reload()).catch((e) => setError(e.message))}
+          >
+            {t('company.open_file')}
+          </Button>
+          <p className="text-xs text-zinc-400">{t('company.or_code')}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('company.console')}>
               <Input required value={form.console} onChange={set('console')} placeholder="http://nas.local:8000" />
@@ -74,7 +83,11 @@ export default function CompanySection({ onChanged }) {
             </p>
           )}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-zinc-600 dark:text-zinc-400">
-            {state.user && (<><dt>{t('company.user')}</dt><dd>{state.user}</dd></>)}
+            {state.account ? (
+              <><dt>{t('company.account')}</dt><dd>{state.account.name} · {state.account.email}</dd></>
+            ) : (
+              state.user && (<><dt>{t('company.user')}</dt><dd>{state.user}</dd></>)
+            )}
             <dt>{t('company.last_report')}</dt>
             <dd>{state.last_report ? formatDate(state.last_report, true) : '—'}</dd>
             <dt>{t('company.imposed')}</dt>

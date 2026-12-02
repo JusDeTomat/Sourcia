@@ -143,9 +143,19 @@ réglages non appliqués), les **applications** (recherche, filtres, et une page
 activité), les **inscriptions**, les **réglages imposés**, les **statistiques** et un **journal** de toutes
 les actions :
 
-- **Inscrire des applications** : créez un code (valable 1 à 90 jours, pour autant d'applications que
-  nécessaire) et donnez à l'équipe l'adresse de la console et le code. Dans chaque application : Réglages →
-  Entreprise.
+- **Déployer avec des comptes** (le cas courant) : sur la page Déploiement, indiquez l'adresse de la
+  console telle que les ordinateurs l'atteignent et les domaines e-mail de l'entreprise (par exemple
+  `@durand.fr`), puis téléchargez `sourcia-entreprise.json`. Distribuez Sourcia avec ce fichier à côté (à
+  côté de `Sourcia.app` ou de `Sourcia.exe`), ou laissez votre outil de gestion de parc le déposer dans
+  `/Library/Application Support/Sourcia/` (macOS), `%ProgramData%\Sourcia\` (Windows) ou `/etc/sourcia/`
+  (Linux). Au premier lancement, le logiciel affiche l'écran de compte : chacun crée son compte avec son
+  e-mail professionnel et un mot de passe (ou se connecte sur un autre ordinateur), et reçoit aussitôt les
+  réglages de l'entreprise. Sans le fichier à côté de l'application, on l'ouvre depuis le premier écran. La
+  page Personnes liste les comptes et leurs ordinateurs ; désactiver une personne partie révoque tous ses
+  ordinateurs. Renouveler la clé empêche les fichiers déjà distribués de créer des comptes.
+- **Inscrire une application sans compte** : créez un code (valable 1 à 90 jours, pour autant
+  d'applications que nécessaire) et donnez l'adresse de la console et le code. Dans l'application :
+  Réglages → Entreprise.
 - **Imposer des réglages** : nom de l'entreprise, langue, service d'IA, modèles et clé API, appliqués par
   chaque application sous 5 minutes. **Verrouillés**, les salariés ne peuvent plus les changer ; sinon ils
   sont seulement proposés. Un champ vide est laissé au choix de chaque application.

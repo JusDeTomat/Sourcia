@@ -29,7 +29,7 @@ export default function Apps() {
   return (
     <>
       <Header title={t('admin.devices')} subtitle={t('admin.devices_help')}>
-        <Button onClick={() => go('/admin/enroll')}>{t('console.enroll_more')}</Button>
+        <Button onClick={() => go('/admin/deployment')}>{t('console.enroll_more')}</Button>
       </Header>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-56 flex-1">

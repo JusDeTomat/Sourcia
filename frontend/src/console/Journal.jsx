@@ -1,6 +1,6 @@
 /** What happened in the console: enrollments, revocations, imposed settings, codes. */
 import { useEffect, useState } from 'react'
-import { Ban, KeyRound, LogOut, Monitor, ScrollText, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { Ban, KeyRound, LogIn, LogOut, Monitor, Rocket, ScrollText, SlidersHorizontal, Trash2, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { api } from '../api'
 import { formatDate, Spinner } from '../components/ui'
 import { t } from '../i18n'
@@ -14,6 +14,12 @@ const ICONS = {
   policy_updated: SlidersHorizontal,
   enrollment_code_created: KeyRound,
   enrollment_code_revoked: KeyRound,
+  account_created: UserPlus,
+  account_signed_in: LogIn,
+  account_disabled: UserX,
+  account_enabled: UserCheck,
+  deployment_updated: Rocket,
+  deployment_key_renewed: Rocket,
 }
 
 export function ActionLine({ entry }) {

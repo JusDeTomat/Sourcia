@@ -10,7 +10,7 @@ from .. import __version__, console
 from ..config import get_settings
 from ..db import get_db
 from ..i18n import t
-from ..models import Device, now
+from ..models import Account, Device, now
 from ..security import audit
 
 router = APIRouter(prefix="/api/fleet", tags=["fleet"])
@@ -28,8 +28,9 @@ def _device(db: Session, authorization: str) -> Device:
     return device
 
 
-def _answer(device: Device) -> dict:
-    if device.revoked_at:
+def _answer(device: Device, db: Session | None = None) -> dict:
+    account = db.get(Account, device.account_id) if db and device.account_id else None
+    if device.revoked_at or (account and account.disabled_at):
         return {"revoked": True, "policy": None}
     p = console.policy(with_key=True)
     return {"revoked": False, "policy": p if p["enabled"] else None, "console_version": __version__}
@@ -50,7 +51,7 @@ def enroll(body: EnrollIn, db: Session = Depends(get_db)):
         raise HTTPException(403, t("enrollment_code_invalid"))
     device, token = console.enroll(db, body.name, body.user, body.platform, body.version)
     audit(db, "device_enrolled", f"{device.name} ({device.user})" if device.user else device.name)
-    return {"device_id": device.id, "token": token} | _answer(device)
+    return {"device_id": device.id, "token": token} | _answer(device, db)
 
 
 @router.post("/report", dependencies=[Depends(_server_only)])
@@ -63,7 +64,82 @@ def report(body: dict, authorization: str = Header(default=""), db: Session = De
         device.platform = str(body.get("platform", device.platform))[:40]
         device.report = body
         db.commit()
-    return _answer(device)
+    return _answer(device, db)
+
+
+class DeviceIn(BaseModel):
+    name: str = Field(max_length=120)
+    platform: str = Field(default="", max_length=40)
+    version: str = Field(default="", max_length=20)
+
+
+class SignupIn(BaseModel):
+    key: str = Field(max_length=100)
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=200)
+    device: DeviceIn
+
+
+class LoginIn(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=200)
+    device: DeviceIn
+
+
+@router.get("/company", dependencies=[Depends(_server_only)])
+def company(key: str):
+    """What the account screen of a company app shows (it holds the deployment key of the configuration file)."""
+    if not console.key_ok(key):
+        time.sleep(1)
+        raise HTTPException(403, t("deployment_key_invalid"))
+    p = console.policy()
+    return {"company": p["company_name"], "domains": console.deployment()["domains"]}
+
+
+def _new_device(db: Session, account: Account, device: DeviceIn) -> dict:
+    d, token = console.enroll(db, device.name, account.name, device.platform, device.version)
+    d.account_id = account.id
+    account.last_login = now()
+    db.commit()
+    return {"device_id": d.id, "token": token, "account": {"name": account.name, "email": account.email}} | _answer(
+        d, db
+    )
+
+
+@router.post("/signup", dependencies=[Depends(_server_only)])
+def signup(body: SignupIn, db: Session = Depends(get_db)):
+    """An employee creates their account from the software: company e-mail, password."""
+    if not console.key_ok(body.key):
+        time.sleep(1)
+        raise HTTPException(403, t("deployment_key_invalid"))
+    email = body.email.strip().lower()
+    if not console.email_allowed(email):
+        raise HTTPException(
+            400, t("email_not_allowed", domains=", ".join(f"@{d}" for d in console.deployment()["domains"]))
+        )
+    if len(body.password) < console.PASSWORD_MIN:
+        raise HTTPException(400, t("password_too_short", n=console.PASSWORD_MIN))
+    if console.account_for(db, email):
+        raise HTTPException(409, t("account_exists"))
+    account = Account(name=body.name.strip(), email=email, password_hash=console.hash_password(body.password))
+    db.add(account)
+    db.commit()
+    audit(db, "account_created", f"{account.name} <{account.email}>")
+    return _new_device(db, account, body.device)
+
+
+@router.post("/login", dependencies=[Depends(_server_only)])
+def login(body: LoginIn, db: Session = Depends(get_db)):
+    """Signing in on a computer (a new one, or after reinstalling)."""
+    account = console.account_for(db, body.email)
+    if not account or not console.check_password(body.password, account.password_hash):
+        time.sleep(1)  # slows down guessing
+        raise HTTPException(401, t("login_failed"))
+    if account.disabled_at:
+        raise HTTPException(403, t("account_disabled"))
+    audit(db, "account_signed_in", account.email)
+    return _new_device(db, account, body.device)
 
 
 @router.post("/leave", dependencies=[Depends(_server_only)])

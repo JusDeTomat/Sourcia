@@ -114,6 +114,20 @@ class AuditLog(Base):
 # --- Company console (server mode): the desktop apps it manages ------------------------------------------
 
 
+class Account(Base):
+    """A person of the company, with an account created in the software (e-mail of the company + password)."""
+
+    __tablename__ = "accounts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(200))  # scrypt, with its salt and parameters
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_login: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Device(Base):
     """A desktop app enrolled in this console. It authenticates with a token; only its hash is stored."""
 
@@ -129,6 +143,7 @@ class Device(Base):
     last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     report: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # last state sent by the app
+    account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
 
 
 class EnrollmentCode(Base):

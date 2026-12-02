@@ -110,7 +110,7 @@ def test_enroll_impose_report_revoke(company):
     assert state["revoked"] and not state["locked"]
     assert s.llm_api_key == ""  # the company's key does not stay on a revoked computer
     managed.leave()
-    assert managed.public_state() == {"managed": False}
+    assert managed.public_state() == {"managed": False, "provisioning": None}
     s.server = True
     assert company.delete(f"/api/admin/devices/{device['id']}", headers=H).json() == {"ok": True}
 
@@ -121,3 +121,81 @@ def test_console_is_for_the_administrator_only(company, monkeypatch):
     assert company.get("/api/app").json()["admin"] is False
     monkeypatch.setattr(get_settings(), "server", False)
     assert company.post("/api/fleet/enroll", json={"code": "x", "name": "y"}, headers=H).status_code == 404
+
+
+def test_company_accounts(company):
+    """IT sets up the deployment and distributes the configuration file; employees create their account in
+    the software with their company e-mail, and get the company settings at once."""
+    s = get_settings()
+    policy = {
+        "enabled": True,
+        "lock": True,
+        "company_name": "Durand Industries",
+        "language": "",
+        "llm_base_url": "",
+        "llm_model": "",
+        "embedding_model": "",
+        "llm_api_key": None,
+    }
+    company.put("/api/admin/policy", json=policy, headers=H)
+    d = company.put(
+        "/api/admin/deployment", json={"console_url": "http://console.example", "domains": ["@Durand.fr"]}, headers=H
+    ).json()
+    assert d["domains"] == ["durand.fr"] and d["has_key"] and "key" not in d
+    file = company.get("/api/admin/deployment/file")
+    assert "attachment" in file.headers["content-disposition"]
+
+    # On an employee's computer: the file is opened, an account is created.
+    s.server = False
+    state = company.post("/api/managed/provisioning", json={"content": file.text}, headers=H).json()
+    assert state["provisioning"] == {
+        "company": "Durand Industries",
+        "console": "http://console.example",
+        "domains": ["durand.fr"],
+    }
+    refused = company.post(
+        "/api/managed/signup", json={"name": "Anne", "email": "anne@gmail.com", "password": "secret-123"}, headers=H
+    )
+    assert refused.status_code == 400 and "@durand.fr" in refused.json()["detail"]
+    short = company.post(
+        "/api/managed/signup", json={"name": "Anne", "email": "anne@durand.fr", "password": "abc"}, headers=H
+    )
+    assert short.status_code == 400
+    state = company.post(
+        "/api/managed/signup",
+        json={"name": "Anne Martin", "email": "Anne@Durand.fr", "password": "secret-123"},
+        headers=H,
+    ).json()
+    assert (
+        state["managed"] and state["locked"] and state["account"] == {"name": "Anne Martin", "email": "anne@durand.fr"}
+    )
+    assert s.company_name == "Durand Industries" and company.get("/api/app").json()["onboarded"] is True
+
+    # Another computer: signing in (a wrong password is refused).
+    managed.leave()
+    assert (
+        company.post(
+            "/api/managed/login", json={"email": "anne@durand.fr", "password": "wrong-pass"}, headers=H
+        ).status_code
+        == 400
+    )
+    assert company.post(
+        "/api/managed/login", json={"email": "anne@durand.fr", "password": "secret-123"}, headers=H
+    ).json()["managed"]
+
+    # Anne leaves the company: her account is deactivated, her computers revoked.
+    s.server = True
+    account = company.get("/api/admin/accounts").json()[0]
+    assert account["email"] == "anne@durand.fr" and len(account["devices"]) == 2
+    company.post(f"/api/admin/accounts/{account['id']}/disable", headers=H)
+    s.server = False
+    assert managed.report()["revoked"]
+    managed.leave()
+    assert (
+        company.post(
+            "/api/managed/login", json={"email": "anne@durand.fr", "password": "secret-123"}, headers=H
+        ).status_code
+        == 400
+    )
+    (s.data_dir / managed.PROVISIONING).unlink()
+    s.server = True

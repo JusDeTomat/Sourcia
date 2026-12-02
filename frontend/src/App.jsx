@@ -14,6 +14,7 @@ import SettingsPage from './pages/Settings'
 import SearchPage from './pages/Search'
 import Welcome from './components/Welcome'
 import ConsoleApp from './console/ConsoleApp'
+import AccountScreen from './components/AccountScreen'
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#/, '') || '/'
@@ -132,10 +133,25 @@ function Root() {
     )
   }
 
+  // A company computer (configuration file from the IT department) not signed in yet: account first.
+  if (config.company?.provisioning && !config.company.managed) {
+    return (
+      <div className="h-full" key={config.language}>
+        <AccountScreen
+          provisioning={config.company.provisioning}
+          onDone={() => {
+            navigate('/documents')
+            loadConfig()
+          }}
+        />
+      </div>
+    )
+  }
+
   if (!config.onboarded && !config.admin) {
     return (
       <div className="h-full" key={config.language}>
-        <Welcome onDone={() => { navigate('/'); loadConfig() }} />
+        <Welcome onDone={() => { navigate('/'); loadConfig() }} onCompanyFile={loadConfig} />
       </div>
     )
   }

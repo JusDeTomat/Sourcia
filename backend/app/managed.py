@@ -10,10 +10,13 @@ The documents themselves never leave the computer.
 import contextlib
 import json
 import logging
+import os
 import platform
 import socket
+import sys
 import threading
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 
@@ -66,7 +69,12 @@ def locked() -> bool:
 def public_state() -> dict:
     data = state()
     if not data:
-        return {"managed": False}
+        p = provisioning()
+        # A company computer not signed in yet: the account screen shows the company and its domains.
+        company = (
+            {"company": p.get("company", ""), "console": p["console"], "domains": p.get("domains", [])} if p else None
+        )
+        return {"managed": False, "provisioning": company}
     policy = data.get("policy") or {}
     return {
         "managed": True,
@@ -77,6 +85,7 @@ def public_state() -> dict:
         "last_error": data.get("last_error"),
         "revoked": bool(data.get("revoked")),
         "locked": locked(),
+        "account": data.get("account"),
         "policy": {
             k: policy.get(k, "") for k in ("company_name", "language", "llm_base_url", "llm_model", "embedding_model")
         }
@@ -138,6 +147,114 @@ def _detail(r: httpx.Response) -> str:
         return str(r.json().get("detail") or "")
     except ValueError:
         return ""
+
+
+# --- Company configuration file: accounts ----------------------------------------------------------------
+
+PROVISIONING = "sourcia-entreprise.json"
+
+
+def _provisioning_places() -> list[Path]:
+    """Where the configuration file distributed by the IT department may be: given by the user (copied into
+    the data folder), next to the app, or in the system folder a fleet management tool (MDM) writes to."""
+    places = [get_settings().data_dir / PROVISIONING]
+    if os.environ.get("SOURCIA_COMPANY_FILE"):
+        places.insert(0, Path(os.environ["SOURCIA_COMPANY_FILE"]))
+    if getattr(sys, "frozen", False):
+        exe = Path(sys.executable).resolve()
+        places += [exe.parent / PROVISIONING]
+        if sys.platform == "darwin" and len(exe.parents) > 3:
+            app = exe.parents[2]  # Sourcia.app
+            places += [app / "Contents" / "Resources" / PROVISIONING, app.parent / PROVISIONING]
+    if sys.platform == "darwin":
+        places.append(Path("/Library/Application Support/Sourcia") / PROVISIONING)
+    elif os.name == "nt":
+        places.append(Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "Sourcia" / PROVISIONING)
+    else:
+        places.append(Path("/etc/sourcia") / PROVISIONING)
+    return places
+
+
+def _valid(data: object) -> bool:
+    return isinstance(data, dict) and data.get("sourcia") == 1 and bool(data.get("console")) and bool(data.get("key"))
+
+
+def provisioning() -> dict | None:
+    """The company configuration of this computer, if any: {company, console, key, domains}."""
+    for place in _provisioning_places():
+        try:
+            data = json.loads(place.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if _valid(data):
+            return data
+    return None
+
+
+def import_provisioning(content: str) -> dict:
+    """A configuration file opened by the user: kept in the data folder."""
+    try:
+        data = json.loads(content)
+    except ValueError as exc:
+        raise ManagedError(t("provisioning_invalid")) from exc
+    if not _valid(data):
+        raise ManagedError(t("provisioning_invalid"))
+    path = get_settings().data_dir / PROVISIONING
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    path.chmod(0o600)
+    return data
+
+
+def _device() -> dict:
+    return {
+        "name": socket.gethostname().removesuffix(".local"),
+        "platform": f"{platform.system()} {platform.release()}",
+        "version": __version__,
+    }
+
+
+def _account_call(path: str, body: dict) -> dict:
+    p = provisioning()
+    if not p:
+        raise ManagedError(t("provisioning_invalid"))
+    if state():
+        raise ManagedError(t("already_managed"))
+    console = p["console"].rstrip("/")
+    try:
+        r = httpx.post(_url(console, path), headers=HEADERS, json=body | {"device": _device()}, timeout=20)
+    except httpx.HTTPError as exc:
+        raise ManagedError(t("console_unreachable", url=console)) from exc
+    if r.status_code != 200:
+        raise ManagedError(_detail(r) or t("console_refused", code=r.status_code))
+    answer = r.json()
+    _save(
+        {
+            "console": console,
+            "device_id": answer["device_id"],
+            "token": encrypt(answer["token"].encode()).decode(),
+            "user": answer["account"]["name"],
+            "account": answer["account"],
+            "enrolled_at": datetime.now(UTC).isoformat(),
+            "last_report": None,
+            "last_error": None,
+            "revoked": False,
+            "policy": None,
+        }
+    )
+    _apply(answer)
+    trigger()
+    return public_state()
+
+
+def signup(name: str, email: str, password: str) -> dict:
+    p = provisioning() or {}
+    return _account_call(
+        "/api/fleet/signup", {"key": p.get("key", ""), "name": name, "email": email, "password": password}
+    )
+
+
+def login(email: str, password: str) -> dict:
+    return _account_call("/api/fleet/login", {"email": email, "password": password})
 
 
 def _report_body() -> dict:

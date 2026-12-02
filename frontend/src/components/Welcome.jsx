@@ -40,7 +40,15 @@ function Command({ children }) {
   return <code className="block rounded-lg bg-zinc-100 px-3 py-2 font-mono text-xs dark:bg-zinc-900">{children}</code>
 }
 
-function CompanyStep({ settings, onNext }) {
+/** "My company gave me a file": the configuration file of the IT department (account screen next). */
+export async function openCompanyFile() {
+  const [path] = await pickPaths(false)
+  if (path) await api.post('/api/managed/provisioning', { path })
+  return Boolean(path)
+}
+
+function CompanyStep({ settings, onNext, onCompanyFile }) {
+  const toast = useToast()
   const [name, setName] = useState(settings.company_name || '')
   const [language, setLang] = useState(settings.language || 'en')
   const submit = async (e) => {
@@ -62,7 +70,18 @@ function CompanyStep({ settings, onNext }) {
           <option value="en">English</option>
         </select>
       </Field>
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-3">
+        {!platform.server ? (
+          <button
+            type="button"
+            className="text-left text-xs text-brand-700 hover:underline dark:text-brand-100"
+            onClick={() => openCompanyFile().then((ok) => ok && onCompanyFile()).catch((e) => toast(e.message, 'error'))}
+          >
+            {t('welcome.company_file')}
+          </button>
+        ) : (
+          <span />
+        )}
         <Button type="submit" disabled={!name.trim()}>{t('welcome.next')}</Button>
       </div>
     </form>
@@ -234,7 +253,7 @@ function DoneStep({ onFinish }) {
   )
 }
 
-export default function Welcome({ onDone }) {
+export default function Welcome({ onDone, onCompanyFile }) {
   const [step, setStep] = useState('company')
   const [settings, setSettings] = useState(null)
   useEffect(() => {
@@ -252,7 +271,7 @@ export default function Welcome({ onDone }) {
       <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/60">
         <Steps step={step} />
         {!settings ? null : step === 'company' ? (
-          <CompanyStep settings={settings} onNext={(s) => { setSettings({ ...settings, ...s }); setStep('documents') }} />
+          <CompanyStep settings={settings} onNext={(s) => { setSettings({ ...settings, ...s }); setStep('documents') }} onCompanyFile={onCompanyFile} />
         ) : step === 'documents' ? (
           <DocumentsStep onNext={() => setStep('ai')} />
         ) : step === 'ai' ? (

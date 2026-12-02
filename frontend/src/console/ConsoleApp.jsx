@@ -1,25 +1,28 @@
 /**
  * The company console: its own interface, opened with the administrator link (server mode).
- * Routes: #/admin (dashboard), #/admin/apps[/id], #/admin/enroll, #/admin/policy, #/admin/stats, #/admin/journal.
+ * Routes: #/admin (dashboard), #/admin/apps[/id], #/admin/people, #/admin/deployment, #/admin/policy, #/admin/stats,
+ * #/admin/journal.
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  ArrowLeft, BarChart3, Building2, KeyRound, LayoutDashboard, Monitor, ScrollText, ShieldCheck, SlidersHorizontal,
+  ArrowLeft, BarChart3, Building2, LayoutDashboard, Monitor, Rocket, ScrollText, ShieldCheck, SlidersHorizontal, Users,
 } from 'lucide-react'
 import { api } from '../api'
 import { cx, Spinner } from '../components/ui'
 import { t } from '../i18n'
 import Apps, { AppDetail } from './Apps'
 import Dashboard from './Dashboard'
-import Enroll from './Enroll'
+import Deployment from './Deployment'
 import Journal from './Journal'
+import People from './People'
 import Policy from './Policy'
 import Stats from './Stats'
 
 const NAV = [
   { path: '/admin', label: 'console.nav_dashboard', icon: LayoutDashboard },
   { path: '/admin/apps', label: 'console.nav_apps', icon: Monitor, count: 'apps' },
-  { path: '/admin/enroll', label: 'console.nav_enroll', icon: KeyRound },
+  { path: '/admin/people', label: 'console.nav_people', icon: Users },
+  { path: '/admin/deployment', label: 'console.nav_deployment', icon: Rocket },
   { path: '/admin/policy', label: 'console.nav_policy', icon: SlidersHorizontal },
   { path: '/admin/stats', label: 'console.nav_stats', icon: BarChart3 },
   { path: '/admin/journal', label: 'console.nav_journal', icon: ScrollText },
@@ -58,7 +61,8 @@ export default function ConsoleApp({ route, config }) {
   if (!overview) page = <Spinner />
   else if (detail) page = <AppDetail id={Number(detail[1])} onChanged={refresh} />
   else if (route.startsWith('/admin/apps')) page = <Apps onChanged={refresh} />
-  else if (route === '/admin/enroll') page = <Enroll />
+  else if (route === '/admin/people') page = <People />
+  else if (route === '/admin/deployment' || route === '/admin/enroll') page = <Deployment />
   else if (route === '/admin/policy') page = <Policy overview={overview} onChanged={refresh} />
   else if (route === '/admin/stats') page = <Stats />
   else if (route === '/admin/journal') page = <Journal />

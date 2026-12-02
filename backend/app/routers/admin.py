@@ -1,18 +1,19 @@
 """Company console (server mode, administrator link): the fleet of desktop apps, imposed settings,
 enrollment codes and the statistics of the whole company."""
 
+import json
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import __version__, console
 from ..db import get_db
 from ..i18n import t
-from ..models import AuditLog, Device, EnrollmentCode
+from ..models import Account, AuditLog, Device, EnrollmentCode
 from ..security import (
     ADMIN_COOKIE,
     COOKIE_NAME,
@@ -277,6 +278,12 @@ CONSOLE_ACTIONS = {
     "device_left",
     "device_removed",
     "enrollment_code_revoked",
+    "account_created",
+    "account_signed_in",
+    "account_disabled",
+    "account_enabled",
+    "deployment_updated",
+    "deployment_key_renewed",
     "policy_updated",
     "enrollment_code_created",
 }
@@ -292,3 +299,104 @@ def journal(limit: int = 200, everything: bool = False, db: Session = Depends(ge
         {"id": a.id, "action": a.action, "detail": a.detail, "date": a.created_at}
         for a in query.limit(min(limit, 1000))
     ]
+
+
+# --- People and deployment ------------------------------------------------------------------------------
+
+
+@router.get("/accounts", dependencies=admin)
+def accounts(db: Session = Depends(get_db)):
+    """The people with an account, and their computers."""
+    devices: dict[int, list] = {}
+    for d in db.query(Device).filter(Device.account_id.isnot(None)):
+        devices.setdefault(d.account_id, []).append(d)
+    out = []
+    for a in db.query(Account).order_by(Account.name):
+        mine = devices.get(a.id, [])
+        seen = [aware(d.last_seen) for d in mine if d.last_seen]
+        out.append(
+            {
+                "id": a.id,
+                "name": a.name,
+                "email": a.email,
+                "created_at": a.created_at,
+                "last_login": a.last_login,
+                "last_seen": max(seen) if seen else None,
+                "disabled": bool(a.disabled_at),
+                "devices": [
+                    {"id": d.id, "name": d.name, "online": console.online(d), "revoked": bool(d.revoked_at)}
+                    for d in mine
+                ],
+            }
+        )
+    return out
+
+
+@router.post("/accounts/{account_id}/disable", dependencies=admin)
+def disable_account(account_id: int, db: Session = Depends(get_db)):
+    """Someone who left: the account can no longer sign in, and its computers stop receiving the settings."""
+    a = db.get(Account, account_id) or _not_found()
+    a.disabled_at = a.disabled_at or datetime.now(UTC)
+    for d in db.query(Device).filter_by(account_id=a.id, revoked_at=None):
+        d.revoked_at = datetime.now(UTC)
+    db.commit()
+    audit(db, "account_disabled", f"{a.name} <{a.email}>")
+    return {"ok": True}
+
+
+@router.post("/accounts/{account_id}/enable", dependencies=admin)
+def enable_account(account_id: int, db: Session = Depends(get_db)):
+    """The account can sign in again (on each computer, the person signs in again)."""
+    a = db.get(Account, account_id) or _not_found()
+    a.disabled_at = None
+    db.commit()
+    audit(db, "account_enabled", f"{a.name} <{a.email}>")
+    return {"ok": True}
+
+
+class DeploymentIn(BaseModel):
+    console_url: str = Field(max_length=300)
+    domains: list[str] = Field(default_factory=list, max_length=20)
+
+
+@router.get("/deployment", dependencies=admin)
+def read_deployment(request: Request):
+    d = console.deployment()
+    # The address the administrator uses is a good first guess for the one the computers will use.
+    return d | {"suggested_url": str(request.base_url).rstrip("/")}
+
+
+@router.put("/deployment", dependencies=admin)
+def update_deployment(body: DeploymentIn, db: Session = Depends(get_db)):
+    if not body.console_url.startswith(("http://", "https://")):
+        raise HTTPException(400, t("url_scheme"))
+    d = console.save_deployment(body.console_url, body.domains)
+    audit(db, "deployment_updated", f"{d['console_url']} {' '.join(d['domains'])}")
+    return d
+
+
+@router.post("/deployment/key", dependencies=admin)
+def new_deployment_key(db: Session = Depends(get_db)):
+    d = console.regenerate_key()
+    audit(db, "deployment_key_renewed")
+    return d
+
+
+@router.get("/deployment/file", dependencies=admin)
+def deployment_file():
+    """The configuration file distributed with the software (it lets the computers create accounts)."""
+    d = console.deployment(with_key=True)
+    if not d.get("key") or not d["console_url"]:
+        raise HTTPException(400, t("deployment_incomplete"))
+    content = {
+        "sourcia": 1,
+        "company": console.policy()["company_name"],
+        "console": d["console_url"],
+        "key": d["key"],
+        "domains": d["domains"],
+    }
+    return Response(
+        json.dumps(content, indent=2, ensure_ascii=False),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="sourcia-entreprise.json"'},
+    )

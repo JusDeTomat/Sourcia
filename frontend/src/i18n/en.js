@@ -319,6 +319,7 @@ export default {
   "settings.theme_light": "Light",
   "settings.theme_system": "Same as system",
   "settings.welcome_again": "Show the welcome assistant",
+  "sidebar.answering": "Answer being written",
   "sidebar.confirm_delete": "Delete “{title}”?",
   "sidebar.conversations": "Conversations",
   "sidebar.delete": "Delete",

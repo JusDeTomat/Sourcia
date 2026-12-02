@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Check, Copy, Download, FileText, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
-import { api, streamChat } from '../api'
+import { api, followChat, streamChat } from '../api'
 import { saveBase64, saveText } from '../native'
 import { pending } from '../commands'
 import Markdown from '../components/Markdown'
@@ -309,11 +309,18 @@ export default function ChatPage({ conversationId, config, onConversationChange,
         setMessages(c.messages)
         const last = [...c.messages].reverse().find((m) => m.role === 'user')
         if (last?.scope) setScope({ ...EMPTY_SCOPE, ...last.scope })
+        // An answer is still being written (asked before leaving the page): follow it again.
+        if (c.generating) {
+          setMessages([...c.messages, { role: 'assistant', content: '', pending: true, sources: [] }])
+          receive((signal, onEvent) => followChat({ conversationId, signal, onEvent }))
+        }
       })
       .catch(() => (window.location.hash = '/'))
       .finally(() => setLoading(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId])
 
+  // Leaving the page stops reading the answer, not writing it: the server finishes and saves it.
   useEffect(() => () => abortRef.current?.abort(), [])
 
   // Question typed in the command palette.
@@ -332,19 +339,19 @@ export default function ChatPage({ conversationId, config, onConversationChange,
 
   const updateLast = (fn) => setMessages((ms) => [...ms.slice(0, -1), fn(ms[ms.length - 1])])
 
-  const send = async (question) => {
+  const send = (question) => {
     stickRef.current = true
     setMessages((ms) => [...ms, { role: 'user', content: question }, { role: 'assistant', content: '', pending: true, sources: [] }])
+    receive((signal, onEvent) => streamChat({ question, conversationId: convRef.current, scope, signal, onEvent }))
+  }
+
+  /** Reads an answer as it is written (a new question, or an answer followed again). */
+  const receive = async (open) => {
     setStreaming(true)
     const controller = new AbortController()
     abortRef.current = controller
     try {
-      await streamChat({
-        question,
-        conversationId: convRef.current,
-        scope,
-        signal: controller.signal,
-        onEvent: (event, data) => {
+      await open(controller.signal, (event, data) => {
           if (event === 'meta' && !convRef.current) {
             convRef.current = data.conversation_id
             onCreated(data.conversation_id)
@@ -352,12 +359,14 @@ export default function ChatPage({ conversationId, config, onConversationChange,
           } else if (event === 'sources') updateLast((m) => ({ ...m, sources: data }))
           else if (event === 'token') updateLast((m) => ({ ...m, content: m.content + data }))
           else if (event === 'error') updateLast((m) => ({ ...m, error: data }))
-          else if (event === 'done') updateLast((m) => ({ ...data, sources: m.sources, error: m.error, content: data.content }))
-        },
+          else if (event === 'done') {
+            updateLast((m) => ({ ...data, sources: m.sources, error: m.error, content: data.content }))
+            onConversationChange()
+          }
       })
     } catch (e) {
       if (e.name === 'AbortError') {
-        updateLast((m) => ({ ...m, pending: false, content: m.content || `_${t('chat.interrupted')}_` }))
+        // The page was left: the answer goes on on the server.
       } else {
         updateLast((m) => ({ ...m, pending: false, error: e.message }))
         toast(e.message, 'error')
@@ -367,6 +376,9 @@ export default function ChatPage({ conversationId, config, onConversationChange,
       abortRef.current = null
     }
   }
+
+  // Stop: the server ends the answer where it is and saves it (the "done" event follows).
+  const stop = () => convRef.current && api.post(`/api/conversations/${convRef.current}/stop`).catch(() => {})
 
   if (loading) {
     return (
@@ -427,7 +439,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
       </div>
       <div className="border-t border-zinc-100 bg-white px-4 pb-3 pt-3 dark:border-zinc-800 dark:bg-zinc-950">
         <div className="mx-auto max-w-3xl">
-          <Composer onSend={send} onStop={() => abortRef.current?.abort()} streaming={streaming} scope={scope} onScope={setScope} />
+          <Composer onSend={send} onStop={stop} streaming={streaming} scope={scope} onScope={setScope} />
           <Disclaimer llm={config.llm_enabled} />
         </div>
       </div>

@@ -59,6 +59,14 @@ function Root() {
     api.get('/api/conversations').then(setConversations).catch(() => {})
   }, [])
 
+  // While answers are being written in the background, the history shows it and is refreshed.
+  const generating = conversations.some((c) => c.generating)
+  useEffect(() => {
+    if (!generating) return
+    const timer = setInterval(refreshConversations, 2000)
+    return () => clearInterval(timer)
+  }, [generating, refreshConversations])
+
   const loadConfig = useCallback(
     () =>
       api

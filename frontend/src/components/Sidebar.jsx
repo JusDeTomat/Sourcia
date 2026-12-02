@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, Building2, FileText, MessageSquarePlus, Pencil, Pin, PinOff, Search, Settings, Trash2 } from 'lucide-react'
+import { BarChart3, Building2, FileText, Loader2, MessageSquarePlus, Pencil, Pin, PinOff, Search, Settings, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import { MOD, runCommand } from '../commands'
 import { t } from '../i18n'
@@ -83,6 +83,7 @@ function ConversationItem({ conv, active, onChanged }) {
       >
         {conv.pinned && <Pin className="size-3 shrink-0 text-brand-500" aria-label={t('sidebar.pinned_one')} />}
         <span className="truncate">{conv.title}</span>
+        {conv.generating && <Loader2 className="ml-auto size-3.5 shrink-0 animate-spin text-brand-500" aria-label={t('sidebar.answering')} />}
       </a>
       <div className="absolute right-1 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md bg-zinc-100 pl-1 group-focus-within:flex group-hover:flex dark:bg-zinc-800">
         <button onClick={togglePin} aria-label={conv.pinned ? t('sidebar.unpin') : t('sidebar.pin')} title={conv.pinned ? t('sidebar.unpin') : t('sidebar.pin')} className={action}>

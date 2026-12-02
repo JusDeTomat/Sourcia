@@ -133,6 +133,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "request_refused": "Request refused.",
         "check_input": "Please check what you entered.",
         "conversation_not_found": "Conversation not found.",
+        "answer_in_progress": "An answer is still being written in this conversation.",
+        "no_answer_in_progress": "No answer is being written in this conversation.",
         "answer_not_found": "Answer not found.",
         # Statistics and export
         "reason_no_answer": "No answer",
@@ -279,6 +281,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "request_refused": "Requête refusée.",
         "check_input": "Vérifiez les informations saisies.",
         "conversation_not_found": "Conversation introuvable.",
+        "answer_in_progress": "Une réponse est encore en cours d'écriture dans cette conversation.",
+        "no_answer_in_progress": "Aucune réponse n'est en cours d'écriture dans cette conversation.",
         "answer_not_found": "Réponse introuvable.",
         "reason_no_answer": "Pas de réponse",
         "reason_not_useful": "Jugée pas utile",

@@ -275,3 +275,26 @@ def test_focus_keeps_only_what_the_answer_uses():
     ]
     assert len(focus(passage, "Report it within 30 days; a label comes within 48 hours [1].")) == 2
     assert focus(passage, "I couldn't find this information in your documents.") == []
+
+
+def test_answer_continues_when_the_page_leaves(admin):
+    """Leaving the conversation (the stream closed after its first event) does not stop the answer."""
+    import time
+
+    with admin.stream("POST", "/api/chat", json={"question": "What is the return procedure?"}, headers=H) as r:
+        lines = r.iter_lines()
+        assert next(lines).startswith("event: meta")
+        conv_id = None
+        for line in lines:
+            if line.startswith("data:"):
+                conv_id = json.loads(line[5:])["conversation_id"]
+                break
+    for _ in range(100):
+        conv = admin.get(f"/api/conversations/{conv_id}").json()
+        if not conv["generating"]:
+            break
+        time.sleep(0.05)
+    assert [m["role"] for m in conv["messages"]] == ["user", "assistant"]
+    assert conv["messages"][1]["content"] and conv["messages"][1]["answered"] is not None
+    assert admin.get(f"/api/conversations/{conv_id}/stream").status_code == 404  # nothing left to follow
+    assert admin.post(f"/api/conversations/{conv_id}/stop", headers=H).json() == {"ok": True}

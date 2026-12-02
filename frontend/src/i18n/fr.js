@@ -319,6 +319,7 @@ export default {
   "settings.theme_light": "Clair",
   "settings.theme_system": "Comme le système",
   "settings.welcome_again": "Revoir l'assistant de bienvenue",
+  "sidebar.answering": "Réponse en cours d'écriture",
   "sidebar.confirm_delete": "Supprimer « {title} » ?",
   "sidebar.conversations": "Conversations",
   "sidebar.delete": "Supprimer",

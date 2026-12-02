@@ -64,6 +64,17 @@ export async function streamChat({ question, conversationId, scope, signal, onEv
     signal,
   })
   if (!res.ok) await handle(res)
+  await readEvents(res, onEvent)
+}
+
+/** Follows again the answer being written in a conversation (after coming back to it). */
+export async function followChat({ conversationId, signal, onEvent }) {
+  const res = await fetch(`/api/conversations/${conversationId}/stream`, { credentials: 'same-origin', signal })
+  if (!res.ok) await handle(res)
+  await readEvents(res, onEvent)
+}
+
+async function readEvents(res, onEvent) {
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''

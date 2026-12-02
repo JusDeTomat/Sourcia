@@ -33,6 +33,39 @@ body { @apply bg-white text-zinc-900 antialiased; }
 .prose-answer h3 { font-weight: 600; margin: 0.75rem 0 0.4rem; }
 .prose-answer code { @apply rounded bg-zinc-100 px-1 py-0.5 text-[0.9em] dark:bg-zinc-800; }
 
+/* Markdown: answers (.prose-answer) and .md documents in the preview (.prose-doc). */
+.prose-doc { @apply text-sm leading-relaxed text-zinc-700 dark:text-zinc-300; }
+.prose-doc > * + *, .prose-doc .md-hit > * + * { margin-top: 0.75rem; }
+.prose-doc ul, .prose-doc ol { padding-left: 1.4rem; }
+.prose-doc ul { list-style: disc; }
+.prose-doc ol { list-style: decimal; }
+.prose-doc li + li { margin-top: 0.2rem; }
+.prose-doc li > :is(p, ul, ol, pre, blockquote) { margin-top: 0.35rem; }
+.prose-doc code { @apply rounded bg-zinc-100 px-1 py-0.5 text-[0.9em] dark:bg-zinc-800; }
+:is(.prose-answer, .prose-doc) :is(h2, h3, h4, h5, h6, h7) { @apply font-semibold text-zinc-900 dark:text-zinc-100; margin: 1rem 0 0.4rem; }
+:is(.prose-answer, .prose-doc) .md-h1 { font-size: 1.35em; }
+:is(.prose-answer, .prose-doc) .md-h2 { font-size: 1.18em; }
+:is(.prose-answer, .prose-doc) .md-h3 { font-size: 1.05em; }
+:is(.prose-answer, .prose-doc) > :first-child { margin-top: 0; }
+:is(.prose-answer, .prose-doc) ul ul { list-style: circle; }
+:is(.prose-answer, .prose-doc) ul, :is(.prose-answer, .prose-doc) ol { margin-bottom: 0.5rem; }
+:is(.prose-answer, .prose-doc) .md-tasks { list-style: none; padding-left: 0.25rem; }
+:is(.prose-answer, .prose-doc) a { @apply text-brand-700 underline underline-offset-2 hover:text-brand-500 dark:text-brand-100; }
+:is(.prose-answer, .prose-doc) em { font-style: italic; }
+:is(.prose-answer, .prose-doc) del { @apply text-zinc-400; }
+:is(.prose-answer, .prose-doc) hr { @apply my-4 border-zinc-200 dark:border-zinc-700; }
+:is(.prose-answer, .prose-doc) blockquote { @apply my-3 border-l-4 border-zinc-200 pl-3 text-zinc-500 dark:border-zinc-700 dark:text-zinc-400; }
+:is(.prose-answer, .prose-doc) pre { @apply my-3 overflow-x-auto rounded-lg bg-zinc-900 p-3 text-[0.8rem] leading-relaxed text-zinc-100 dark:bg-black; }
+:is(.prose-answer, .prose-doc) pre code { @apply bg-transparent p-0 text-inherit; }
+:is(.prose-answer, .prose-doc) .md-table { @apply my-3 overflow-x-auto rounded-lg ring-1 ring-zinc-200 dark:ring-zinc-700; }
+:is(.prose-answer, .prose-doc) table { @apply w-full border-collapse text-[0.85em]; }
+:is(.prose-answer, .prose-doc) th { @apply bg-zinc-50 px-3 py-1.5 font-semibold dark:bg-zinc-800; }
+:is(.prose-answer, .prose-doc) td { @apply border-t border-zinc-100 px-3 py-1.5 align-top dark:border-zinc-800; }
+::highlight(preview-find) { background-color: rgb(253 230 138 / 0.7); color: inherit; }
+::highlight(preview-find-current) { background-color: rgb(251 146 60 / 0.8); color: inherit; }
+::highlight(preview-passage) { background-color: rgb(253 230 138 / 0.6); }
+.md-hit { @apply -mx-2 rounded-md bg-amber-100/80 px-2 py-1 ring-1 ring-amber-200 dark:bg-amber-500/15 dark:ring-amber-500/30; }
+
 .caret::after { content: "▍"; @apply ml-0.5 animate-pulse text-zinc-400; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -91,8 +91,10 @@ def extract(data: bytes, extension: str) -> tuple[list[Block], int]:
             return _docx(data), 0
         if ext == "xlsx":
             return _xlsx(data), 0
-        if ext in ("txt", "md"):
-            return _text(data, markdown=ext == "md"), 0
+        if ext == "md":
+            return _markdown(data), 0
+        if ext == "txt":
+            return _text(data, markdown=False), 0
         if ext in ("csv", "tsv"):
             return _csv(data, "\t" if ext == "tsv" else None), 0
         if ext in ("html", "htm"):
@@ -262,6 +264,79 @@ def _text(data: bytes, markdown: bool) -> list[Block]:
             else:
                 rest.append(ln)
         blocks.extend(Block(b, section=section) for b in _join_lines(rest))
+    if not blocks:
+        raise ExtractionError(t("empty_file"))
+    return blocks
+
+
+_MD_INLINE = [
+    (re.compile(r"!\[([^\]]*)\]\([^)]*\)"), r"\1"),  # image: its description
+    (re.compile(r"\[([^\]]+)\]\([^)]*\)"), r"\1"),  # link: its text
+    (re.compile(r"<(https?://[^>\s]+)>"), r"\1"),
+    (re.compile(r"</?[a-zA-Z][^>]*>"), " "),  # HTML tags
+    (re.compile(r"(\*\*|__|~~|`+)"), ""),
+    (re.compile(r"(?<![\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])"), r"\1"),
+    (re.compile(r"(?<!\w)_(?=\S)([^_]+?)(?<=\S)_(?!\w)"), r"\1"),
+    (re.compile(r"^\s{0,3}>\s?"), ""),  # quote
+    (re.compile(r"^(\s*[-*+]\s+)\[[ xX]\]\s+"), r"\1"),  # task
+]
+_MD_TABLE_SEPARATOR = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
+
+
+def _md_inline(line: str) -> str:
+    for pattern, repl in _MD_INLINE:
+        line = pattern.sub(repl, line)
+    return line
+
+
+def _markdown(data: bytes) -> list[Block]:
+    """Markdown read for its text: the syntax (links, emphasis, table pipes, front matter) is left out, the
+    headings give the sections, each table row is read with its column names, code blocks are kept as is."""
+    text = _decode(data).replace("\r\n", "\n")
+    text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)  # front matter
+    lines = text.split("\n")
+    blocks: list[Block] = []
+    section: str | None = None
+    para: list[str] = []
+
+    def flush() -> None:
+        blocks.extend(Block(b, section=section) for b in _join_lines(para) if b)
+        para.clear()
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        fence = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
+        if fence:
+            flush()
+            code = []
+            i += 1
+            while i < len(lines) and not lines[i].strip().startswith(fence.group(1)):
+                code.append(lines[i])
+                i += 1
+            if "\n".join(code).strip():
+                blocks.append(Block("\n".join(code).strip(), section=section))
+        elif m := re.match(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$", line):
+            flush()
+            section = _md_inline(m.group(1)).strip()[:255] or section
+            blocks.append(Block(section, section=section))
+        elif "|" in line and i + 1 < len(lines) and _MD_TABLE_SEPARATOR.match(lines[i + 1]):
+            flush()
+            head = [_md_inline(c).strip() for c in line.strip().strip("|").split("|")]
+            i += 2
+            while i < len(lines) and "|" in lines[i] and lines[i].strip():
+                row = [_md_inline(c).strip() for c in lines[i].strip().strip("|").split("|")]
+                pairs = [f"{h}: {v}" if h else v for h, v in zip(head, row, strict=False) if v]
+                if pairs:
+                    blocks.append(Block(" · ".join(pairs), section=section))
+                i += 1
+            continue
+        elif not line.strip() or re.match(r"^\s{0,3}([-*_])(\s*\1){2,}\s*$", line):
+            flush()
+        else:
+            para.append(_md_inline(line))
+        i += 1
+    flush()
     if not blocks:
         raise ExtractionError(t("empty_file"))
     return blocks

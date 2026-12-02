@@ -7,6 +7,8 @@ from app.ingest.extract import extract
 from app.ingest.files import walk
 from app.search import tokenize
 
+from .conftest import H
+
 
 def _zip(files: dict[str, str]) -> bytes:
     buf = io.BytesIO()
@@ -73,3 +75,50 @@ def test_walk_goes_deep_and_skips_noise_and_secrets(tmp_path):
         (tmp_path / name).write_text("x")
     found = sorted(str(rel) for _, rel in walk(tmp_path, 10**6))
     assert found == ["a/b/c/d/e/f/g/deep.md", "game.lua"]
+
+
+MARKDOWN = """---
+title: Travel policy
+---
+# Travel **policy**
+
+Book trains via [the portal](https://intra.example/travel), *never* `by car` alone.
+
+| Item | Limit |
+|------|------:|
+| Hotel | 120 € |
+
+- [ ] Ask your manager
+  for long trips
+
+```bash
+make run
+```
+"""
+
+
+def test_markdown_is_read_without_its_syntax():
+    blocks, _ = extract(MARKDOWN.encode(), "md")
+    texts = [b.text for b in blocks]
+    assert "Book trains via the portal, never by car alone." in texts
+    assert "Item: Hotel · Limit: 120 €" in texts  # a table row with its column names
+    assert "- Ask your manager for long trips" in texts
+    assert "make run" in texts
+    assert not any("title:" in t or "**" in t or "](" in t or "|" in t for t in texts)
+    assert {b.section for b in blocks[1:]} == {"Travel policy"}
+
+
+def test_preview_kinds(admin):
+    files = [
+        ("files", ("guide.md", MARKDOWN.encode(), "text/markdown")),
+        ("files", ("prices.csv", b"Product;Price\nPump;1290\n", "text/csv")),
+        ("files", ("delay.py", b"def delay():\n    return 5\n", "text/x-python")),
+    ]
+    admin.post(
+        "/api/documents/upload", files=files, data={"paths": ["p/guide.md", "p/prices.csv", "p/delay.py"]}, headers=H
+    )
+    docs = {d["name"]: d for d in admin.get("/api/documents", params={"q": "p"}).json()["documents"]}
+    for name, kind in (("guide.md", "markdown"), ("prices.csv", "plain"), ("delay.py", "code")):
+        p = admin.get(f"/api/documents/{docs[name]['id']}/preview").json()
+        assert p["kind"] == kind and p["content"] and p["passages"], name
+    assert admin.get(f"/api/documents/{docs['guide.md']['id']}/preview").json()["content"] == MARKDOWN

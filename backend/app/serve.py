@@ -45,6 +45,17 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
 
+    # A port already taken (often a console started earlier and still running): say it plainly, before
+    # printing links that would not work.
+    with socket.socket() as probe:
+        try:
+            probe.bind((args.host, args.port))
+        except OSError:
+            raise SystemExit(
+                f"Port {args.port} is already in use, probably by a Sourcia started earlier: stop it (Ctrl+C in its "
+                f"terminal, or: lsof -ti tcp:{args.port} | xargs kill), or start on another port (make console PORT=8001)."
+            ) from None
+
     os.environ["SOURCIA_SERVER"] = "1"
     if args.host == "0.0.0.0" and not os.environ.get("SOURCIA_ALLOWED_HOSTS"):
         # Open to the network without a list of names: this computer's own names and address are enough.

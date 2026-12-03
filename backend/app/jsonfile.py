@@ -6,6 +6,7 @@ next to it then renamed, so that a crash never leaves half a file).
 
 import json
 import os
+import tempfile
 from pathlib import Path
 
 
@@ -17,8 +18,13 @@ def read(path: Path, default=None, encoding: str = "utf-8"):
 
 
 def write(path: Path, data) -> None:
-    tmp = path.with_name(f".{path.name}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    tmp.replace(path)
+    # A temporary file of its own (mkstemp: created readable by this account only), so that two writes at
+    # once never share it: the last one renamed wins, whole.
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise

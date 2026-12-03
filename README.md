@@ -132,7 +132,11 @@ docker compose logs sourcia     # prints the access link: http://localhost:8000/
   `docker compose exec -T sourcia sh -c 'cat > /data/rclone.conf' < ~/.config/rclone/rclone.conf`.
 
 Without Docker: `make console` (data in `backend/console-data`; open to the network, it answers to this
-computer's own name and address).
+computer's own name and address). For computers outside the company network (at home, another office),
+`make console-public` also gives the console a stable public HTTPS address with
+[Tailscale Funnel](https://tailscale.com/kb/1223/funnel): install Tailscale on the console's computer and
+sign in, then run the command; the deployment address is updated by itself, so the install links and the
+apps use the public address. Nothing is installed on the employees' computers.
 
 ## Company console
 

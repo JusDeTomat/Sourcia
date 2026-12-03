@@ -43,6 +43,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Sourcia as a server, for a browser.")
     parser.add_argument("--host", default="127.0.0.1", help="address to listen on (0.0.0.0 in a container)")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument(
+        "--public", action="store_true", help="also reachable from outside the company network (Tailscale Funnel)"
+    )
     args = parser.parse_args()
 
     # A port already taken (often a console started earlier and still running): say it plainly, before
@@ -60,6 +63,18 @@ def main() -> None:
     if args.host == "0.0.0.0" and not os.environ.get("SOURCIA_ALLOWED_HOSTS"):
         # Open to the network without a list of names: this computer's own names and address are enough.
         os.environ["SOURCIA_ALLOWED_HOSTS"] = ",".join(network_names())
+    public_url = None
+    if args.public:
+        from .public import PublicError, address
+
+        try:
+            public_url = address(args.port)
+        except PublicError as exc:
+            raise SystemExit(str(exc)) from None
+        public_host = public_url.removeprefix("https://")
+        os.environ["SOURCIA_ALLOWED_HOSTS"] = ",".join(
+            filter(None, [os.environ.get("SOURCIA_ALLOWED_HOSTS"), public_host])
+        )
     data_dir = Path(os.environ.setdefault("SOURCIA_DATA_DIR", "./data"))
     token = _token(data_dir)
     os.environ["SOURCIA_DESKTOP_TOKEN"] = token
@@ -71,6 +86,8 @@ def main() -> None:
 
     from .config import get_settings
 
+    if public_url:
+        _use_public_address(public_url)
     port = int(os.environ.get("SOURCIA_PUBLIC_PORT", args.port))
     print("Sourcia is running. Open it with:", flush=True)
     hosts = sorted(get_settings().hosts - {"127.0.0.1"})
@@ -79,7 +96,25 @@ def main() -> None:
     print("Company console (administrator only):", flush=True)
     for host in hosts:
         print(f"  http://{host}:{port}/api/admin/open?token={admin_token}", flush=True)
-    uvicorn.run("app.main:app", host=args.host, port=args.port, proxy_headers=False, log_level="warning")
+    if public_url:
+        print(f"\nPublic address (from anywhere): {public_url}", flush=True)
+        print(f"  Company console: {public_url}/api/admin/open?token={admin_token}", flush=True)
+        print("  The install links and the apps now use this address.", flush=True)
+    # Behind Tailscale Funnel the requests come from this computer with the original scheme (https) in
+    # X-Forwarded-Proto: trusted then, so that the addresses the console builds are right.
+    uvicorn.run("app.main:app", host=args.host, port=args.port, proxy_headers=bool(public_url), log_level="warning")
+
+
+def _use_public_address(url: str) -> None:
+    """The deployment (install links, configuration files, apps) uses the public address from now on."""
+    from . import console
+    from .db import init_db
+
+    init_db()
+    d = console.deployment()
+    if d["console_url"] != url:
+        console.save_deployment(url, d["domains"])
+        print(f"Deployment address: {d['console_url'] or '(none)'} -> {url}", flush=True)
 
 
 if __name__ == "__main__":

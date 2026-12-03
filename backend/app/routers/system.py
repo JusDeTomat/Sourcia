@@ -43,8 +43,9 @@ def app_info(request: Request):
         "server": s.server,
         "admin": is_admin(request),  # company console opened with the administrator link
         "company": _company(s),
-        # The welcome assistant is shown at the first start, not to someone who already has documents.
-        "onboarded": s.onboarded or _has_documents(),
+        # The welcome assistant is shown at the first start, not to someone who already has documents, unless
+        # asked again from Settings.
+        "onboarded": (s.onboarded or _has_documents()) and not s.welcome_again,
     }
 
 

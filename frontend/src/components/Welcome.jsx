@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Bot, Check, Cloud, FolderSync, Loader2, MessageSquare, RefreshCw, Upload } from 'lucide-react'
 import { api } from '../api'
-import { isMac, runCommand } from '../commands'
+import { isMac, MOD, runCommand } from '../commands'
 import { setLanguage, t } from '../i18n'
 import { pickPaths, platform } from '../native'
-import { Button, cx, Field, Input, inputClass, useToast } from './ui'
+import { Button, cx, ErrorText, Field, Input, inputClass, useToast } from './ui'
 
 const STEPS = ['company', 'documents', 'ai', 'done']
 
@@ -50,31 +50,41 @@ export async function openCompanyFile() {
   return Boolean(path)
 }
 
-function CompanyStep({ settings, onNext, onCompanyFile }) {
+function CompanyStep({ settings, onNext, onCompanyFile, enrolled }) {
   const toast = useToast()
   const [name, setName] = useState(settings.company_name || '')
   const [language, setLang] = useState(settings.language || 'en')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const submit = async (e) => {
     e.preventDefault()
-    const saved = await api.put('/api/settings', { ...settings, company_name: name.trim(), language, llm_api_key: null })
-    setLanguage(saved.language)
-    onNext(saved)
+    if (settings.locked) return onNext({}) // set by the company: nothing to save
+    setSaving(true)
+    setError('')
+    try {
+      const saved = await api.put('/api/settings', { ...settings, company_name: name.trim(), language, llm_api_key: null })
+      setLanguage(saved.language)
+      onNext(saved)
+    } catch (err) {
+      setError(err.message)
+      setSaving(false)
+    }
   }
   return (
     <form onSubmit={submit} className="space-y-4">
       <h1 className="text-xl font-semibold">{t('welcome.title')}</h1>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">{t('welcome.intro')}</p>
       <Field label={t('settings.company')}>
-        <Input autoFocus required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('welcome.company_placeholder')} />
+        <Input autoFocus required disabled={settings.locked} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('welcome.company_placeholder')} />
       </Field>
       <Field label={t('settings.language')}>
-        <select className={inputClass} value={language} onChange={(e) => setLang(e.target.value)}>
+        <select className={inputClass} disabled={settings.locked} value={language} onChange={(e) => setLang(e.target.value)}>
           <option value="fr">Français</option>
           <option value="en">English</option>
         </select>
       </Field>
       <div className="flex items-center justify-between gap-3">
-        {!platform.server ? (
+        {!platform.server && !enrolled ? (
           <button
             type="button"
             className="text-left text-xs text-brand-700 hover:underline dark:text-brand-100"
@@ -85,8 +95,10 @@ function CompanyStep({ settings, onNext, onCompanyFile }) {
         ) : (
           <span />
         )}
-        <Button type="submit" disabled={!name.trim()}>{t('welcome.next')}</Button>
+        <Button type="submit" loading={saving} disabled={!name.trim() || saving}>{t('welcome.next')}</Button>
       </div>
+      {settings.locked && <p className="text-xs text-zinc-500">{t('welcome.locked')}</p>}
+      <ErrorText>{error}</ErrorText>
     </form>
   )
 }
@@ -171,6 +183,26 @@ function AiStep({ settings, onNext }) {
     api.get('/api/settings/ollama').then(setOllama).catch(() => setOllama({ running: false }))
   }, [])
   useEffect(check, [check])
+  // Shown again from Settings: the AI already chosen is kept (127.0.0.1 and localhost are the same computer).
+  const local = (url) => (url || '').replace('//127.0.0.1:', '//localhost:')
+  const inUse = settings.llm_enabled && ollama?.chat && local(settings.llm_base_url) === local(ollama.base_url) && settings.llm_model === ollama.chat
+  const other = settings.llm_enabled && !inUse && ollama && !local(settings.llm_base_url).startsWith(local(ollama.base_url || '-'))
+  const ready = state === 'ok' || inUse
+
+  if (settings.locked || other) {
+    return (
+      <div className="space-y-3">
+        <h1 className="text-xl font-semibold">{t('welcome.ai_title')}</h1>
+        <p className="flex items-center gap-2 rounded-xl border border-zinc-200 p-4 text-sm dark:border-zinc-800">
+          <Check className="size-4 shrink-0 text-emerald-600" aria-hidden />
+          {t(settings.locked ? 'welcome.ai_by_company' : 'welcome.ai_current', { model: settings.llm_model })}
+        </p>
+        <div className="flex justify-end pt-2">
+          <Button onClick={onNext}>{t('welcome.next')}</Button>
+        </div>
+      </div>
+    )
+  }
 
   const useOllama = async () => {
     setState('saving')
@@ -201,7 +233,7 @@ function AiStep({ settings, onNext }) {
           title={t('welcome.ai_found', { model: ollama.chat })}
           text={ollama.embedding ? t('welcome.ai_found_embedding', { model: ollama.embedding }) : t('welcome.ai_no_embedding', { model: ollama.suggested_embedding })}
         >
-          {state === 'ok' ? (
+          {ready ? (
             <span className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400"><Check className="size-3.5" /> {t('welcome.ai_ready')}</span>
           ) : (
             <Button className="px-2.5 py-1.5 text-xs" loading={state === 'saving'} disabled={state === 'saving'} onClick={useOllama}>
@@ -224,14 +256,23 @@ function AiStep({ settings, onNext }) {
       {state && state !== 'saving' && state !== 'ok' && <p className="text-sm text-red-600">{state}</p>}
       <p className="text-xs text-zinc-500">{t('welcome.ai_without')}</p>
       <div className="flex justify-end pt-2">
-        <Button onClick={onNext}>{state === 'ok' ? t('welcome.next') : t('welcome.later')}</Button>
+        <Button onClick={onNext}>{ready ? t('welcome.next') : t('welcome.later')}</Button>
       </div>
     </div>
   )
 }
 
 function DoneStep({ onFinish }) {
-  const examples = [t('welcome.example_1'), t('welcome.example_2'), t('welcome.example_3')]
+  // Questions about the documents just added, so that the first answer is found; general ones otherwise.
+  const general = [t('welcome.example_1'), t('welcome.example_2'), t('welcome.example_3')]
+  const [examples, setExamples] = useState(general)
+  useEffect(() => {
+    api
+      .get('/api/documents?limit=2')
+      .then((r) => r.documents.length && setExamples([...r.documents.map((d) => t('welcome.example_doc', { name: d.name })), t('welcome.example_what')]))
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">{t('welcome.done_title')}</h1>
@@ -248,7 +289,7 @@ function DoneStep({ onFinish }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-zinc-500">{t('welcome.done_tips')}</p>
+      <p className="text-xs text-zinc-500">{t('welcome.done_tips', { mod: MOD })}</p>
       <div className="flex justify-end">
         <Button onClick={() => onFinish(null)}>{t('welcome.start')}</Button>
       </div>
@@ -256,7 +297,7 @@ function DoneStep({ onFinish }) {
   )
 }
 
-export default function Welcome({ onDone, onCompanyFile }) {
+export default function Welcome({ onDone, onCompanyFile, enrolled }) {
   const [step, setStep] = useState('company')
   const [settings, setSettings] = useState(null)
   useEffect(() => {
@@ -274,7 +315,7 @@ export default function Welcome({ onDone, onCompanyFile }) {
       <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/60">
         <Steps step={step} />
         {!settings ? null : step === 'company' ? (
-          <CompanyStep settings={settings} onNext={(s) => { setSettings({ ...settings, ...s }); setStep('documents') }} onCompanyFile={onCompanyFile} />
+          <CompanyStep settings={settings} enrolled={enrolled} onNext={(s) => { setSettings({ ...settings, ...s }); setStep('documents') }} onCompanyFile={onCompanyFile} />
         ) : step === 'documents' ? (
           <DocumentsStep onNext={() => setStep('ai')} />
         ) : step === 'ai' ? (
@@ -282,11 +323,20 @@ export default function Welcome({ onDone, onCompanyFile }) {
         ) : (
           <DoneStep onFinish={finish} />
         )}
-        {step !== 'done' && (
-          <button className="mt-4 text-xs text-zinc-400 hover:text-zinc-600" onClick={() => finish(null)}>
-            {t('welcome.skip')}
-          </button>
-        )}
+        <div className="mt-4 flex items-center justify-between text-xs">
+          {step !== 'company' ? (
+            <button className="text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300" onClick={() => setStep(STEPS[STEPS.indexOf(step) - 1])}>
+              ← {t('welcome.back')}
+            </button>
+          ) : (
+            <span />
+          )}
+          {step !== 'done' && (
+            <button className="text-zinc-400 hover:text-zinc-600" onClick={() => finish(null)}>
+              {t('welcome.skip')}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )

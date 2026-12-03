@@ -21,7 +21,7 @@ from ..security import audit, decrypt, encrypt, require_session
 
 router = APIRouter(prefix="/api/settings", tags=["settings"], dependencies=[Depends(require_session)])
 
-EDITABLE = ("company_name", "language", "llm_base_url", "llm_model", "embedding_model", "onboarded")
+EDITABLE = ("company_name", "language", "llm_base_url", "llm_model", "embedding_model", "onboarded", "welcome_again")
 
 
 def _file(s: Settings):
@@ -163,6 +163,7 @@ def onboarding(body: OnboardingIn):
     """The welcome assistant was completed or skipped (False shows it again)."""
     s = get_settings()
     s.onboarded = body.done
+    s.welcome_again = not body.done
     _save(s)
     return {"onboarded": s.onboarded}
 

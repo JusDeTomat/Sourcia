@@ -157,7 +157,7 @@ function Root() {
   if (!config.onboarded && !config.admin) {
     return (
       <div className="h-full" key={config.language}>
-        <Welcome onDone={() => { navigate('/'); loadConfig() }} onCompanyFile={loadConfig} />
+        <Welcome onDone={() => { navigate('/'); loadConfig() }} onCompanyFile={loadConfig} enrolled={Boolean(config.company?.account)} />
       </div>
     )
   }

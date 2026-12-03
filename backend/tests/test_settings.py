@@ -56,7 +56,13 @@ def test_ollama_models_are_picked():
 
 def test_onboarding(admin):
     assert admin.get("/api/app").json()["onboarded"] is True  # documents already there: no assistant
+    # "Show the welcome assistant" in Settings: shown again, even with documents, until completed or skipped.
     assert admin.post("/api/settings/onboarding", json={"done": False}, headers=H).json() == {"onboarded": False}
+    assert admin.get("/api/app").json()["onboarded"] is False
+    get_settings().welcome_again = False
+    apply_saved_settings()  # kept after a restart
+    assert admin.get("/api/app").json()["onboarded"] is False
     assert admin.post("/api/settings/onboarding", json={"done": True}, headers=H).json() == {"onboarded": True}
+    assert admin.get("/api/app").json()["onboarded"] is True
     r = admin.get("/api/settings/ollama").json()
     assert "running" in r and r["suggested_chat"] == "qwen2.5:7b"

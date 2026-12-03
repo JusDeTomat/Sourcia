@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     encryption_key: str = ""  # generated and kept in data_dir when not provided
 
     onboarded: bool = False  # the welcome assistant was completed or skipped
+    welcome_again: bool = False  # asked again from Settings (shown even with documents)
     company_name: str = ""  # empty until set in Settings: "your company" in the current language
     language: str = "en"  # "en" or "fr": interface and answers
 

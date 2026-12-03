@@ -92,6 +92,10 @@ def update(body: SettingsIn, db: Session = Depends(get_db)):
     if url and not url.startswith(("http://", "https://")):
         raise HTTPException(400, t("url_scheme"))
     previous_embedding = (s.llm_base_url, s.embedding_model) if s.embeddings_enabled else None
+    if url != s.llm_base_url and body.llm_api_key is None:
+        # A key is only sent to the service it was given for: another address (another provider, or a server
+        # set up to collect it, such as with the company's key) needs its own.
+        s.llm_api_key = ""
 
     s.company_name = body.company_name.strip()
     s.language = body.language

@@ -34,6 +34,11 @@ def test_settings_roundtrip(admin, monkeypatch):
     assert s.llm_api_key == "secret-key"
 
     assert admin.put("/api/settings", json=body | {"llm_base_url": "ftp://x"}, headers=H).status_code == 400
+    # Another address without a new key: the key is not sent there (it could be a server collecting keys).
+    other = admin.put(
+        "/api/settings", json=body | {"llm_base_url": "https://elsewhere.example/v1", "llm_api_key": None}, headers=H
+    )
+    assert not other.json()["has_api_key"] and s.llm_api_key == ""
     # Back to search mode
     admin.put("/api/settings", json=body | {"llm_base_url": "", "llm_api_key": ""}, headers=H)
     (s.data_dir / "settings.json").unlink()

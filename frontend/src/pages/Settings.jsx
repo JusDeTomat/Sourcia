@@ -108,6 +108,7 @@ export default function SettingsPage({ onSaved }) {
   const [form, setForm] = useState(null)
   const [preset, setPreset] = useState('none')
   const [apiKey, setApiKey] = useState('')
+  const [savedUrl, setSavedUrl] = useState('')
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [error, setError] = useState('')
@@ -119,6 +120,7 @@ export default function SettingsPage({ onSaved }) {
     api.get('/api/app').then(setInfo)
     api.get('/api/settings').then((s) => {
       setForm(s)
+      setSavedUrl(s.llm_base_url)
       setPreset(detect(s))
     })
   }, [])
@@ -132,6 +134,8 @@ export default function SettingsPage({ onSaved }) {
   }
 
   const p = PRESETS[preset]
+  // The saved key is only kept for the service it was given for: another address needs its own.
+  const hasKey = form.has_api_key && form.llm_base_url === savedUrl
   const set = (k) => (e) => {
     setForm({ ...form, [k]: e.target.value })
     setTested(false)
@@ -147,7 +151,7 @@ export default function SettingsPage({ onSaved }) {
   }
 
   const save = async () => {
-    if (preset !== 'none' && p.key !== false && !apiKey && !form.has_api_key) {
+    if (preset !== 'none' && p.key !== false && !apiKey && !hasKey) {
       throw new Error(t('settings.key_required'))
     }
     const r = await api.put('/api/settings', {
@@ -159,6 +163,7 @@ export default function SettingsPage({ onSaved }) {
       llm_api_key: apiKey ? apiKey : p.key === false ? '' : null,
     })
     setForm(r)
+    setSavedUrl(r.llm_base_url)
     setApiKey('')
     onSaved(r)
     return r
@@ -248,7 +253,7 @@ export default function SettingsPage({ onSaved }) {
                 </Field>
               )}
               {p.key !== false && (
-                <Field label={t('settings.api_key')} hint={form.has_api_key ? t('settings.api_key_saved') : t('settings.api_key_hint')}>
+                <Field label={t('settings.api_key')} hint={hasKey ? t('settings.api_key_saved') : t('settings.api_key_hint')}>
                   <Input
                     type="password"
                     autoComplete="off"
@@ -257,7 +262,7 @@ export default function SettingsPage({ onSaved }) {
                       setApiKey(e.target.value)
                       setTested(false)
                     }}
-                    placeholder={form.has_api_key ? '••••••••••••' : ''}
+                    placeholder={hasKey ? '••••••••••••' : ''}
                   />
                 </Field>
               )}

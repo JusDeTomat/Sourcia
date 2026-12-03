@@ -43,6 +43,7 @@ def available() -> dict:
                 "uploaded_at": meta.get("uploaded_at"),
                 "name": meta.get("name", path.name),
                 "version": meta.get("version"),
+                "sha256": meta.get("sha256"),
             }
     return out
 
@@ -58,10 +59,19 @@ def finish(system: str, name: str) -> dict:
         partial.unlink(missing_ok=True)
         raise ValueError("installer_not_zip")
     version = version_in(partial)
+    digest = sha256_of(partial)
     partial.replace(path_of(system))
-    meta = {"name": name, "uploaded_at": datetime.now(UTC).isoformat(), "version": version}
+    meta = {"name": name, "uploaded_at": datetime.now(UTC).isoformat(), "version": version, "sha256": digest}
     jsonfile.write(path_of(system).with_suffix(".json"), meta)
     return available()[system]
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def version_in(zip_path: Path) -> str | None:
@@ -82,12 +92,15 @@ def system_of(platform: str) -> str | None:
 
 
 def update_for(platform: str, version: str) -> dict | None:
-    """The newer version uploaded for a computer's system, if any."""
+    """The newer version uploaded for a computer's system, if any, with its fingerprint: the app checks the
+    download against it before installing anything."""
     system = system_of(platform)
     info = available().get(system) if system else None
-    if not (info and info["version"] and version) or version_key(info["version"]) <= version_key(version):
+    if not (info and info["version"] and info["sha256"] and version):
         return None
-    return {"version": info["version"], "system": system}
+    if version_key(info["version"]) <= version_key(version):
+        return None
+    return {"version": info["version"], "system": system, "sha256": info["sha256"], "size": info["size"]}
 
 
 def remove(system: str) -> None:

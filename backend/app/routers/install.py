@@ -11,7 +11,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
 
-from .. import console, installers
+from .. import console, installers, tls
 from ..config import get_settings
 from ..i18n import t
 
@@ -25,13 +25,15 @@ def _check(code: str) -> None:
 
 # Downloaded by Terminal, the app does not get the mark browsers put on downloads ("quarantine"): macOS opens
 # it without asking, even when it is not notarized by Apple. The configuration file goes to the data folder.
+# With HTTPS, the command and the script reach the console there and trust its public key only (curl's
+# --pinnedpubkey): nobody on the network can slip another script or another app in.
 MACOS_SCRIPT = """#!/bin/sh
 # Installs Sourcia for {company}, already set up, and opens it.
 set -eu
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 echo "Downloading Sourcia..."
-curl -fL --progress-bar '{url}' -o "$tmp/sourcia.zip"
+{curl} -fL --progress-bar '{url}' -o "$tmp/sourcia.zip"
 ditto -x -k "$tmp/sourcia.zip" "$tmp/unzipped"
 app=$(find "$tmp/unzipped" -maxdepth 2 -name '*.app' -type d | head -n 1)
 [ -n "$app" ] || {{ echo "The download holds no app: ask your IT department."; exit 1; }}
@@ -58,8 +60,18 @@ def _base(request: Request) -> str:
     return str(request.base_url).rstrip("/")
 
 
-def install_command(request: Request, code: str) -> str:
-    return f"curl -fsSL {_base(request)}/install/{code}/macos.sh | sh"
+def _curl() -> str:
+    pin = tls.pin()
+    return f"curl -k --pinnedpubkey '{pin}'" if pin else "curl"
+
+
+def _secure(base: str) -> str:
+    return tls.https_url(base) if tls.enabled() else base
+
+
+def install_command(base: str, code: str) -> str:
+    """The Terminal command of a Mac (`base`: the console's address)."""
+    return f"{_curl()} -fsSL {_secure(base)}/install/{code}/macos.sh | sh"
 
 
 @router.get("/install/{code}/macos.sh", include_in_schema=False)
@@ -68,7 +80,8 @@ def macos_script(code: str, request: Request):
     if not installers.path_of("macos").exists():
         raise HTTPException(404, t("install_missing"))
     company = (console.policy()["company_name"] or "Sourcia").replace("\n", " ")
-    script = MACOS_SCRIPT.format(company=company, url=f"{_base(request)}/install/{code}/macos")
+    url = f"{_secure(_base(request))}/install/{code}/macos"
+    script = MACOS_SCRIPT.format(company=company, curl=_curl(), url=url)
     return PlainTextResponse(script, media_type="text/x-shellscript")
 
 
@@ -101,7 +114,7 @@ def _section(request: Request, code: str, system: str, label: str, size: int, ac
     without asking), the ZIP to download as the other way."""
     if system != "macos":
         return f'<section class="os" data-os="{system}">{_download(code, system, label, size)}{account}</section>'
-    command = html.escape(install_command(request, code))
+    command = html.escape(install_command(_base(request), code))
     copy, copied = html.escape(t("install_copy")), html.escape(t("install_copied"))
     return f"""<section class="os" data-os="macos">
   <p class="how">{html.escape(t("install_macos_command"))}</p>

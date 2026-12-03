@@ -1,6 +1,7 @@
 """What the company's desktop apps call on the console: create an account, sign in, report, leave."""
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -40,13 +41,19 @@ def _answer(device: Device, db: Session | None = None) -> dict:
 
 
 def _update(device: Device) -> dict | None:
-    """A newer version for the computer's system, with the install page (the computer installs it from there,
-    already configured)."""
-    update = installers.update_for(device.platform, device.version)
+    """A newer version for the computer's system: the app downloads it from /api/fleet/installer and checks it
+    against the fingerprint given here."""
+    return installers.update_for(device.platform, device.version)
+
+
+@router.get("/installer", dependencies=[Depends(_server_only)])
+def installer(authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    """The software offered to this computer as an update (the ZIP as uploaded: the app is already set up)."""
+    device = _device(db, authorization)
+    update = None if _answer(device, db)["revoked"] else _update(device)
     if not update:
-        return None
-    page = f"{console.deployment()['console_url']}/install/{installers.install_code()}"
-    return update | {"install_page": page}
+        raise HTTPException(404, t("update_unavailable"))
+    return FileResponse(installers.path_of(update["system"]), media_type="application/zip")
 
 
 @router.post("/report", dependencies=[Depends(_server_only)])

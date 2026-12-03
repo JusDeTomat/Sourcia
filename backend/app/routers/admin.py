@@ -26,6 +26,7 @@ from ..security import (
     require_admin,
     set_session_cookie,
 )
+from .install import install_command
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 admin = [Depends(require_admin)]
@@ -376,6 +377,9 @@ def list_installers():
         "systems": installers.SYSTEMS,
         "available": installers.available(),
         "install_url": f"{d['console_url']}/install/{code}" if code and d["console_url"] else None,
+        "macos_command": install_command(d["console_url"], code)
+        if code and d["console_url"] and installers.path_of("macos").exists()
+        else None,
     }
 
 

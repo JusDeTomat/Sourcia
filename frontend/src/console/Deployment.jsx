@@ -169,7 +169,8 @@ export default function Deployment() {
   const configured = Boolean(d.console_url)
   const hasSoftware = Object.keys(inst.available).length > 0
   const link = inst.install_url
-  const message = link ? t('deploy.message', { link, domains: d.domains.map((x) => `@${x}`).join(', ') || t('deploy.message_any') }) : ''
+  const mac = inst.macos_command ? `\n\n${t('deploy.message_mac', { command: inst.macos_command })}` : ''
+  const message = link ? t('deploy.message', { link, mac, domains: d.domains.map((x) => `@${x}`).join(', ') || t('deploy.message_any') }) : ''
 
   return (
     <>

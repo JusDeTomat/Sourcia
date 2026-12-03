@@ -5,6 +5,7 @@ One test client plays both parts: the console (server mode, administrator link) 
 calls to the console are routed to the same client.
 """
 
+import contextlib
 import json
 import platform
 import subprocess
@@ -48,7 +49,17 @@ def company(admin, monkeypatch):
 
         return call
 
+    @contextlib.contextmanager
+    def stream(method, url, headers=None, timeout=None, verify=True):
+        s.server = True
+        try:
+            r = admin.request(method, "/" + url.split("://", 1)[1].split("/", 1)[1], headers=headers)
+        finally:
+            s.server = False
+        yield httpx.Response(r.status_code, content=r.content, request=httpx.Request(method, url))
+
     monkeypatch.setattr(managed.httpx, "post", as_console("POST"))
+    monkeypatch.setattr(managed.httpx, "stream", stream)
     monkeypatch.setattr(managed, "trigger", lambda: None)  # reports are sent by the test, not the background thread
     s.server = True
     assert admin.get("/api/admin/open?token=wrong", follow_redirects=False).status_code == 401
@@ -294,7 +305,7 @@ def test_backups(company, tmp_path):
     assert not backup._due()  # one made within the day: the next one tomorrow
 
 
-def test_update_offered_to_older_apps(company, monkeypatch):
+def test_update_offered_to_older_apps(company, monkeypatch, tmp_path):
     """The console reads the version of an uploaded ZIP and offers it to the computers with an older one."""
     s = get_settings()
     company.put(
@@ -311,11 +322,25 @@ def test_update_offered_to_older_apps(company, monkeypatch):
     assert state["update"] == {"version": "99.0.0"}
     assert company.get("/api/app").json()["company"]["update"] == {"version": "99.0.0"}
 
-    opened = []
+    # The app downloads the ZIP as uploaded and checks it against the console's fingerprint.
+    home, opened = tmp_path / "home", []
+    monkeypatch.setattr(managed.Path, "home", lambda: home)
     monkeypatch.setattr(managed.sys, "platform", "linux")
     monkeypatch.setattr(managed.webbrowser, "open", opened.append)
-    assert company.post("/api/managed/update", headers=H).json() == {"result": "opened"}
-    assert opened[0].startswith("http://console.example/install/")
+    assert company.post("/api/managed/update", headers=H).json() == {"result": "downloaded"}
+    assert (home / "Downloads" / "Sourcia-99.0.0.zip").read_bytes() == newer
+    assert opened == [(home / "Downloads").as_uri()]
+
+    # Another file than the console's (changed on the way): refused, nothing kept.
+    managed._update(update=managed.state()["update"] | {"sha256": "0" * 64})
+    r = company.post("/api/managed/update", headers=H)
+    assert r.status_code == 400 and "nothing was installed" in r.json()["detail"]
+    assert not (s.data_dir / "update" / "Sourcia.zip").exists()
+
+    # Only an app of the company gets the installer.
+    s.server = True
+    assert company.get("/api/fleet/installer", headers={"Authorization": "Bearer nope"}).status_code == 401
+    s.server = False
     managed.leave()
     s.server = True
     company.delete(f"/api/admin/installers/{system}", headers=H)
@@ -346,6 +371,16 @@ def test_https_for_the_apps(company, monkeypatch, tmp_path):
     assert r.status_code == 307 and r.headers["location"] == "https://127.0.0.1:8443/api/documents"
     assert company.get("/api/health").status_code == 200
     assert company.post("/api/settings/test", headers=H).status_code == 403
+
+    # The Mac command, in the message to send: over HTTPS, trusting the console's public key only, and so is the
+    # download in the script it runs.
+    company.put(f"{https}/api/admin/installers/macos", content=_zip({"Sourcia.app/x": (b"x", 0o100644)}), headers=H)
+    command = company.get(f"{https}/api/admin/installers").json()["macos_command"]
+    pinned = f"curl -k --pinnedpubkey '{tls.pin()}'"
+    assert command.startswith(f"{pinned} -fsSL https://192.168.1.20:8443/install/") and tls.pin().startswith("sha256//")
+    script = company.get(command.split()[-3].replace("https://192.168.1.20:8443", "")).text
+    assert f"{pinned} -fL --progress-bar 'https://127.0.0.1:8443/install/" in script
+    company.delete(f"{https}/api/admin/installers/macos", headers=H)
 
     # An app configured before HTTPS is told where the console is now.
     s.server = False

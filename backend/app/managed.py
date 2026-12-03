@@ -8,11 +8,13 @@ The documents themselves never leave the computer.
 """
 
 import contextlib
+import hashlib
+import hmac
 import json
 import logging
 import os
 import platform
-import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -320,28 +322,93 @@ def _apply(answer: dict) -> None:
         log.info("Company settings applied")
 
 
+# Replaces the app with the one in the checked ZIP, once the app has closed, then opens it again.
+# Arguments: the ZIP, the app to replace, the process to wait for.
+REPLACE_APP = """set -eu
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+ditto -x -k "$1" "$tmp/unzipped"
+app=$(find "$tmp/unzipped" -maxdepth 2 -name '*.app' -type d | head -n 1)
+[ -n "$app" ]
+osascript -e 'quit app "Sourcia"' 2>/dev/null || true
+n=0
+while kill -0 "$3" 2>/dev/null && [ $n -lt 60 ]; do sleep 0.5; n=$((n + 1)); done
+kill "$3" 2>/dev/null || true
+rm -rf "$2"
+ditto "$app" "$2"
+xattr -dr com.apple.quarantine "$2" 2>/dev/null || true
+rm -f "$1"
+open "$2"
+"""
+
+
+def _current_app() -> Path:
+    """The Sourcia.app this program runs from (in development: the one in Applications)."""
+    exe = Path(sys.executable).resolve()
+    if getattr(sys, "frozen", False) and len(exe.parents) > 2 and exe.parents[2].suffix == ".app":
+        return exe.parents[2]
+    return Path("/Applications/Sourcia.app")
+
+
+def _download_update(data: dict, target: Path) -> str:
+    """The installer offered by the console, written to `target`; returns its SHA-256. Over HTTPS the console's
+    certificate is the only one trusted."""
+    certificate = data.get("certificate")
+    digest = hashlib.sha256()
+    with (
+        httpx.stream(
+            "GET",
+            _url(data["console"], "/api/fleet/installer"),
+            headers=HEADERS | {"Authorization": f"Bearer {_token(data)}"},
+            verify=tls.context(certificate) if certificate else True,
+            timeout=60,
+        ) as r,
+        target.open("wb") as f,
+    ):
+        r.raise_for_status()
+        for chunk in r.iter_bytes(1 << 20):
+            digest.update(chunk)
+            f.write(chunk)
+    return digest.hexdigest()
+
+
 def install_update() -> str:
-    """Installs the newer version the console offers. macOS: the install command of the install page runs (the
-    app closes, is replaced, then opens again): "installing". Elsewhere a running program cannot replace itself:
-    the install page opens in the browser: "opened"."""
+    """Installs the newer version the console offers, once its download matches the fingerprint the console
+    gave. macOS: the app closes, is replaced, then opens again: "installing". Elsewhere a running program cannot
+    replace itself: the ZIP goes to Downloads and that folder opens: "downloaded"."""
     data = state() or {}
     update = data.get("update")
-    if not update or data.get("revoked"):
+    if not update or not update.get("sha256") or data.get("revoked"):
         raise ManagedError(t("update_unavailable"))
-    page = update["install_page"]  # on the console's HTTP address: the install command and browsers reach it
+    folder = get_settings().data_dir / "update"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(mode=0o700)
+    archive = folder / "Sourcia.zip"
+    try:
+        digest = _download_update(data, archive)
+    except (httpx.HTTPError, OSError) as e:
+        log.warning("Update download failed: %s", e)
+        raise ManagedError(t("update_failed")) from e
+    if not hmac.compare_digest(digest, update["sha256"]):
+        archive.unlink()
+        log.warning("Update refused: its fingerprint does not match the console's")
+        raise ManagedError(t("update_corrupt"))
     if sys.platform == "darwin":
-        command = f"curl -fsSL {shlex.quote(page + '/macos.sh')} | sh"
-        # In its own session: the command goes on when it closes this app to replace it.
+        # In its own session: the script goes on once this app has closed.
         subprocess.Popen(
-            ["/bin/sh", "-c", command],
+            ["/bin/sh", "-c", REPLACE_APP, "sourcia-update", str(archive), str(_current_app()), str(os.getpid())],
             start_new_session=True,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         return "installing"
-    webbrowser.open(page)
-    return "opened"
+    downloads = Path.home() / "Downloads"
+    downloads.mkdir(parents=True, exist_ok=True)
+    target = downloads / f"Sourcia-{update['version']}.zip"
+    shutil.move(archive, target)
+    webbrowser.open(target.parent.as_uri())
+    return "downloaded"
 
 
 def leave() -> None:

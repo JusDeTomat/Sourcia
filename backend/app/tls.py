@@ -7,6 +7,8 @@ passwords and the company's API key never cross the network in clear, and anothe
 be the console.
 """
 
+import base64
+import hashlib
 import ipaddress
 import ssl
 from datetime import UTC, datetime, timedelta
@@ -72,6 +74,15 @@ def ensure(names: list[str]) -> None:
 
 def certificate() -> str | None:
     return cert_path().read_text() if enabled() else None
+
+
+def pin() -> str | None:
+    """The certificate's public key, as curl pins it (--pinnedpubkey): the install command trusts it only."""
+    if not enabled():
+        return None
+    key = x509.load_pem_x509_certificate(cert_path().read_bytes()).public_key()
+    der = key.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    return "sha256//" + base64.b64encode(hashlib.sha256(der).digest()).decode()
 
 
 def https_url(url: str) -> str:

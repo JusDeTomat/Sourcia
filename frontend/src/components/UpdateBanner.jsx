@@ -1,5 +1,5 @@
-/** A newer version offered by the company console: installed in one click (on a Mac the app closes and opens
- * again; elsewhere the install page opens in the browser). */
+/** A newer version offered by the company console: installed in one click once checked (on a Mac the app
+ * closes and opens again; elsewhere the ZIP goes to the Downloads folder). */
 import { useState } from 'react'
 import { ArrowUpCircle } from 'lucide-react'
 import { api } from '../api'

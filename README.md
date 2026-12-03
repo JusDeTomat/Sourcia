@@ -163,7 +163,8 @@ settings**, **statistics**, a **journal** of every action and the **backups**:
   (with who asked them) and most cited documents, over 30 days.
 - **Revoke an app** (lost computer, departure): it no longer receives the settings nor the API key.
 - **Update the apps**: upload the new ZIP on the Deployment page. The console reads its version and every app
-  with an older one shows a banner; one click installs the update (macOS) or opens the install page.
+  with an older one shows a banner. One click downloads it from the console (over HTTPS, see below) and checks
+  it against the fingerprint the console gives; then it is installed (macOS) or put in Downloads.
 - **Backups**: one a day by itself (the last 14 are kept in `console-data/backups`), or one now from the
   Backups page, each to download. They hold the database, the settings and the console's keys. To restore
   one, stop the console, then run
@@ -177,6 +178,11 @@ it uses and its statistics (including the text of the questions left unanswered)
 passwords and the API key never cross the network in clear; apps set up before HTTPS move to it at their next
 report. Plain HTTP (port 8000) keeps only the install pages and redirects the rest to HTTPS: the browser asks
 once to accept the certificate.
+
+The Mac install command also goes through HTTPS and trusts the console's public key only (curl's
+`--pinnedpubkey`), so nobody on the network can slip another app in. Send it in the message of the Deployment
+page, which holds it: the install page itself is plain HTTP. A download from a browser (Windows, Linux) can only
+be protected by a certificate the computers already trust, such as one from the company's own authority.
 
 ## Install and build
 

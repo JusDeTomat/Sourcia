@@ -167,8 +167,9 @@ activité), les **personnes**, le **déploiement**, les **réglages imposés**, 
   réponse (avec qui les a posées) et documents les plus cités, sur 30 jours.
 - **Révoquer une application** (ordinateur perdu, départ) : elle ne reçoit plus les réglages ni la clé API.
 - **Mettre à jour les applications** : déposez le nouveau ZIP sur la page Déploiement. La console lit sa
-  version et chaque application plus ancienne affiche un bandeau ; un clic installe la mise à jour (macOS) ou
-  ouvre la page d'installation.
+  version et chaque application plus ancienne affiche un bandeau. Un clic la télécharge depuis la console (en
+  HTTPS, voir plus bas) et la vérifie avec l'empreinte donnée par la console ; elle est alors installée (macOS)
+  ou déposée dans Téléchargements.
 - **Sauvegardes** : une par jour toute seule (les 14 dernières sont gardées dans `console-data/backups`), ou
   une tout de suite depuis la page Sauvegardes, chacune à télécharger. Elles contiennent la base, les réglages
   et les clés de la console. Pour en restaurer une, arrêtez la console, puis lancez
@@ -182,6 +183,12 @@ le nombre de documents, l'IA utilisée et ses statistiques (dont le texte des qu
 confiance qu'à lui : mots de passe et clé API ne circulent jamais en clair sur le réseau ; les applications
 installées avant HTTPS y passent à leur prochain rapport. Le HTTP simple (port 8000) ne garde que les pages
 d'installation et redirige le reste vers HTTPS : le navigateur demande une fois d'accepter le certificat.
+
+La commande d'installation Mac passe aussi par HTTPS et ne fait confiance qu'à la clé publique de la console
+(`--pinnedpubkey` de curl) : personne sur le réseau ne peut glisser une autre application. Envoyez-la dans le
+message de la page Déploiement, qui la contient : la page d'installation, elle, est en HTTP simple. Un
+téléchargement depuis un navigateur (Windows, Linux) ne peut être protégé que par un certificat déjà reconnu
+par les ordinateurs, comme celui de l'autorité de l'entreprise.
 
 ## Installer et construire
 

@@ -169,6 +169,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "too_many_attempts": "Too many attempts: try again in a few minutes.",
         "backup_unknown": "This backup no longer exists.",
         "update_unavailable": "No new version is available.",
+        "update_failed": "The new version could not be downloaded from the company console. Try again later.",
+        "update_corrupt": "The downloaded version does not match the one of the company console: nothing was "
+        "installed. Tell your IT department.",
         "too_large": "Request too large.",
         "check_input": "Please check what you entered.",
         "conversation_not_found": "Conversation not found.",
@@ -356,6 +359,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "too_many_attempts": "Trop d'essais : réessayez dans quelques minutes.",
         "backup_unknown": "Cette sauvegarde n'existe plus.",
         "update_unavailable": "Aucune nouvelle version n'est disponible.",
+        "update_failed": "La nouvelle version n'a pas pu être téléchargée depuis la console de l'entreprise. "
+        "Réessayez plus tard.",
+        "update_corrupt": "La version téléchargée ne correspond pas à celle de la console de l'entreprise : rien "
+        "n'a été installé. Prévenez votre service informatique.",
         "too_large": "Requête trop volumineuse.",
         "check_input": "Vérifiez les informations saisies.",
         "conversation_not_found": "Conversation introuvable.",

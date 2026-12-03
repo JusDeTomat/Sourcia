@@ -11,10 +11,12 @@ import hmac
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from sqlalchemy.orm import Session
 
-from . import jsonfile
+from . import jsonfile, tls
 from .config import get_settings
 from .models import Account, Device
 from .security import aware, decrypt, encrypt
@@ -151,6 +153,27 @@ def regenerate_key() -> dict:
     data = jsonfile.read(_deployment_file())
     jsonfile.write(_deployment_file(), data | _new_key())
     return deployment()
+
+
+def addresses() -> list[str]:
+    """Every address the apps may reach the console at: the one set on the Deployment page, then this computer's
+    name on the local network (name.local, which follows it when its IP address changes) and its current IP
+    address, on the same port. An app that loses the first tries the others and keeps the one that answers;
+    each report gives it the list again. Over HTTPS when the console has it."""
+    url = deployment()["console_url"]
+    if not url:
+        return []
+    out = [url]
+    if not Path("/.dockerenv").exists():  # in a container, these are the container's, not the computer's
+        from .serve import network_names
+
+        parts = urlsplit(url)
+        for name in network_names():
+            if name.endswith(".local") or name[0].isdigit():
+                out.append(urlunsplit((parts.scheme, f"{name}:{parts.port}" if parts.port else name, "", "", "")))
+    if tls.enabled():
+        out = [tls.https_url(u) for u in out]
+    return list(dict.fromkeys(out))
 
 
 def key_ok(key: str) -> bool:

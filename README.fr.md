@@ -166,6 +166,11 @@ activité), les **personnes**, le **déploiement**, les **réglages imposés**, 
 - **Statistiques de toute l'entreprise** : questions, taux de réponse, réponses utiles, questions sans bonne
   réponse (avec qui les a posées) et documents les plus cités, sur 30 jours.
 - **Révoquer une application** (ordinateur perdu, départ) : elle ne reçoit plus les réglages ni la clé API.
+- **Réinitialiser un mot de passe** (page Personnes) : la personne recrée le compte depuis le logiciel, avec le
+  même e-mail, et le retrouve tel quel. Cela libère aussi un e-mail pris par quelqu'un d'autre.
+- **L'ordinateur de la console change d'adresse** : les applications connaissent aussi son nom sur le réseau
+  (`nom.local`) et sa dernière adresse IP, les essaient quand la première ne répond plus, et gardent celle qui
+  répond.
 - **Mettre à jour les applications** : déposez le nouveau ZIP sur la page Déploiement. La console lit sa
   version et chaque application plus ancienne affiche un bandeau. Un clic la télécharge depuis la console (en
   HTTPS, voir plus bas) et la vérifie avec l'empreinte donnée par la console ; elle est alors installée (macOS)

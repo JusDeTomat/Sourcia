@@ -132,6 +132,7 @@ def configuration() -> bytes:
             "console": tls.https_url(d["console_url"]) if certificate else d["console_url"],
             "key": d["key"],
             "domains": d["domains"],
+            "addresses": console.addresses(),
         }
         | ({"certificate": certificate} if certificate else {}),
         indent=2,

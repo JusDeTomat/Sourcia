@@ -104,9 +104,28 @@ def _url(console: str, path: str) -> str:
 
 
 def _post(where: dict, path: str, **kwargs) -> httpx.Response:
-    """A call to the console (`where`: its address and, over HTTPS, its certificate, the only one trusted)."""
+    """A call to the console (`where`: its address and, over HTTPS, its certificate, the only one trusted).
+    When the console no longer answers at that address (its computer got another IP address), its other
+    addresses are tried; the one that answers replaces the first in `where`."""
     certificate = where.get("certificate")
-    return httpx.post(_url(where["console"], path), verify=tls.context(certificate) if certificate else True, **kwargs)
+    verify = tls.context(certificate) if certificate else True
+    try:
+        return httpx.post(_url(where["console"], path), verify=verify, **kwargs)
+    except (httpx.ConnectError, httpx.ConnectTimeout):
+        others = [a for a in where.get("addresses") or [] if a != where["console"]]
+        if not others:
+            raise
+        error = None
+    for other in others:
+        try:
+            r = httpx.post(_url(other, path), verify=verify, **kwargs | {"timeout": httpx.Timeout(20, connect=3)})
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            error = exc
+            continue
+        log.info("The company console now answers at %s", other)
+        where["console"] = other
+        return r
+    raise error
 
 
 def _detail(r: httpx.Response) -> str:
@@ -187,17 +206,17 @@ def _account_call(path: str, body: dict) -> dict:
         raise ManagedError(t("provisioning_invalid"))
     if state():
         raise ManagedError(t("already_managed"))
-    console = p["console"].rstrip("/")
     try:
         r = _post(p, path, headers=HEADERS, json=body | {"device": _device()}, timeout=20)
     except httpx.HTTPError as exc:
-        raise ManagedError(t("console_unreachable", url=console)) from exc
+        raise ManagedError(t("console_unreachable", url=p["console"])) from exc
     if r.status_code != 200:
         raise ManagedError(_detail(r) or t("console_refused", code=r.status_code))
     answer = r.json()
     _save(
         {
-            "console": console,
+            "console": p["console"].rstrip("/"),
+            "addresses": p.get("addresses") or [],
             "certificate": p.get("certificate"),
             "device_id": answer["device_id"],
             "token": encrypt(answer["token"].encode()).decode(),
@@ -278,6 +297,8 @@ def report() -> dict:
             json=_report_body(),
             timeout=20,
         )
+        if data["console"] != (state() or {}).get("console"):
+            _update(console=data["console"])  # reached at another of its addresses
         if r.status_code == 401:
             raise ManagedError(t("device_unknown"))
         if r.status_code != 200:
@@ -303,6 +324,8 @@ def _apply(answer: dict) -> None:
         log.warning("Access revoked by the company console")
         return
     _update(update=answer.get("update"))
+    if answer.get("addresses"):
+        _update(addresses=answer["addresses"])
     moved = answer.get("console_https")
     if moved and not (state() or {}).get("certificate"):
         # The console now speaks HTTPS: this app goes on there, trusting the console's certificate only.

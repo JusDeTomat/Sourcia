@@ -233,6 +233,35 @@ def test_company_accounts(company):
     s.server = True
 
 
+def test_console_found_again_after_its_address_changes(company, monkeypatch):
+    """The console's computer gets another IP address: the apps try its other addresses and keep the one that
+    answers, instead of losing the console for good."""
+    s = get_settings()
+    company.put(
+        "/api/admin/deployment", json={"console_url": "http://192.168.0.19:8000", "domains": ["move.fr"]}, headers=H
+    )
+    monkeypatch.setattr("app.serve.network_names", lambda: ["console-mac", "console-mac.local", "192.168.0.19"])
+    config = json.loads(company.get("/api/admin/deployment/file").text)
+    assert config["addresses"] == ["http://192.168.0.19:8000", "http://console-mac.local:8000"]
+
+    s.server = False
+    managed.import_provisioning(json.dumps(config))
+    managed.signup("Max", "max@move.fr", "secret-123")
+    reach = managed.httpx.post
+
+    def moved(url, **kwargs):
+        if url.startswith("http://192.168.0.19"):
+            raise httpx.ConnectError("no route to host")
+        return reach(url, **kwargs)
+
+    monkeypatch.setattr(managed.httpx, "post", moved)
+    state = managed.report()
+    assert state["console"] == "http://console-mac.local:8000" and state["last_error"] is None
+    assert managed.state()["console"] == "http://console-mac.local:8000"
+    managed.leave()
+    s.server = True
+
+
 def _zip(entries: dict[str, tuple[bytes, int]]) -> bytes:
     import io
     import zipfile

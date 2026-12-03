@@ -37,6 +37,7 @@ def _answer(device: Device, db: Session | None = None) -> dict:
         "policy": p if p["enabled"] else None,
         "console_version": __version__,
         "update": _update(device),
+        "addresses": console.addresses(),
     }
 
 

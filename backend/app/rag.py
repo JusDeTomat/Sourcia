@@ -226,10 +226,12 @@ def cited_numbers(answer: str) -> list[int]:
 
 
 def is_refusal(answer: str) -> bool:
-    text = answer.replace("\u2019", "'").lower()
+    """The answer is the "not found" sentence: it opens the answer. A partial answer that says what is missing
+    with the same words further on is still an answer (its sources are kept)."""
+    text = answer.replace("\u2019", "'").lower().lstrip(" \n\t«\"'*_>")
     refusals = all_translations("not_found") + all_translations("not_found_scope")
     # Compare on the beginning of the sentence, which the model may follow with punctuation or a quote.
-    return any(r.lower()[:35] in text for r in refusals)
+    return any(text.startswith(r.replace("\u2019", "'").lower()[:35]) for r in refusals)
 
 
 async def answer_stream(question: str, history: list[dict], sources: list[Source], usage: dict) -> AsyncIterator[str]:

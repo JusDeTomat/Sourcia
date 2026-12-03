@@ -298,3 +298,13 @@ def test_answer_continues_when_the_page_leaves(admin):
     assert conv["messages"][1]["content"] and conv["messages"][1]["answered"] is not None
     assert admin.get(f"/api/conversations/{conv_id}/stream").status_code == 404  # nothing left to follow
     assert admin.post(f"/api/conversations/{conv_id}/stop", headers=H).json() == {"ok": True}
+
+
+def test_a_partial_answer_is_not_a_refusal():
+    """Only an answer that opens with the "not found" sentence is one: a partial answer saying what is missing
+    keeps its sources and counts as answered."""
+    from app import rag
+    from app.i18n import t
+
+    assert rag.is_refusal(t("not_found")) and rag.is_refusal(f"« {t('not_found')} »")
+    assert not rag.is_refusal(f"Leave requests are made 15 days ahead [1]. {t('not_found')}")

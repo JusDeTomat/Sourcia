@@ -99,7 +99,7 @@ function Installer({ system, label, info, onChanged }) {
           </div>
         ) : info ? (
           <div className="truncate text-xs text-emerald-700 dark:text-emerald-400">
-            {info.name} · {formatSize(info.size)} · {formatDate(info.uploaded_at)}
+            {info.name} · {info.version ? `${t('deploy.version', { version: info.version })} · ` : ''}{formatSize(info.size)} · {formatDate(info.uploaded_at)}
           </div>
         ) : (
           <div className="text-xs text-zinc-500">{t('deploy.drop_here')}</div>

@@ -1,16 +1,17 @@
 /**
  * The company console: its own interface, opened with the administrator link (server mode).
  * Routes: #/admin (dashboard), #/admin/apps[/id], #/admin/people, #/admin/deployment, #/admin/policy, #/admin/stats,
- * #/admin/journal.
+ * #/admin/journal, #/admin/backups.
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  ArrowLeft, BarChart3, Building2, LayoutDashboard, Monitor, Rocket, ScrollText, ShieldCheck, SlidersHorizontal, Users,
+  ArrowLeft, BarChart3, Building2, DatabaseBackup, LayoutDashboard, Monitor, Rocket, ScrollText, ShieldCheck, SlidersHorizontal, Users,
 } from 'lucide-react'
 import { api } from '../api'
 import { cx, Spinner } from '../components/ui'
 import { t } from '../i18n'
 import Apps, { AppDetail } from './Apps'
+import Backups from './Backups'
 import Dashboard from './Dashboard'
 import Deployment from './Deployment'
 import Journal from './Journal'
@@ -26,6 +27,7 @@ const NAV = [
   { path: '/admin/policy', label: 'console.nav_policy', icon: SlidersHorizontal },
   { path: '/admin/stats', label: 'console.nav_stats', icon: BarChart3 },
   { path: '/admin/journal', label: 'console.nav_journal', icon: ScrollText },
+  { path: '/admin/backups', label: 'console.nav_backups', icon: DatabaseBackup },
 ]
 
 function NavItem({ item, active, count, alert }) {
@@ -66,6 +68,7 @@ export default function ConsoleApp({ route, config }) {
   else if (route === '/admin/policy') page = <Policy overview={overview} onChanged={refresh} />
   else if (route === '/admin/stats') page = <Stats />
   else if (route === '/admin/journal') page = <Journal />
+  else if (route === '/admin/backups') page = <Backups />
   else page = <Dashboard overview={overview} />
 
   const current = NAV.slice().reverse().find((n) => route === n.path || route.startsWith(`${n.path}/`))?.path || '/admin'

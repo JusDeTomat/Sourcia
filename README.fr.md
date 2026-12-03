@@ -141,8 +141,8 @@ salariés. Au démarrage, il affiche un second lien, réservé à l'administrate
 de données, ou `SOURCIA_ADMIN_TOKEN`). Il ouvre la console, une interface à part avec un **tableau de bord**
 (parc, chiffres, points à vérifier : application silencieuse depuis 3 jours, documents illisibles, mise à jour,
 réglages non appliqués), les **applications** (recherche, filtres, et une page par application avec son
-activité), les **inscriptions**, les **réglages imposés**, les **statistiques** et un **journal** de toutes
-les actions :
+activité), les **personnes**, le **déploiement**, les **réglages imposés**, les **statistiques**, un
+**journal** de toutes les actions et les **sauvegardes** :
 
 - **Déployer** (page Déploiement, trois étapes, une seule fois) : (1) l'adresse de la console sur le
   réseau et les domaines e-mail de l'entreprise (par exemple `@durand.fr`) ; (2) le logiciel, en ZIP par
@@ -166,10 +166,22 @@ les actions :
 - **Statistiques de toute l'entreprise** : questions, taux de réponse, réponses utiles, questions sans bonne
   réponse (avec qui les a posées) et documents les plus cités, sur 30 jours.
 - **Révoquer une application** (ordinateur perdu, départ) : elle ne reçoit plus les réglages ni la clé API.
+- **Mettre à jour les applications** : déposez le nouveau ZIP sur la page Déploiement. La console lit sa
+  version et chaque application plus ancienne affiche un bandeau ; un clic installe la mise à jour (macOS) ou
+  ouvre la page d'installation.
+- **Sauvegardes** : une par jour toute seule (les 14 dernières sont gardées dans `console-data/backups`), ou
+  une tout de suite depuis la page Sauvegardes, chacune à télécharger. Elles contiennent la base, les réglages
+  et les clés de la console. Pour en restaurer une, arrêtez la console, puis lancez
+  `uv run --directory backend python -m app.backup restore ./console-data/backups/<fichier>.zip`.
 
 Les documents ne quittent jamais les ordinateurs : une application envoie le nom de l'ordinateur, sa version,
 le nombre de documents, l'IA utilisée et ses statistiques (dont le texte des questions restées sans réponse).
-Placez la console derrière HTTPS si la clé API circule sur le réseau.
+
+`make console` sert aussi HTTPS sur le port 8443 (`HTTPS_PORT`) avec son propre certificat, créé une fois dans
+`console-data/tls`. Les applications reçoivent ce certificat dans leur fichier de configuration et ne font
+confiance qu'à lui : mots de passe et clé API ne circulent jamais en clair sur le réseau ; les applications
+installées avant HTTPS y passent à leur prochain rapport. Le HTTP simple (port 8000) ne garde que les pages
+d'installation et redirige le reste vers HTTPS : le navigateur demande une fois d'accepter le certificat.
 
 ## Installer et construire
 
@@ -183,7 +195,9 @@ Sous Windows : `powershell desktop\build.ps1` → `dist\Sourcia\Sourcia.exe`. Ch
 version. Sur macOS l'application est signée localement ; avec un identifiant Apple Developer, elle est aussi
 notarisée par Apple et s'ouvre d'un double-clic partout (voir `desktop/sign.sh`). Sans cela, la page
 d'installation donne aux utilisateurs Mac une commande Terminal d'une ligne : téléchargée ainsi, macOS ouvre
-l'application sans rien demander.
+l'application sans rien demander. Sur Windows, avec un certificat de signature de code (`SOURCIA_SIGN_CERT`,
+le fichier `.pfx`, et `SOURCIA_SIGN_PASSWORD` ; dans GitHub Actions les secrets `WINDOWS_CERT` en base64 et
+`WINDOWS_CERT_PASSWORD`), `build.ps1` signe `Sourcia.exe` et Windows n'avertit plus au premier lancement.
 
 Emplacement des données :
 

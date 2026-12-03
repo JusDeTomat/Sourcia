@@ -12,15 +12,18 @@ import json
 import logging
 import os
 import platform
+import shlex
 import socket
+import subprocess
 import sys
 import threading
+import webbrowser
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 
-from . import __version__, jsonfile
+from . import __version__, jsonfile, tls
 from .config import get_settings
 from .db import SessionLocal
 from .i18n import t
@@ -81,6 +84,7 @@ def public_state() -> dict:
         "revoked": bool(data.get("revoked")),
         "locked": locked(),
         "account": data.get("account"),
+        "update": {"version": data["update"]["version"]} if data.get("update") else None,
         "policy": {
             k: policy.get(k, "") for k in ("company_name", "language", "llm_base_url", "llm_model", "embedding_model")
         }
@@ -95,6 +99,12 @@ def _token(data: dict) -> str:
 
 def _url(console: str, path: str) -> str:
     return console.rstrip("/") + path
+
+
+def _post(where: dict, path: str, **kwargs) -> httpx.Response:
+    """A call to the console (`where`: its address and, over HTTPS, its certificate, the only one trusted)."""
+    certificate = where.get("certificate")
+    return httpx.post(_url(where["console"], path), verify=tls.context(certificate) if certificate else True, **kwargs)
 
 
 def _detail(r: httpx.Response) -> str:
@@ -177,7 +187,7 @@ def _account_call(path: str, body: dict) -> dict:
         raise ManagedError(t("already_managed"))
     console = p["console"].rstrip("/")
     try:
-        r = httpx.post(_url(console, path), headers=HEADERS, json=body | {"device": _device()}, timeout=20)
+        r = _post(p, path, headers=HEADERS, json=body | {"device": _device()}, timeout=20)
     except httpx.HTTPError as exc:
         raise ManagedError(t("console_unreachable", url=console)) from exc
     if r.status_code != 200:
@@ -186,6 +196,7 @@ def _account_call(path: str, body: dict) -> dict:
     _save(
         {
             "console": console,
+            "certificate": p.get("certificate"),
             "device_id": answer["device_id"],
             "token": encrypt(answer["token"].encode()).decode(),
             "user": answer["account"]["name"],
@@ -258,8 +269,9 @@ def report() -> dict:
     if not data or data.get("revoked"):
         return public_state()
     try:
-        r = httpx.post(
-            _url(data["console"], "/api/fleet/report"),
+        r = _post(
+            data,
+            "/api/fleet/report",
             headers=HEADERS | {"Authorization": f"Bearer {_token(data)}"},
             json=_report_body(),
             timeout=20,
@@ -288,6 +300,12 @@ def _apply(answer: dict) -> None:
         _update(revoked=True, policy=None, key_imposed=False)
         log.warning("Access revoked by the company console")
         return
+    _update(update=answer.get("update"))
+    moved = answer.get("console_https")
+    if moved and not (state() or {}).get("certificate"):
+        # The console now speaks HTTPS: this app goes on there, trusting the console's certificate only.
+        _update(console=moved["url"], certificate=moved["certificate"])
+        log.info("The company console is now reached over HTTPS")
     policy = answer.get("policy")
     previous = (state() or {}).get("policy") or {}
     stored = dict(policy or {})
@@ -302,6 +320,30 @@ def _apply(answer: dict) -> None:
         log.info("Company settings applied")
 
 
+def install_update() -> str:
+    """Installs the newer version the console offers. macOS: the install command of the install page runs (the
+    app closes, is replaced, then opens again): "installing". Elsewhere a running program cannot replace itself:
+    the install page opens in the browser: "opened"."""
+    data = state() or {}
+    update = data.get("update")
+    if not update or data.get("revoked"):
+        raise ManagedError(t("update_unavailable"))
+    page = update["install_page"]  # on the console's HTTP address: the install command and browsers reach it
+    if sys.platform == "darwin":
+        command = f"curl -fsSL {shlex.quote(page + '/macos.sh')} | sh"
+        # In its own session: the command goes on when it closes this app to replace it.
+        subprocess.Popen(
+            ["/bin/sh", "-c", command],
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return "installing"
+    webbrowser.open(page)
+    return "opened"
+
+
 def leave() -> None:
     """Stops the management (the console is told; the local settings stay as they are)."""
     data = state()
@@ -309,8 +351,9 @@ def leave() -> None:
         return
     if not data.get("revoked"):
         with contextlib.suppress(httpx.HTTPError):  # the console may be unreachable: leave anyway
-            httpx.post(
-                _url(data["console"], "/api/fleet/leave"),
+            _post(
+                data,
+                "/api/fleet/leave",
                 headers=HEADERS | {"Authorization": f"Bearer {_token(data)}"},
                 timeout=10,
             )

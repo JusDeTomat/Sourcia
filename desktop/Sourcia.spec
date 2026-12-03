@@ -17,10 +17,16 @@ elif sys.platform == "win32":
 else:
     icon = None
 
+# The version, readable from the outside: the company console reads it in an uploaded ZIP, to offer the
+# computers with an older one to update.
+VERSION_FILE = ROOT / "build" / "sourcia-version.txt"
+VERSION_FILE.parent.mkdir(exist_ok=True)
+VERSION_FILE.write_text(VERSION)
+
 a = Analysis(
     [str(ROOT / "desktop" / "sourcia_desktop.py")],
     pathex=[str(ROOT / "backend")],
-    datas=[(str(ROOT / "backend" / "static"), "static")],
+    datas=[(str(ROOT / "backend" / "static"), "static"), (str(VERSION_FILE), ".")],
     hiddenimports=collect_submodules("app")
     + collect_submodules("uvicorn")
     + ["pymupdf"]

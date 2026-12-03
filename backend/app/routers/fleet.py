@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import __version__, console
+from .. import __version__, console, installers, tls
 from ..config import get_settings
 from ..db import get_db
 from ..i18n import t
@@ -31,11 +31,26 @@ def _answer(device: Device, db: Session | None = None) -> dict:
     if device.revoked_at or (account and account.disabled_at):
         return {"revoked": True, "policy": None}
     p = console.policy(with_key=True)
-    return {"revoked": False, "policy": p if p["enabled"] else None, "console_version": __version__}
+    return {
+        "revoked": False,
+        "policy": p if p["enabled"] else None,
+        "console_version": __version__,
+        "update": _update(device),
+    }
+
+
+def _update(device: Device) -> dict | None:
+    """A newer version for the computer's system, with the install page (the computer installs it from there,
+    already configured)."""
+    update = installers.update_for(device.platform, device.version)
+    if not update:
+        return None
+    page = f"{console.deployment()['console_url']}/install/{installers.install_code()}"
+    return update | {"install_page": page}
 
 
 @router.post("/report", dependencies=[Depends(_server_only)])
-def report(body: dict, authorization: str = Header(default=""), db: Session = Depends(get_db)):
+def report(body: dict, request: Request, authorization: str = Header(default=""), db: Session = Depends(get_db)):
     """The app's state (counts, AI, statistics of the period); the answer carries the imposed settings."""
     device = _device(db, authorization)
     if not device.revoked_at:
@@ -44,7 +59,14 @@ def report(body: dict, authorization: str = Header(default=""), db: Session = De
         device.platform = str(body.get("platform", device.platform))[:40]
         device.report = body
         db.commit()
-    return _answer(device, db)
+    answer = _answer(device, db)
+    if tls.enabled() and request.url.scheme == "http" and not answer.get("revoked"):
+        # An app configured before HTTPS: told where the console is now, and its certificate.
+        answer["console_https"] = {
+            "url": tls.https_url(console.deployment()["console_url"] or str(request.base_url)),
+            "certificate": tls.certificate(),
+        }
+    return answer
 
 
 class DeviceIn(BaseModel):

@@ -140,8 +140,8 @@ For a rollout in a company, the server is also a console that manages the employ
 start-up it prints a second link, for the administrator only (`.admin_token` in the data volume, or
 `SOURCIA_ADMIN_TOKEN`). It opens the console, an interface of its own with a **dashboard** (fleet, figures,
 what needs a look: an app silent for 3 days, unreadable documents, an update, settings not applied), the
-**apps** (search, filters, and a page per app with its activity), **enrollment**, **imposed settings**,
-**statistics** and a **journal** of every action:
+**apps** (search, filters, and a page per app with its activity), **people**, **deployment**, **imposed
+settings**, **statistics**, a **journal** of every action and the **backups**:
 
 - **Deploy** (Deployment page, three steps, once): (1) the console address on the network and the company's
   e-mail domains (e.g. `@durand.fr`); (2) the software, as a ZIP per system (`make package` makes
@@ -162,10 +162,21 @@ what needs a look: an app silent for 3 days, unreadable documents, an update, se
 - **Statistics of the whole company**: questions, answer rate, useful answers, questions without a good answer
   (with who asked them) and most cited documents, over 30 days.
 - **Revoke an app** (lost computer, departure): it no longer receives the settings nor the API key.
+- **Update the apps**: upload the new ZIP on the Deployment page. The console reads its version and every app
+  with an older one shows a banner; one click installs the update (macOS) or opens the install page.
+- **Backups**: one a day by itself (the last 14 are kept in `console-data/backups`), or one now from the
+  Backups page, each to download. They hold the database, the settings and the console's keys. To restore
+  one, stop the console, then run
+  `uv run --directory backend python -m app.backup restore ./console-data/backups/<file>.zip`.
 
 The documents never leave the computers: an app sends its computer name, version, document counts, the AI
-it uses and its statistics (including the text of the questions left unanswered). Put the console behind
-HTTPS when the API key travels over the network.
+it uses and its statistics (including the text of the questions left unanswered).
+
+`make console` also serves HTTPS on port 8443 (`HTTPS_PORT`) with a certificate of its own, made once in
+`console-data/tls`. The apps get that certificate in their configuration file and trust it only, so
+passwords and the API key never cross the network in clear; apps set up before HTTPS move to it at their next
+report. Plain HTTP (port 8000) keeps only the install pages and redirects the rest to HTTPS: the browser asks
+once to accept the certificate.
 
 ## Install and build
 
@@ -178,7 +189,10 @@ Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12) and Nod
 On Windows: `powershell desktop\build.ps1` → `dist\Sourcia\Sourcia.exe`. Each system builds its own version.
 On macOS the app is signed locally; with an Apple Developer ID it is also notarized by Apple and opens with
 a double click anywhere (see `desktop/sign.sh`). Without one, the install page gives Mac users a one-line
-Terminal command: downloaded that way, macOS opens the app without asking.
+Terminal command: downloaded that way, macOS opens the app without asking. On Windows, with a code signing
+certificate (`SOURCIA_SIGN_CERT`, the `.pfx` file, and `SOURCIA_SIGN_PASSWORD`; in GitHub Actions the
+`WINDOWS_CERT` secret in base64 and `WINDOWS_CERT_PASSWORD`), `build.ps1` signs `Sourcia.exe` and Windows no
+longer warns at the first launch.
 
 Data location:
 

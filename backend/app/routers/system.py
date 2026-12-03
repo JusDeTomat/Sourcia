@@ -55,7 +55,12 @@ def _company(s) -> dict | None:
     from .. import managed
 
     state = managed.public_state()
-    return {"provisioning": state.get("provisioning"), "account": state.get("account"), "managed": state["managed"]}
+    return {
+        "provisioning": state.get("provisioning"),
+        "account": state.get("account"),
+        "managed": state["managed"],
+        "update": state.get("update"),
+    }
 
 
 def _has_documents() -> bool:

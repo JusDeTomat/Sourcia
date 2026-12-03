@@ -1,17 +1,16 @@
 """Company console (server mode, administrator link): the fleet of desktop apps, imposed settings,
 accounts, deployment and the statistics of the whole company."""
 
-import json
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import __version__, console, installers
+from .. import __version__, backup, console, installers, tls
 from ..db import get_db
 from ..i18n import t
 from ..models import Account, AuditLog, Device
@@ -247,6 +246,7 @@ CONSOLE_ACTIONS = {
     "deployment_key_renewed",
     "installer_uploaded",
     "installer_removed",
+    "backup_made",
     "policy_updated",
 }
 
@@ -333,14 +333,14 @@ def read_deployment(request: Request):
         ip = next((n for n in network_names() if n[0].isdigit()), None)
         if ip:
             suggested = f"{request.url.scheme}://{ip}:{request.url.port or 80}"
-    return d | {"suggested_url": suggested}
+    return d | {"suggested_url": tls.http_url(suggested) if suggested else suggested}
 
 
 @router.put("/deployment", dependencies=admin)
 def update_deployment(body: DeploymentIn, db: Session = Depends(get_db)):
     if not body.console_url.startswith(("http://", "https://")):
         raise HTTPException(400, t("url_scheme"))
-    d = console.save_deployment(body.console_url, body.domains)
+    d = console.save_deployment(tls.http_url(body.console_url), body.domains)
     audit(db, "deployment_updated", f"{d['console_url']} {' '.join(d['domains'])}")
     return d
 
@@ -358,15 +358,8 @@ def deployment_file():
     d = console.deployment(with_key=True)
     if not d.get("key") or not d["console_url"]:
         raise HTTPException(400, t("deployment_incomplete"))
-    content = {
-        "sourcia": 1,
-        "company": console.policy()["company_name"],
-        "console": d["console_url"],
-        "key": d["key"],
-        "domains": d["domains"],
-    }
     return Response(
-        json.dumps(content, indent=2, ensure_ascii=False),
+        installers.configuration(),
         media_type="application/json",
         headers={"Content-Disposition": 'attachment; filename="sourcia-entreprise.json"'},
     )
@@ -416,3 +409,23 @@ def delete_installer(system: str, db: Session = Depends(get_db)):
         installers.remove(system)
         audit(db, "installer_removed", installers.SYSTEMS[system])
     return {"ok": True}
+
+
+@router.get("/backups", dependencies=admin)
+def list_backups():
+    return {"backups": backup.listing(), "keep": backup.KEEP}
+
+
+@router.post("/backups", dependencies=admin)
+def new_backup(db: Session = Depends(get_db)):
+    path = backup.create()
+    audit(db, "backup_made", path.name)
+    return {"backups": backup.listing(), "keep": backup.KEEP}
+
+
+@router.get("/backups/{name}", dependencies=admin)
+def download_backup(name: str):
+    path = backup.path_of(name)
+    if not path:
+        raise HTTPException(404, t("backup_unknown"))
+    return FileResponse(path, media_type="application/zip", filename=path.name)

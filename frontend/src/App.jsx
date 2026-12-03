@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { platform } from './native'
 import { setLanguage, t } from './i18n'
@@ -8,13 +8,16 @@ import CommandPalette from './components/CommandPalette'
 import { onCommand, pending } from './commands'
 import Sidebar from './components/Sidebar'
 import ChatPage from './pages/Chat'
-import DocumentsPage from './pages/Documents'
-import StatsPage from './pages/Stats'
-import SettingsPage from './pages/Settings'
-import SearchPage from './pages/Search'
 import Welcome from './components/Welcome'
-import ConsoleApp from './console/ConsoleApp'
 import AccountScreen from './components/AccountScreen'
+import UpdateBanner from './components/UpdateBanner'
+
+// Loaded when first opened: the question page (the home) shows sooner.
+const DocumentsPage = lazy(() => import('./pages/Documents'))
+const StatsPage = lazy(() => import('./pages/Stats'))
+const SettingsPage = lazy(() => import('./pages/Settings'))
+const SearchPage = lazy(() => import('./pages/Search'))
+const ConsoleApp = lazy(() => import('./console/ConsoleApp'))
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#/, '') || '/'
@@ -85,6 +88,9 @@ function Root() {
     api.onUnauthorized = () => setExpired(true)
     loadConfig()
     refreshConversations()
+    // A company app learns of a new version at its reports (every 5 minutes): the banner shows it then.
+    const timer = setInterval(loadConfig, 5 * 60 * 1000)
+    return () => clearInterval(timer)
   }, [loadConfig, refreshConversations])
 
   useEffect(
@@ -160,7 +166,9 @@ function Root() {
   if (config.admin && route.startsWith('/admin')) {
     return (
       <div className="h-full" key={config.language}>
-        <ConsoleApp route={route} config={config} />
+        <Suspense fallback={<Spinner className="m-8" />}>
+          <ConsoleApp route={route} config={config} />
+        </Suspense>
       </div>
     )
   }
@@ -200,7 +208,10 @@ function Root() {
       <main className="min-w-0 flex-1 overflow-hidden">
         <PreviewProvider>
           <PreviewCommands />
-          <div className="flex h-full flex-col">{page}</div>
+          <div className="flex h-full flex-col">
+            <UpdateBanner update={config.company?.update} />
+            <Suspense fallback={<Spinner className="m-8" />}>{page}</Suspense>
+          </div>
         </PreviewProvider>
       </main>
       {palette && <CommandPalette conversations={conversations} onClose={() => setPalette(false)} />}

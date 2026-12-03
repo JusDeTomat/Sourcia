@@ -14,7 +14,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import console, jsonfile
+from . import console, jsonfile, tls
 from .config import get_settings
 
 SYSTEMS = {"macos": "macOS", "windows": "Windows", "linux": "Linux"}
@@ -42,6 +42,7 @@ def available() -> dict:
                 "size": path.stat().st_size,
                 "uploaded_at": meta.get("uploaded_at"),
                 "name": meta.get("name", path.name),
+                "version": meta.get("version"),
             }
     return out
 
@@ -56,9 +57,37 @@ def finish(system: str, name: str) -> dict:
     if not zipfile.is_zipfile(partial):
         partial.unlink(missing_ok=True)
         raise ValueError("installer_not_zip")
+    version = version_in(partial)
     partial.replace(path_of(system))
-    jsonfile.write(path_of(system).with_suffix(".json"), {"name": name, "uploaded_at": datetime.now(UTC).isoformat()})
+    meta = {"name": name, "uploaded_at": datetime.now(UTC).isoformat(), "version": version}
+    jsonfile.write(path_of(system).with_suffix(".json"), meta)
     return available()[system]
+
+
+def version_in(zip_path: Path) -> str | None:
+    """The version of Sourcia in a ZIP (the file written by the build), None for a ZIP built before."""
+    with zipfile.ZipFile(zip_path) as z:
+        entry = next((n for n in z.namelist() if n.endswith("sourcia-version.txt")), None)
+        return z.read(entry).decode().strip()[:20] if entry else None
+
+
+def version_key(v: str) -> tuple:
+    return tuple(int(p) if p.isdigit() else 0 for p in v.split("."))
+
+
+def system_of(platform: str) -> str | None:
+    """A computer's system, from the platform it reports (e.g. "Darwin 25.6.0", "Windows 11")."""
+    name = platform.split(" ", 1)[0].lower()
+    return {"darwin": "macos", "windows": "windows", "linux": "linux"}.get(name)
+
+
+def update_for(platform: str, version: str) -> dict | None:
+    """The newer version uploaded for a computer's system, if any."""
+    system = system_of(platform)
+    info = available().get(system) if system else None
+    if not (info and info["version"] and version) or version_key(info["version"]) <= version_key(version):
+        return None
+    return {"version": info["version"], "system": system}
 
 
 def remove(system: str) -> None:
@@ -80,15 +109,18 @@ def code_ok(code: str) -> bool:
 
 
 def configuration() -> bytes:
+    """The company's configuration file. With HTTPS, the apps reach the console there, trusting its certificate."""
     d = console.deployment(with_key=True)
+    certificate = tls.certificate()
     return json.dumps(
         {
             "sourcia": 1,
             "company": console.policy()["company_name"],
-            "console": d["console_url"],
+            "console": tls.https_url(d["console_url"]) if certificate else d["console_url"],
             "key": d["key"],
             "domains": d["domains"],
-        },
+        }
+        | ({"certificate": certificate} if certificate else {}),
         indent=2,
         ensure_ascii=False,
     ).encode()

@@ -4,6 +4,7 @@ BACKEND  := backend
 FRONTEND := frontend
 RUN      := uv run --directory $(BACKEND)
 PORT     ?= 8000
+HTTPS_PORT ?= 8443
 TOKEN    ?= dev
 # Optional AI service for `make eval-ai`, e.g. a local Ollama:
 AI_URL   ?= http://localhost:11434/v1
@@ -62,7 +63,7 @@ package: ## The ZIPs of every system to upload in the company console (dist/Sour
 	./desktop/package.sh
 
 console: frontend ## Start the company console on this computer, reachable from the network
-	SOURCIA_DATA_DIR=./console-data $(RUN) python -m app.serve --host 0.0.0.0 --port $(PORT)
+	SOURCIA_DATA_DIR=./console-data $(RUN) python -m app.serve --host 0.0.0.0 --port $(PORT) --https-port $(HTTPS_PORT)
 
 open: ## Open the built app (macOS)
 	open dist/Sourcia.app

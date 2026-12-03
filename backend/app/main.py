@@ -6,10 +6,10 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import managed, remote, sync
+from . import backup, managed, remote, sync, tls
 from .config import get_settings
 from .db import SessionLocal, init_db
 from .i18n import t
@@ -45,6 +45,7 @@ def _load_and_start() -> None:
     sync.start()
     remote.start()
     managed.start()
+    backup.start()
 
 
 @asynccontextmanager
@@ -54,6 +55,7 @@ async def lifespan(_: FastAPI):
     # A large library takes a few seconds to load: the window opens meanwhile, only search waits.
     threading.Thread(target=_load_and_start, name="sourcia-start", daemon=True).start()
     yield
+    backup.stop()
     managed.stop()
     remote.stop()
     sync.stop()
@@ -63,6 +65,9 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Sourcia", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+# With HTTPS (a console started with --https-port), plain HTTP only serves the install pages and the apps
+# configured before HTTPS (told then to move); everything else goes to HTTPS.
+PLAIN_HTTP_PATHS = ("/install/", "/api/fleet/", "/api/health")
 MAX_BODY = 2 * 1024 * 1024  # bytes: larger requests are only uploads (documents, installers), sent in parts
 LARGE_BODIES = ("/api/documents/upload", "/api/admin/installers/")
 SECURITY_HEADERS = {
@@ -85,6 +90,12 @@ async def protect(request: Request, call_next):
     # Only the addresses of this computer (against DNS rebinding).
     if host not in s.hosts:
         return _refused()
+    if request.url.scheme == "http" and tls.enabled() and not path.startswith(PLAIN_HTTP_PATHS):
+        if request.method != "GET":
+            return _refused()
+        query = f"?{request.url.query}" if request.url.query else ""
+        name = f"[{host}]" if ":" in host else host
+        return RedirectResponse(f"https://{name}:{s.https_port}{path}{query}", status_code=307)
     # A header only the interface sets, on every change (against CSRF).
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-requested-with") != "sourcia":
         return _refused()

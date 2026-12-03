@@ -1,6 +1,6 @@
 /** What happened in the console: accounts, computers, imposed settings, deployment. */
 import { useEffect, useState } from 'react'
-import { Ban, LogIn, LogOut, Monitor, Rocket, ScrollText, SlidersHorizontal, Trash2, Upload, UserCheck, UserPlus, UserX } from 'lucide-react'
+import { Ban, DatabaseBackup, LogIn, LogOut, Monitor, Rocket, ScrollText, SlidersHorizontal, Trash2, Upload, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { api } from '../api'
 import { formatDate, PageHeader, Spinner } from '../components/ui'
 import { t } from '../i18n'
@@ -20,6 +20,7 @@ const ICONS = {
   deployment_key_renewed: Rocket,
   installer_uploaded: Upload,
   installer_removed: Trash2,
+  backup_made: DatabaseBackup,
 }
 
 export function ActionLine({ entry }) {

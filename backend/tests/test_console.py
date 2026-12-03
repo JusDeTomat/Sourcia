@@ -5,6 +5,8 @@ One test client plays both parts: the console (server mode, administrator link) 
 calls to the console are routed to the same client.
 """
 
+import json
+import platform
 import subprocess
 
 import httpx
@@ -35,7 +37,7 @@ def company(admin, monkeypatch):
     s.admin_token = "admin-secret"
 
     def as_console(method):
-        def call(url, headers=None, json=None, timeout=None):
+        def call(url, headers=None, json=None, timeout=None, verify=True):
             s.server = True  # the request reaches the console
             try:
                 path = url.split("://", 1)[1].split("/", 1)[1]
@@ -270,3 +272,127 @@ def test_install_link(company):
     assert company.get(link).status_code == 404
     for system in ("macos", "windows"):
         company.delete(f"/api/admin/installers/{system}", headers=H)
+
+
+def test_backups(company, tmp_path):
+    """One backup a day by itself, one on demand; downloaded, and put back after a loss."""
+    from app import backup
+
+    company.put("/api/admin/deployment", json={"console_url": "http://console.example", "domains": ["b.fr"]}, headers=H)
+    made = company.post("/api/admin/backups", headers=H).json()["backups"]
+    assert made and made[0]["name"].startswith("sourcia-backup-")
+    download = company.get(f"/api/admin/backups/{made[0]['name']}")
+    assert download.status_code == 200 and download.content[:2] == b"PK"
+    assert not company.get("/api/admin/backups/..%2Fsourcia.db").content.startswith(b"SQLite")  # backups only
+
+    # Put back on another computer (here another folder): the database, the deployment, the keys.
+    backup.restore(backup.path_of(made[0]["name"]), into=tmp_path)
+    data = get_settings().data_dir
+    assert (tmp_path / "deployment.json").read_text() == (data / "deployment.json").read_text()
+    assert (tmp_path / ".encryption_key").read_text() == (data / ".encryption_key").read_text()
+    assert (tmp_path / "sourcia.db").read_bytes().startswith(b"SQLite format 3")
+    assert not backup._due()  # one made within the day: the next one tomorrow
+
+
+def test_update_offered_to_older_apps(company, monkeypatch):
+    """The console reads the version of an uploaded ZIP and offers it to the computers with an older one."""
+    s = get_settings()
+    company.put(
+        "/api/admin/deployment", json={"console_url": "http://console.example", "domains": ["up.fr"]}, headers=H
+    )
+    newer = _zip({"Sourcia/_internal/sourcia-version.txt": (b"99.0.0", 0o100644)})
+    system = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}[platform.system()]
+    assert company.put(f"/api/admin/installers/{system}", content=newer, headers=H).json()["version"] == "99.0.0"
+
+    file = company.get("/api/admin/deployment/file")
+    s.server = False
+    managed.import_provisioning(file.text)
+    state = managed.signup("Paul", "paul@up.fr", "secret-123")
+    assert state["update"] == {"version": "99.0.0"}
+    assert company.get("/api/app").json()["company"]["update"] == {"version": "99.0.0"}
+
+    opened = []
+    monkeypatch.setattr(managed.sys, "platform", "linux")
+    monkeypatch.setattr(managed.webbrowser, "open", opened.append)
+    assert company.post("/api/managed/update", headers=H).json() == {"result": "opened"}
+    assert opened[0].startswith("http://console.example/install/")
+    managed.leave()
+    s.server = True
+    company.delete(f"/api/admin/installers/{system}", headers=H)
+
+
+def test_https_for_the_apps(company, monkeypatch, tmp_path):
+    """With HTTPS, the apps get the console's certificate and trust it only; plain HTTP keeps the install pages
+    and moves the apps configured before."""
+    from app import tls
+
+    s = get_settings()
+    monkeypatch.setattr(s, "https_port", 8443)
+    monkeypatch.setattr(s, "http_port", 8000)
+    monkeypatch.setattr(tls, "_dir", lambda: tmp_path)
+    tls.ensure(["192.168.1.20"])
+    https = "https://127.0.0.1:8765"  # the administrator works on the HTTPS address
+    company.put(
+        f"{https}/api/admin/deployment",
+        json={"console_url": "https://192.168.1.20:8443", "domains": ["tls.fr"]},
+        headers=H,
+    )
+    assert company.get(f"{https}/api/admin/deployment").json()["console_url"] == "http://192.168.1.20:8000"
+    config = json.loads(company.get(f"{https}/api/admin/deployment/file").text)
+    assert config["console"] == "https://192.168.1.20:8443" and "BEGIN CERTIFICATE" in config["certificate"]
+
+    # Over plain HTTP: the install pages and the apps answer, the rest goes to HTTPS.
+    r = company.get("/api/documents", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "https://127.0.0.1:8443/api/documents"
+    assert company.get("/api/health").status_code == 200
+    assert company.post("/api/settings/test", headers=H).status_code == 403
+
+    # An app configured before HTTPS is told where the console is now.
+    s.server = False
+    managed.import_provisioning(
+        json.dumps(config | {"console": "http://192.168.1.20:8000"}).replace('"certificate"', '"x-certificate"')
+    )
+    managed.signup("Lea", "lea@tls.fr", "secret-123")
+    managed.report()  # its first report, a few seconds later
+    state = managed.state()
+    assert state["console"] == "https://192.168.1.20:8443" and "BEGIN CERTIFICATE" in state["certificate"]
+    managed.leave()
+    s.server = True
+
+
+def test_tls_trusts_the_console_certificate_only(tmp_path, monkeypatch):
+    import socket
+    import ssl
+    import threading
+
+    from app import tls
+
+    def make(folder):
+        monkeypatch.setattr(tls, "_dir", lambda: folder)
+        folder.mkdir()
+        tls.ensure([])
+        return tls.cert_path().read_text(), str(tls.cert_path()), str(tls.key_path())
+
+    pem, cert, key = make(tmp_path / "console")
+    other_pem, *_ = make(tmp_path / "other")
+    server_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_ctx.load_cert_chain(cert, key)
+    listener = socket.create_server(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+
+    def serve():
+        for _ in range(2):
+            conn, _ = listener.accept()
+            try:
+                with server_ctx.wrap_socket(conn, server_side=True) as c:
+                    c.recv(1)
+            except (ssl.SSLError, OSError):
+                pass
+
+    threading.Thread(target=serve, daemon=True).start()
+    # The console's own certificate: accepted.
+    with socket.create_connection(("127.0.0.1", port)) as raw, tls.context(pem).wrap_socket(raw) as c:
+        c.sendall(b"x")
+    with socket.create_connection(("127.0.0.1", port)) as raw, pytest.raises(ssl.SSLError):
+        tls.context(other_pem).wrap_socket(raw)  # another one: refused
+    listener.close()

@@ -84,3 +84,12 @@ def sync_now():
 def leave():
     managed.leave()
     return managed.public_state()
+
+
+@router.post("/update")
+def update():
+    """Installs the newer version offered by the company console."""
+    try:
+        return {"result": managed.install_update()}
+    except managed.ManagedError as exc:
+        raise HTTPException(400, str(exc)) from exc

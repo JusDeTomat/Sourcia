@@ -201,10 +201,24 @@ def test_company_accounts(company):
         "/api/managed/login", json={"email": "anne@durand.fr", "password": "secret-123"}, headers=H
     ).json()["managed"]
 
+    # Password forgotten: the e-mail is taken until IT resets it; then Anne creates it again, signed out elsewhere.
+    managed.leave()
+    again = {"name": "Anne M.", "email": "anne@durand.fr", "password": "new-secret-1"}
+    assert company.post("/api/managed/signup", json=again, headers=H).status_code == 400  # exists already
+    s.server = True
+    account = next(a for a in company.get("/api/admin/accounts").json() if a["email"] == "anne@durand.fr")
+    assert company.post(f"/api/admin/accounts/{account['id']}/reset", headers=H).json() == {"ok": True}
+    reset = next(a for a in company.get("/api/admin/accounts").json() if a["id"] == account["id"])
+    assert reset["reset"] and all(d["revoked"] for d in reset["devices"])
+    s.server = False
+    old = {"email": "anne@durand.fr", "password": "secret-123"}
+    assert company.post("/api/managed/login", json=old, headers=H).status_code == 400
+    assert company.post("/api/managed/signup", json=again, headers=H).json()["account"]["name"] == "Anne M."
+
     # Anne leaves the company: her account is deactivated, her computers revoked.
     s.server = True
     account = next(a for a in company.get("/api/admin/accounts").json() if a["email"] == "anne@durand.fr")
-    assert account["email"] == "anne@durand.fr" and len(account["devices"]) == 2
+    assert account["id"] == reset["id"] and not account["reset"] and len(account["devices"]) == 3
     company.post(f"/api/admin/accounts/{account['id']}/disable", headers=H)
     s.server = False
     assert managed.report()["revoked"]

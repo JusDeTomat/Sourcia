@@ -1,6 +1,6 @@
-/** The people with an account: their computers, and deactivating someone who left. */
+/** The people with an account: their computers, resetting a password, and deactivating someone who left. */
 import { useCallback, useEffect, useState } from 'react'
-import { Monitor, Search, UserCheck, UserX } from 'lucide-react'
+import { KeyRound, Monitor, Search, UserCheck, UserX } from 'lucide-react'
 import { api } from '../api'
 import { Button, cx, formatDate, inputClass, PageHeader, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
@@ -17,7 +17,7 @@ export default function People() {
   if (!people) return <Spinner />
 
   const act = async (p, action) => {
-    if (action === 'disable' && !window.confirm(t('people.disable_confirm', { name: p.name }))) return
+    if (['disable', 'reset'].includes(action) && !window.confirm(t(`people.${action}_confirm`, { name: p.name, email: p.email }))) return
     try {
       await api.post(`/api/admin/accounts/${p.id}/${action}`)
       toast(t(`people.done_${action}`, { name: p.name }))
@@ -48,6 +48,7 @@ export default function People() {
                 <div className="min-w-48 flex-1">
                   <div className="font-medium">
                     {p.name}
+                    {p.reset && !p.disabled && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">{t('people.reset_pending')}</span>}
                     {p.disabled && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-300">{t('people.disabled')}</span>}
                   </div>
                   <div className="text-xs text-zinc-500">{p.email}</div>
@@ -73,9 +74,16 @@ export default function People() {
                     <UserCheck className="size-3.5" /> {t('people.enable')}
                   </Button>
                 ) : (
-                  <Button variant="danger" className="px-2.5 py-1 text-xs" onClick={() => act(p, 'disable')}>
-                    <UserX className="size-3.5" /> {t('people.disable')}
-                  </Button>
+                  <div className="flex gap-1.5">
+                    {!p.reset && (
+                      <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => act(p, 'reset')}>
+                        <KeyRound className="size-3.5" /> {t('people.reset')}
+                      </Button>
+                    )}
+                    <Button variant="danger" className="px-2.5 py-1 text-xs" onClick={() => act(p, 'disable')}>
+                      <UserX className="size-3.5" /> {t('people.disable')}
+                    </Button>
+                  </div>
                 )}
               </li>
             ))}

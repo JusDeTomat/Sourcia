@@ -243,6 +243,7 @@ CONSOLE_ACTIONS = {
     "account_signed_in",
     "account_disabled",
     "account_enabled",
+    "account_reset",
     "deployment_updated",
     "deployment_key_renewed",
     "installer_uploaded",
@@ -286,6 +287,7 @@ def accounts(db: Session = Depends(get_db)):
                 "last_login": a.last_login,
                 "last_seen": max(seen) if seen else None,
                 "disabled": bool(a.disabled_at),
+                "reset": not a.password_hash,
                 "devices": [
                     {"id": d.id, "name": d.name, "online": console.online(d), "revoked": bool(d.revoked_at)}
                     for d in mine
@@ -314,6 +316,20 @@ def enable_account(account_id: int, db: Session = Depends(get_db)):
     a.disabled_at = None
     db.commit()
     audit(db, "account_enabled", f"{a.name} <{a.email}>")
+    return {"ok": True}
+
+
+@router.post("/accounts/{account_id}/reset", dependencies=admin)
+def reset_account(account_id: int, db: Session = Depends(get_db)):
+    """A forgotten password, or an account created by someone else in that person's name: the password is
+    erased and the account's computers are signed out. The person creates the account again from the software,
+    with the same e-mail and a new password, and finds it as it was."""
+    a = db.get(Account, account_id) or _not_found()
+    a.password_hash = ""
+    for d in db.query(Device).filter_by(account_id=a.id, revoked_at=None):
+        d.revoked_at = datetime.now(UTC)
+    db.commit()
+    audit(db, "account_reset", f"{a.name} <{a.email}>")
     return {"ok": True}
 
 

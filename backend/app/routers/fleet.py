@@ -133,10 +133,15 @@ def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
         )
     if len(body.password) < console.PASSWORD_MIN:
         raise HTTPException(400, t("password_too_short", n=console.PASSWORD_MIN))
-    if console.account_for(db, email):
+    account = console.account_for(db, email)
+    if account and (account.password_hash or account.disabled_at):
         raise HTTPException(409, t("account_exists"))
-    account = Account(name=body.name.strip(), email=email, password_hash=console.hash_password(body.password))
-    db.add(account)
+    if account:  # reset by the administrator: the person sets a new password
+        account.name = body.name.strip()
+        account.password_hash = console.hash_password(body.password)
+    else:
+        account = Account(name=body.name.strip(), email=email, password_hash=console.hash_password(body.password))
+        db.add(account)
     db.commit()
     audit(db, "account_created", f"{account.name} <{account.email}>")
     return _new_device(db, account, body.device)

@@ -113,7 +113,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "deployment_key_invalid": "This configuration file is no longer valid: ask your IT department for the new one.",
         "email_not_allowed": "Use your company e-mail address ({domains}).",
         "password_too_short": "The password must have at least {n} characters.",
-        "account_exists": "An account already exists with this e-mail: sign in.",
+        "account_exists": "An account already exists with this e-mail: sign in. Password forgotten? Your IT "
+        "department can reset it.",
         "login_failed": "Wrong e-mail or password.",
         "account_disabled": "This account has been deactivated by your IT department.",
         "deployment_incomplete": "Enter the address of the console first.",
@@ -304,7 +305,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "deployment_key_invalid": "Ce fichier de configuration n'est plus valable : demandez le nouveau à votre service informatique.",
         "email_not_allowed": "Utilisez votre adresse e-mail professionnelle ({domains}).",
         "password_too_short": "Le mot de passe doit faire au moins {n} caractères.",
-        "account_exists": "Un compte existe déjà avec cet e-mail : connectez-vous.",
+        "account_exists": "Un compte existe déjà avec cet e-mail : connectez-vous. Mot de passe oublié ? Votre "
+        "service informatique peut le réinitialiser.",
         "login_failed": "E-mail ou mot de passe incorrect.",
         "account_disabled": "Ce compte a été désactivé par votre service informatique.",
         "deployment_incomplete": "Indiquez d'abord l'adresse de la console.",

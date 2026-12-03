@@ -50,7 +50,17 @@ jobs:
       - name: Build (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./desktop/build.ps1
+        # Signed when the repository has the secrets WINDOWS_CERT (the .pfx in base64) and WINDOWS_CERT_PASSWORD.
+        env:
+          WINDOWS_CERT: ${{ secrets.WINDOWS_CERT }}
+          SOURCIA_SIGN_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if ($env:WINDOWS_CERT) {
+            $pfx = Join-Path $env:RUNNER_TEMP "sourcia.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT))
+            $env:SOURCIA_SIGN_CERT = $pfx
+          }
+          ./desktop/build.ps1
 
       - uses: actions/upload-artifact@v4
         with:

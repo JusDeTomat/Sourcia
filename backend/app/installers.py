@@ -14,7 +14,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import console
+from . import console, jsonfile
 from .config import get_settings
 
 SYSTEMS = {"macos": "macOS", "windows": "Windows", "linux": "Linux"}
@@ -37,8 +37,7 @@ def available() -> dict:
     for system in SYSTEMS:
         path = path_of(system)
         if path.exists():
-            meta_file = path.with_suffix(".json")
-            meta = json.loads(meta_file.read_text()) if meta_file.exists() else {}
+            meta = jsonfile.read(path.with_suffix(".json"))
             out[system] = {
                 "size": path.stat().st_size,
                 "uploaded_at": meta.get("uploaded_at"),
@@ -58,9 +57,7 @@ def finish(system: str, name: str) -> dict:
         partial.unlink(missing_ok=True)
         raise ValueError("installer_not_zip")
     partial.replace(path_of(system))
-    path_of(system).with_suffix(".json").write_text(
-        json.dumps({"name": name, "uploaded_at": datetime.now(UTC).isoformat()})
-    )
+    jsonfile.write(path_of(system).with_suffix(".json"), {"name": name, "uploaded_at": datetime.now(UTC).isoformat()})
     return available()[system]
 
 

@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Copy, KeyRound, Plus, X } from 'lucide-react'
 import { api } from '../api'
-import { Button, cx, Field, formatDate, Input, inputClass, useToast } from '../components/ui'
+import { Button, cx, Field, formatDate, Input, inputClass, PageHeader, useToast } from '../components/ui'
 import { t } from '../i18n'
-import { Card, Empty, Header } from './parts'
+import { Card, Empty } from './parts'
 
 function Copyable({ label, value, large }) {
   const toast = useToast()
@@ -41,9 +41,9 @@ export default function Enroll({ embedded = false }) {
   return (
     <>
       {embedded ? (
-        <Header title={t('deploy.codes_title')} subtitle={t('deploy.codes_help')} />
+        <PageHeader title={t('deploy.codes_title')} subtitle={t('deploy.codes_help')} />
       ) : (
-        <Header title={t('admin.enroll')} subtitle={t('admin.enroll_help')} />
+        <PageHeader title={t('admin.enroll')} subtitle={t('admin.enroll_help')} />
       )}
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">

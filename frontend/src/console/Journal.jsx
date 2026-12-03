@@ -2,9 +2,9 @@
 import { useEffect, useState } from 'react'
 import { Ban, KeyRound, LogIn, LogOut, Monitor, Rocket, ScrollText, SlidersHorizontal, Trash2, Upload, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { api } from '../api'
-import { formatDate, Spinner } from '../components/ui'
+import { formatDate, PageHeader, Spinner } from '../components/ui'
 import { t } from '../i18n'
-import { Card, Empty, Header } from './parts'
+import { Card, Empty } from './parts'
 
 const ICONS = {
   device_enrolled: Monitor,
@@ -51,12 +51,12 @@ export default function Journal() {
 
   return (
     <>
-      <Header title={t('console.nav_journal')} subtitle={t('console.journal_subtitle')}>
+      <PageHeader title={t('console.nav_journal')} subtitle={t('console.journal_subtitle')}>
         <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
           <input type="checkbox" checked={everything} onChange={(e) => setEverything(e.target.checked)} className="size-4" />
           {t('console.journal_everything')}
         </label>
-      </Header>
+      </PageHeader>
       <Card padded={false}>
         {!entries ? (
           <div className="p-6"><Spinner /></div>

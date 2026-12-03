@@ -2,9 +2,9 @@
 import { useEffect, useState } from 'react'
 import { Lock, Send } from 'lucide-react'
 import { api } from '../api'
-import { Button, cx, ErrorText, Field, formatDate, Input, inputClass, Spinner, useToast } from '../components/ui'
+import { Button, cx, ErrorText, Field, formatDate, Input, inputClass, PageHeader, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
-import { Card, Header } from './parts'
+import { Card } from './parts'
 
 export default function Policy({ overview, onChanged }) {
   const [form, setForm] = useState(null)
@@ -37,7 +37,7 @@ export default function Policy({ overview, onChanged }) {
 
   return (
     <>
-      <Header title={t('admin.policy')} subtitle={t('admin.policy_help')} />
+      <PageHeader title={t('admin.policy')} subtitle={t('admin.policy_help')} />
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={submit} className="space-y-6 lg:col-span-2">
           <Card>

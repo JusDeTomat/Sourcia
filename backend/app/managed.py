@@ -20,7 +20,7 @@ from pathlib import Path
 
 import httpx
 
-from . import __version__
+from . import __version__, jsonfile
 from .config import get_settings
 from .db import SessionLocal
 from .i18n import t
@@ -42,16 +42,11 @@ def _file():
 
 def state() -> dict | None:
     """None when the app is not managed. The device token is stored encrypted."""
-    try:
-        return json.loads(_file().read_text())
-    except (OSError, ValueError):
-        return None
+    return jsonfile.read(_file()) or None
 
 
 def _save(data: dict) -> None:
-    path = _file()
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
-    path.chmod(0o600)
+    jsonfile.write(_file(), data)
 
 
 def _update(**fields) -> None:
@@ -184,16 +179,12 @@ def _valid(data: object) -> bool:
 def provisioning() -> dict | None:
     """The company configuration of this computer, if any: {company, console, key, domains}."""
     for place in _provisioning_places():
-        try:
-            data = json.loads(place.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
-            continue
+        data = jsonfile.read(place, encoding="utf-8-sig")  # utf-8-sig: a file saved by Windows Notepad
         if _valid(data):
             kept = get_settings().data_dir / PROVISIONING
             if place != kept and not kept.exists():
                 # Kept with the app's data: the app can be moved and the downloaded file deleted.
-                kept.write_text(json.dumps(data, indent=2, ensure_ascii=False))
-                kept.chmod(0o600)
+                jsonfile.write(kept, data)
             return data
     return None
 
@@ -206,9 +197,7 @@ def import_provisioning(content: str) -> dict:
         raise ManagedError(t("provisioning_invalid")) from exc
     if not _valid(data):
         raise ManagedError(t("provisioning_invalid"))
-    path = get_settings().data_dir / PROVISIONING
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
-    path.chmod(0o600)
+    jsonfile.write(get_settings().data_dir / PROVISIONING, data)
     return data
 
 

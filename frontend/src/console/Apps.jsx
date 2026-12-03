@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, Ban, ChevronRight, FileText, MessageSquare, Monitor, Search, Smile, Target, Trash2 } from 'lucide-react'
 import { api } from '../api'
-import { Button, cx, formatDate, inputClass, Spinner, useToast } from '../components/ui'
+import { Button, cx, formatDate, inputClass, PageHeader, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
-import { Card, DayChart, Empty, go, Header, pct, Status, statusOf, Tile, TopDocuments, UnansweredList } from './parts'
+import { Card, Empty, go, Status, statusOf, UnansweredList } from './parts'
+import { DayChart, pct, Tile, TopDocuments } from '../components/stats'
 
 const FILTERS = ['all', 'online', 'offline', 'outdated', 'revoked']
 
@@ -28,9 +29,9 @@ export default function Apps() {
   const shown = devices.filter((d) => matches(d, filter) && (!q || `${d.name} ${d.user} ${d.platform}`.toLowerCase().includes(q)))
   return (
     <>
-      <Header title={t('admin.devices')} subtitle={t('admin.devices_help')}>
+      <PageHeader title={t('admin.devices')} subtitle={t('admin.devices_help')}>
         <Button onClick={() => go('/admin/deployment')}>{t('console.enroll_more')}</Button>
-      </Header>
+      </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-56 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" aria-hidden />
@@ -132,7 +133,7 @@ export function AppDetail({ id, onChanged }) {
   return (
     <>
       {back}
-      <Header title={d.user || d.name} subtitle={[d.user && d.name, d.platform, d.version && `Sourcia ${d.version}`].filter(Boolean).join(' · ')}>
+      <PageHeader title={d.user || d.name} subtitle={[d.user && d.name, d.platform, d.version && `Sourcia ${d.version}`].filter(Boolean).join(' · ')}>
         <Status device={d} />
         {!d.revoked ? (
           <Button
@@ -146,7 +147,7 @@ export function AppDetail({ id, onChanged }) {
             <Trash2 className="size-4" /> {t('console.remove')}
           </Button>
         )}
-      </Header>
+      </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile icon={MessageSquare} label={t('admin.tile_questions')} value={d.stats.questions} hint={t('admin.tile_30_days')} />

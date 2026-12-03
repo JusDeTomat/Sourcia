@@ -147,7 +147,7 @@ def answer(kind: str, db: Session) -> str:
     )
 
 
-def not_found_help(db: Session, near: list[str]) -> str:
+def not_found_help(near: list[str]) -> str:
     """Added after "I couldn't find this information": what to try instead."""
     lines = [t("not_found_rephrase")]
     if near:

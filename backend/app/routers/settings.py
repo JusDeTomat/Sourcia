@@ -4,7 +4,6 @@ Stored in data_dir/settings.json, with the API key encrypted.
 """
 
 import contextlib
-import json
 from typing import Literal
 
 import httpx
@@ -12,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import managed
+from .. import jsonfile, managed
 from ..config import Settings, get_settings
 from ..db import get_db
 from ..i18n import t
@@ -32,10 +31,7 @@ def _file(s: Settings):
 def apply_saved_settings() -> None:
     """Applies the settings saved from the interface at startup."""
     s = get_settings()
-    path = _file(s)
-    if not path.exists():
-        return
-    data = json.loads(path.read_text())
+    data = jsonfile.read(_file(s))
     for key in EDITABLE:
         if key in data:
             setattr(s, key, data[key])
@@ -48,9 +44,7 @@ def apply_saved_settings() -> None:
 def _save(s: Settings) -> None:
     data = {key: getattr(s, key) for key in EDITABLE}
     data["llm_api_key"] = encrypt(s.llm_api_key.encode()).decode() if s.llm_api_key else ""
-    path = _file(s)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2))
-    path.chmod(0o600)
+    jsonfile.write(_file(s), data)
 
 
 def _out(s: Settings) -> dict:

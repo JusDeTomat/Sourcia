@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Monitor, Search, UserCheck, UserX } from 'lucide-react'
 import { api } from '../api'
-import { Button, cx, formatDate, inputClass, Spinner, useToast } from '../components/ui'
+import { Button, cx, formatDate, inputClass, PageHeader, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
-import { Card, Empty, go, Header } from './parts'
+import { Card, Empty, go } from './parts'
 
 export default function People() {
   const [people, setPeople] = useState(null)
@@ -31,12 +31,12 @@ export default function People() {
 
   return (
     <>
-      <Header title={t('people.title')} subtitle={t('people.subtitle')}>
+      <PageHeader title={t('people.title')} subtitle={t('people.subtitle')}>
         <div className="relative w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" aria-hidden />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('people.search')} aria-label={t('people.search')} className={cx(inputClass, 'pl-9')} />
         </div>
-      </Header>
+      </PageHeader>
       <Card padded={false}>
         {shown.length ? (
           <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">

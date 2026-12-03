@@ -2,42 +2,9 @@ import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 import { api } from '../api'
 import { ExportLink } from '../native'
-import { cx, formatDate, Page, PageHeader, Spinner } from '../components/ui'
+import { formatDate, Page, PageHeader, Spinner } from '../components/ui'
+import { DayChart, pct, Tile, TopDocuments } from '../components/stats'
 import { locale, t } from '../i18n'
-
-const pct = (v) => (v == null ? '—' : v.toLocaleString(locale(), { style: 'percent' }))
-
-function Tile({ label, value, hint }) {
-  return (
-    <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-      <div className="text-xs text-zinc-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
-      {hint && <div className="mt-0.5 text-xs text-zinc-400">{hint}</div>}
-    </div>
-  )
-}
-
-function Timeline({ data }) {
-  const max = Math.max(1, ...data.map((d) => d.count))
-  return (
-    <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-      <h2 className="mb-4 text-sm font-medium">{t('stats.per_day')}</h2>
-      <div className="flex h-32 items-end gap-[2px]" role="img" aria-label={t('stats.per_day')}>
-        {data.map((d) => (
-          <div key={d.date} className="group relative flex h-full flex-1 items-end">
-            <div
-              className={cx('w-full rounded-t-sm', d.count ? 'bg-brand-500' : 'bg-zinc-100 dark:bg-zinc-800')}
-              style={{ height: d.count ? `${Math.max(4, (d.count / max) * 100)}%` : '2px' }}
-            />
-            <div className="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-zinc-900 px-2 py-1 text-xs text-white group-hover:block">
-              {new Date(d.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}: {d.count}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 export default function StatsPage() {
   const [days, setDays] = useState(30)
@@ -80,7 +47,10 @@ export default function StatsPage() {
             <Tile label={t('stats.useful')} value={pct(s.satisfaction)} hint={s.rated ? t('stats.ratings', { count: s.rated }) : t('stats.no_ratings')} />
           </div>
 
-          <Timeline data={s.timeline} />
+          <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <h2 className="mb-4 text-sm font-medium">{t('stats.per_day')}</h2>
+            <DayChart data={s.timeline} height="h-32" />
+          </div>
 
           <div className="grid gap-6 lg:grid-cols-5">
             <section className="rounded-xl border border-zinc-200 lg:col-span-3 dark:border-zinc-800">
@@ -116,18 +86,9 @@ export default function StatsPage() {
 
             <section className="rounded-xl border border-zinc-200 lg:col-span-2 dark:border-zinc-800">
               <h2 className="border-b border-zinc-100 px-4 py-3 text-sm font-medium dark:border-zinc-800">{t('stats.top_documents')}</h2>
-              {s.top_documents.length ? (
-                <ol className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                  {s.top_documents.map((d) => (
-                    <li key={d.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                      <span className="truncate">{d.name}</span>
-                      <span className="shrink-0 tabular-nums text-zinc-500">{d.count}</span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="px-4 py-8 text-center text-sm text-zinc-500">{t('stats.no_data')}</p>
-              )}
+              <div className="p-4">
+                <TopDocuments items={s.top_documents} empty={t('stats.no_data')} />
+              </div>
             </section>
           </div>
 

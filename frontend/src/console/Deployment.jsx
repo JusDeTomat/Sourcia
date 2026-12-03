@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Apple, Check, ChevronDown, Copy, Download, ExternalLink, FileJson, Monitor, RefreshCw, Save, Trash2, Upload } from 'lucide-react'
 import { api } from '../api'
-import { Button, cx, ErrorText, Field, formatDate, formatSize, Input, useToast } from '../components/ui'
+import { Button, cx, ErrorText, Field, formatDate, formatSize, Input, PageHeader, useToast } from '../components/ui'
 import { t } from '../i18n'
 import Enroll from './Enroll'
-import { Card, Header } from './parts'
+import { Card } from './parts'
 
 const ICONS = { macos: Apple, windows: Monitor, linux: Monitor }
 
@@ -177,7 +177,7 @@ export default function Deployment() {
 
   return (
     <>
-      <Header title={t('deploy.title')} subtitle={t('deploy.subtitle_simple')} />
+      <PageHeader title={t('deploy.title')} subtitle={t('deploy.subtitle_simple')} />
       <div className="mx-auto max-w-3xl space-y-5">
         <Step n={1} done={configured} title={t('deploy.step_company')} help={t('deploy.step_company_help')}>
           <form onSubmit={save} className="space-y-4">

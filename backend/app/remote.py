@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from . import jsonfile
 from .config import get_settings
 from .i18n import t
 from .ingest.extract import SUPPORTED
@@ -120,15 +121,12 @@ def _accounts_file() -> Path:
 
 def _accounts() -> dict[str, list[str]]:
     """Accounts connected from Sourcia ("created") and accounts of the user's rclone hidden from Sourcia."""
-    try:
-        data = json.loads(_accounts_file().read_text())
-    except (OSError, ValueError):
-        data = {}
+    data = jsonfile.read(_accounts_file())
     return {"created": data.get("created", []), "hidden": data.get("hidden", [])}
 
 
 def _save_accounts(data: dict[str, list[str]]) -> None:
-    _accounts_file().write_text(json.dumps(data, indent=2))
+    jsonfile.write(_accounts_file(), data)
 
 
 def accounts() -> list[dict]:
@@ -282,19 +280,14 @@ def mirrors_dir() -> Path:
 
 
 def _load() -> dict[str, dict]:
-    try:
-        return json.loads(_store().read_text())
-    except (OSError, ValueError):
-        return {}
+    return jsonfile.read(_store())
 
 
 _store_lock = threading.Lock()
 
 
 def _save(entries: dict[str, dict]) -> None:
-    tmp = _store().with_suffix(".tmp")
-    tmp.write_text(json.dumps(entries, indent=2, ensure_ascii=False))
-    tmp.replace(_store())
+    jsonfile.write(_store(), entries)
 
 
 def _update(mirror_id: str, **fields) -> None:

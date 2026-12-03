@@ -8,13 +8,13 @@ Documents never leave the computers: a report holds counts, the AI used, and the
 
 import hashlib
 import hmac
-import json
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from . import jsonfile
 from .config import get_settings
 from .models import Account, Device, EnrollmentCode
 from .security import aware, decrypt, encrypt
@@ -37,10 +37,7 @@ def _policy_file():
 def policy(with_key: bool = False) -> dict:
     """The settings imposed on the apps. `lock`: employees cannot change them. The API key is only given to
     enrolled apps (with_key), never shown back in the console."""
-    try:
-        data = json.loads(_policy_file().read_text())
-    except (OSError, ValueError):
-        data = {}
+    data = jsonfile.read(_policy_file())
     out = {k: data.get(k, "") for k in POLICY_FIELDS}
     out["enabled"] = bool(data.get("enabled"))
     out["lock"] = bool(data.get("lock"))
@@ -52,10 +49,7 @@ def policy(with_key: bool = False) -> dict:
 
 
 def save_policy(values: dict, api_key: str | None) -> dict:
-    try:
-        previous = json.loads(_policy_file().read_text())
-    except (OSError, ValueError):
-        previous = {}
+    previous = jsonfile.read(_policy_file())
     data = {k: str(values.get(k, "")).strip() for k in POLICY_FIELDS}
     data["llm_base_url"] = data["llm_base_url"].rstrip("/")
     data["enabled"] = bool(values.get("enabled"))
@@ -65,9 +59,7 @@ def save_policy(values: dict, api_key: str | None) -> dict:
         data["llm_api_key"] = previous.get("llm_api_key", "")  # unchanged
     else:
         data["llm_api_key"] = encrypt(api_key.strip().encode()).decode() if api_key.strip() else ""
-    path = _policy_file()
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
-    path.chmod(0o600)
+    jsonfile.write(_policy_file(), data)
     return policy()
 
 
@@ -151,10 +143,7 @@ def _deployment_file():
 def deployment(with_key: bool = False) -> dict:
     """How the software is distributed: the console address written in the configuration file, the e-mail
     domains allowed to create an account, and the deployment key (shown only in the file)."""
-    try:
-        data = json.loads(_deployment_file().read_text())
-    except (OSError, ValueError):
-        data = {}
+    data = jsonfile.read(_deployment_file())
     out = {
         "console_url": data.get("console_url", ""),
         "domains": data.get("domains", []),
@@ -166,22 +155,13 @@ def deployment(with_key: bool = False) -> dict:
     return out
 
 
-def _save_deployment(data: dict) -> None:
-    path = _deployment_file()
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
-    path.chmod(0o600)
-
-
 def save_deployment(console_url: str, domains: list[str]) -> dict:
-    try:
-        data = json.loads(_deployment_file().read_text())
-    except (OSError, ValueError):
-        data = {}
+    data = jsonfile.read(_deployment_file())
     data["console_url"] = console_url.strip().rstrip("/")
     data["domains"] = sorted({d.strip().lower().lstrip("@") for d in domains if d.strip()})
     if not data.get("key"):
         data |= _new_key()
-    _save_deployment(data)
+    jsonfile.write(_deployment_file(), data)
     return deployment()
 
 
@@ -194,11 +174,8 @@ def _new_key() -> dict:
 
 def regenerate_key() -> dict:
     """A new key: configuration files already distributed can no longer create accounts (signing in still works)."""
-    try:
-        data = json.loads(_deployment_file().read_text())
-    except (OSError, ValueError):
-        data = {}
-    _save_deployment(data | _new_key())
+    data = jsonfile.read(_deployment_file())
+    jsonfile.write(_deployment_file(), data | _new_key())
     return deployment()
 
 

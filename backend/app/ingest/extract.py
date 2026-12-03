@@ -485,7 +485,7 @@ class _HTMLText(HTMLParser):
             self.section = text[:255]
         self.blocks.append(Block(text, section=self.section))
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag, _attrs):
         if tag in ("script", "style", "noscript"):
             self.skip += 1
         elif tag in self.BLOCK_TAGS:

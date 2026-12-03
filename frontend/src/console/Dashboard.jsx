@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ArrowRight, CheckCircle2, FileText, Lock, MessageSquare, Monitor, Target } from 'lucide-react'
 import { api } from '../api'
-import { formatDate } from '../components/ui'
+import { formatDate, PageHeader } from '../components/ui'
 import { t } from '../i18n'
-import { Card, DayChart, Empty, go, Header, pct, Status, Tile } from './parts'
+import { Card, Empty, go, Status } from './parts'
+import { DayChart, pct, Tile } from '../components/stats'
 import { ActionLine } from './Journal'
 
 const ALERT_TEXT = {
@@ -25,7 +26,7 @@ export default function Dashboard({ overview }) {
 
   return (
     <>
-      <Header title={t('console.dashboard_title')} subtitle={t('console.dashboard_subtitle')} />
+      <PageHeader title={t('console.dashboard_title')} subtitle={t('console.dashboard_subtitle')} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile icon={Monitor} label={t('admin.tile_apps')} value={devices.active} hint={t('admin.tile_online', { count: devices.online })} />
         <Tile icon={MessageSquare} label={t('admin.tile_questions')} value={stats?.questions ?? '…'} hint={t('admin.tile_30_days')} />

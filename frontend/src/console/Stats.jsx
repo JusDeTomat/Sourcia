@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react'
 import { FileText, MessageSquare, Search, Smile, Target } from 'lucide-react'
 import { api } from '../api'
-import { cx, inputClass, Spinner } from '../components/ui'
+import { cx, inputClass, PageHeader, Spinner } from '../components/ui'
 import { t } from '../i18n'
-import { Card, DayChart, Empty, go, Header, pct, Tile, TopDocuments, UnansweredList } from './parts'
+import { Card, Empty, go, UnansweredList } from './parts'
+import { DayChart, pct, Tile, TopDocuments } from '../components/stats'
 
 export default function Stats() {
   const [stats, setStats] = useState(null)
@@ -18,7 +19,7 @@ export default function Stats() {
   const unanswered = stats.unanswered.filter((u) => !q || `${u.question} ${u.user} ${u.device}`.toLowerCase().includes(q))
   return (
     <>
-      <Header title={t('admin.company_stats')} subtitle={t('admin.company_stats_help')} />
+      <PageHeader title={t('admin.company_stats')} subtitle={t('admin.company_stats_help')} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile icon={MessageSquare} label={t('admin.tile_questions')} value={stats.questions} hint={t('admin.tile_30_days')} />
         <Tile icon={Target} label={t('stats.answered')} value={pct(stats.answered_rate)} />

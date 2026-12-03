@@ -175,7 +175,7 @@ def page_image(
                         annot = p.add_highlight_annot(quad)
                         annot.set_colors(stroke=(1, 0.9, 0.55))
                         annot.update()
-        for word in {w for w in re.findall(r"[\w\-]{3,}", q)}:
+        for word in set(re.findall(r"[\w\-]{3,}", q)):
             for quad in p.search_for(word, quads=True):
                 annot = p.add_highlight_annot(quad)
                 annot.set_colors(stroke=(1, 0.75, 0.2))

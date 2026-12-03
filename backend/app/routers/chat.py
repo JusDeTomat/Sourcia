@@ -183,7 +183,7 @@ async def _generate(gen: Generation, question: str, history: list[dict], allowed
             if rag.is_refusal(answer):
                 # Never a dead end: what to try instead.
                 with SessionLocal() as s:
-                    help_text = "\n\n" + smalltalk.not_found_help(s, [src.document for src in retrieval.sources])
+                    help_text = "\n\n" + smalltalk.not_found_help([src.document for src in retrieval.sources])
                 answer += help_text
                 gen.emit("token", help_text)
     except Exception:

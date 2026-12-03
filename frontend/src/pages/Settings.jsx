@@ -208,7 +208,7 @@ export default function SettingsPage({ onSaved }) {
                   preset === id ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-700/20' : 'border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900',
                 )}
               >
-                <input type="radio" name="preset" checked={preset === id} onChange={() => choose(id)} className="accent-brand-700" />
+                <input type="radio" name="preset" aria-label={t(item.label)} checked={preset === id} onChange={() => choose(id)} className="accent-brand-700" />
                 {t(item.label)}
               </label>
             ))}

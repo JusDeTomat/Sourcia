@@ -172,7 +172,7 @@ async def _generate(gen: Generation, question: str, history: list[dict], allowed
             if retrieval.relevant and retrieval.sources:
                 sources = retrieval.sources
                 gen.emit("sources", [src.as_dict() for src in sources])
-                async for delta in rag.answer_stream(question, history, sources, usage):
+                async for delta in rag.answer_stream(question, history, sources, usage, scoped=allowed is not None):
                     answer += delta
                     gen.emit("token", delta)
                     if gen.stopped:

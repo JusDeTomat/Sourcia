@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Check, Copy, Download, FileText, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { ArrowUp, Check, Copy, Download, FileText, Search, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { api, followChat, streamChat } from '../api'
 import { saveBase64, saveText } from '../native'
 import { pending } from '../commands'
@@ -62,7 +62,8 @@ function Actions({ message, onRated }) {
   const rate = async (useful, text) => {
     try {
       onRated(await api.post(`/api/messages/${message.id}/feedback`, { useful, comment: text || null }))
-      setAsking(false)
+      // "Not useful" stays open for what was missing; sending the comment (or "useful") closes it.
+      if (useful || text !== undefined) setAsking(false)
       if (!useful && text) toast(t('chat.feedback_thanks'))
     } catch (e) {
       toast(e.message, 'error')
@@ -129,7 +130,7 @@ function saidWith(answer, n) {
   return (sentences.length ? sentences : [answer]).join(' ').replace(/\[\d+\]|[*_`#>]/g, ' ').slice(0, 2000)
 }
 
-function AssistantMessage({ message, onRated, onAsk }) {
+function AssistantMessage({ message, onRated, onAsk, onSearchAll }) {
   const preview = usePreview()
   const [active, setActive] = useState(null)
   const sources = message.pending ? message.sources : message.citations
@@ -167,6 +168,11 @@ function AssistantMessage({ message, onRated, onAsk }) {
           </div>
         )}
         {message.error && <p className="mt-2 text-sm text-red-700">{message.error}</p>}
+        {onSearchAll && !message.pending && message.answered === false && (
+          <Button variant="secondary" className="mt-3 px-3 py-1.5 text-xs" onClick={onSearchAll}>
+            <Search className="size-3.5" /> {t('chat.search_all')}
+          </Button>
+        )}
         {!message.pending && <Sources sources={sources} active={active} onOpen={show} />}
         {!message.pending && message.id && <Actions message={message} onRated={onRated} />}
       </div>
@@ -177,12 +183,15 @@ function AssistantMessage({ message, onRated, onAsk }) {
 function ExportMenu({ conversationId, title }) {
   const [open, setOpen] = useState(false)
   const toast = useToast()
-  const safe = (title || 'conversation').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim() || 'conversation'
 
   const exportAs = async (kind) => {
     setOpen(false)
     try {
+      // Its name as it is now (it may have been renamed in the sidebar).
+      const name = (await api.get(`/api/conversations/${conversationId}`).catch(() => null))?.title || title
+      const safe = (name || 'conversation').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim() || 'conversation'
       const res = await fetch(`/api/conversations/${conversationId}/export.${kind}`)
+      if (!res.ok) throw new Error(t('chat.export_failed'))
       if (kind === 'md') await saveText(`${safe}.md`, await res.text())
       else {
         const bytes = new Uint8Array(await res.arrayBuffer())
@@ -339,11 +348,17 @@ export default function ChatPage({ conversationId, config, onConversationChange,
 
   const updateLast = (fn) => setMessages((ms) => [...ms.slice(0, -1), fn(ms[ms.length - 1])])
 
-  const send = (question) => {
+  const send = (question, asked = scope) => {
     stickRef.current = true
-    setMessages((ms) => [...ms, { role: 'user', content: question }, { role: 'assistant', content: '', pending: true, sources: [] }])
-    receive((signal, onEvent) => streamChat({ question, conversationId: convRef.current, scope, signal, onEvent }))
+    setMessages((ms) => [...ms, { role: 'user', content: question, scope: asked }, { role: 'assistant', content: '', pending: true, sources: [] }])
+    receive((signal, onEvent) => streamChat({ question, conversationId: convRef.current, scope: asked, signal, onEvent }))
   }
+  // Not found in the chosen documents: the same question in all of them.
+  const searchAll = (question) => {
+    setScope(EMPTY_SCOPE)
+    send(question, EMPTY_SCOPE)
+  }
+  const limited = (m) => Boolean(m?.scope && (m.scope.folder_ids?.length || m.scope.document_ids?.length))
 
   /** Reads an answer as it is written (a new question, or an answer followed again). */
   const receive = async (open) => {
@@ -431,6 +446,7 @@ export default function ChatPage({ conversationId, config, onConversationChange,
                 key={i}
                 message={m}
                 onAsk={(q) => !streaming && send(q)}
+                onSearchAll={limited(messages[i - 1]) && !streaming ? () => searchAll(messages[i - 1].content) : undefined}
                 onRated={(updated) => setMessages((ms) => ms.map((x) => (x.id === updated.id ? { ...x, ...updated, sources: x.sources } : x)))}
               />
             ),

@@ -432,7 +432,7 @@ export default function DocumentsPage() {
                           <button
                             type="button"
                             onClick={() => preview.open({ documentId: d.id, name: d.name })}
-                            title={t('documents.preview')}
+                            title={t('documents.preview', { name: d.name })}
                             className="truncate text-left font-medium hover:text-brand-700 hover:underline dark:hover:text-brand-100"
                           >
                             {d.name}

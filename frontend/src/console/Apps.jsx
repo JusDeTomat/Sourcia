@@ -157,7 +157,7 @@ export function AppDetail({ id, onChanged }) {
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile icon={MessageSquare} label={t('admin.tile_questions')} value={d.stats.questions} hint={t('admin.tile_30_days_one')} />
+        <Tile icon={MessageSquare} label={t('admin.tile_questions')} value={d.stats.questions} hint={t('admin.tile_last_30_days')} />
         <Tile icon={Target} label={t('stats.answered')} value={pct(d.stats.answered_rate)} />
         <Tile icon={Smile} label={t('stats.useful')} value={pct(d.stats.satisfaction)} />
         <Tile icon={FileText} label={t('nav.documents')} value={`${d.documents.ready ?? '—'} / ${d.documents.all ?? '—'}`} hint={d.documents.folders != null ? t('admin.folders', { count: d.documents.folders }) : null} />

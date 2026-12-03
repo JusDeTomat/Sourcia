@@ -26,12 +26,23 @@ def _pairs(db: Session, since: datetime):
             yield last_q.pop(m.conversation_id), m
 
 
+def _gaps(pairs: list) -> list:
+    """Questions without a good answer: not found, or found not useful. One answered well afterwards (asked again
+    in all the documents, or in other words that are the same) is not a gap in the documentation."""
+    answered = {_same(q.content) for q, a in pairs if a.answered and a.rating != -1}
+    return [(q, a) for q, a in pairs if (a.answered is False or a.rating == -1) and _same(q.content) not in answered]
+
+
+def _same(question: str) -> str:
+    return " ".join(question.lower().split()).rstrip(" ?")
+
+
 @router.get("")
 def stats(days: int = 30, db: Session = Depends(get_db)):
     since = datetime.now(UTC) - timedelta(days=days)
     pairs = list(_pairs(db, since))
     rated = [a for _, a in pairs if a.rating is not None]
-    unanswered = [(q, a) for q, a in pairs if a.answered is False or a.rating == -1]
+    unanswered = _gaps(pairs)
     doc_counts: Counter = Counter()
     for _, a in pairs:
         for doc_id in {c["document_id"] for c in a.citations or []}:
@@ -108,14 +119,13 @@ def export_questions(days: int = 90, db: Session = Depends(get_db)):
 def export_unanswered(days: int = 90, db: Session = Depends(get_db)):
     since = datetime.now(UTC) - timedelta(days=days)
     rows = [t("csv_unanswered").split(";")]
-    for q, a in _pairs(db, since):
-        if a.answered is False or a.rating == -1:
-            rows.append(
-                [
-                    aware(q.created_at).strftime("%Y-%m-%d %H:%M"),
-                    q.content,
-                    t("reason_no_answer") if a.answered is False else t("reason_not_useful"),
-                    a.rating_comment or "",
-                ]
-            )
+    for q, a in _gaps(list(_pairs(db, since))):
+        rows.append(
+            [
+                aware(q.created_at).strftime("%Y-%m-%d %H:%M"),
+                q.content,
+                t("reason_no_answer") if a.answered is False else t("reason_not_useful"),
+                a.rating_comment or "",
+            ]
+        )
     return _csv(rows, "sourcia-unanswered-questions.csv")

@@ -44,11 +44,16 @@ export default function CommandPalette({ conversations, onClose }) {
     ].filter((a) => match(a.label))
 
     const out = []
-    if (q) {
-      out.push({ group: t('palette.ask'), icon: Sparkles, label: t('palette.ask_question', { q: query.trim() }), run: () => runCommand('ask', { question: query.trim() }) })
-      out.push({ group: t('palette.ask'), icon: Search, label: t('palette.search_for', { q: query.trim() }), run: () => runCommand('search', { query: query.trim() }) })
-    }
-    actions.forEach((a) => out.push({ group: t('palette.actions'), ...a }))
+    const ask = q
+      ? [
+          { group: t('palette.ask'), icon: Sparkles, label: t('palette.ask_question', { q: query.trim() }), run: () => runCommand('ask', { question: query.trim() }) },
+          { group: t('palette.ask'), icon: Search, label: t('palette.search_for', { q: query.trim() }), run: () => runCommand('search', { query: query.trim() }) },
+        ]
+      : []
+    // One word that begins the name of an action ("stat", "réglages"): the action first, so that Enter opens it.
+    const named = q && !q.includes(' ') && actions.some((a) => norm(a.label).split(/\s+/).some((w) => w.startsWith(q)))
+    const listed = actions.map((a) => ({ group: t('palette.actions'), ...a }))
+    out.push(...(named ? [...listed, ...ask] : [...ask, ...listed]))
     conversations
       .filter((c) => match(c.title))
       .slice(0, q ? 8 : 5)

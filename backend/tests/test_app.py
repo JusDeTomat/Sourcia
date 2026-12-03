@@ -308,3 +308,28 @@ def test_a_partial_answer_is_not_a_refusal():
 
     assert rag.is_refusal(t("not_found")) and rag.is_refusal(f"« {t('not_found')} »")
     assert not rag.is_refusal(f"Leave requests are made 15 days ahead [1]. {t('not_found')}")
+    # Said in other words by a small model: still "not found" (no sources, the help, counted unanswered).
+    assert rag.is_refusal("Les horaires de l'accueil en semaine ne sont pas mentionnés dans les documents fournis [1].")
+    assert rag.is_refusal("Il n'y a aucune information sur ce sujet dans les extraits.")
+    assert rag.is_refusal("The excerpts do not mention the opening hours.")
+    # A short answer that is a "no", or a partial answer: not a refusal.
+    assert not rag.is_refusal("Le produit n'est pas garanti au-delà de 2 ans [1].")
+    assert not rag.is_refusal("Non, le parking n'est pas payant [1].")
+    assert not rag.is_refusal("Les congés se posent 15 jours avant [1]. Je n'ai pas trouvé le nombre de jours.")
+
+
+def test_a_question_answered_afterwards_is_not_a_gap():
+    """Not found in the chosen folder, then found in all the documents: the documentation lacks nothing."""
+    from types import SimpleNamespace as N
+
+    from app.routers.stats import _gaps
+
+    q = lambda text: N(content=text)  # noqa: E731
+    a = lambda answered, rating=None: N(answered=answered, rating=rating)  # noqa: E731
+    pairs = [
+        (q("When does reception close on Friday?"), a(False)),
+        (q("when does reception  close on friday"), a(True)),
+        (q("What is the revenue in Japan?"), a(False)),
+        (q("Who signs the orders?"), a(True, -1)),
+    ]
+    assert [x.content for x, _ in _gaps(pairs)] == ["What is the revenue in Japan?", "Who signs the orders?"]

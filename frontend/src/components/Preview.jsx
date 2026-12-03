@@ -6,6 +6,7 @@ import {
 import { api } from '../api'
 import { openDocument, platform } from '../native'
 import { t } from '../i18n'
+import { MOD } from '../commands'
 import Markdown from './Markdown'
 import { highlightLines, isCode, languageName } from '../code'
 import { cx, formatSize, IconButton, Spinner } from './ui'
@@ -511,7 +512,7 @@ function PreviewPanel({ target, onClose }) {
               <Crosshair className="size-4" />
             </IconButton>
           )}
-          <IconButton label={t('preview.find')} onClick={() => { setFinding(!finding); setTimeout(() => findRef.current?.focus(), 0) }} className={finding ? 'bg-zinc-100 dark:bg-zinc-800' : undefined}>
+          <IconButton label={t('preview.find', { mod: MOD })} onClick={() => { setFinding(!finding); setTimeout(() => findRef.current?.focus(), 0) }} className={finding ? 'bg-zinc-100 dark:bg-zinc-800' : undefined}>
             <Search className="size-4" />
           </IconButton>
           <IconButton label={wide ? t('preview.narrow') : t('preview.wide')} onClick={() => setWide(!wide)}>
@@ -541,7 +542,7 @@ function PreviewPanel({ target, onClose }) {
                     }
                   }}
                   placeholder={t('preview.find_placeholder')}
-                  aria-label={t('preview.find')}
+                  aria-label={t('preview.find', { mod: MOD })}
                   className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-zinc-400"
                 />
                 {findCount && <span className="shrink-0 text-xs tabular-nums text-zinc-400">{findCount}</span>}

@@ -116,13 +116,18 @@ async def retrieve(db: Session, query: str, allowed: set[int] | None = None) -> 
     return result
 
 
-def build_messages(question: str, history: list[dict], sources: list[Source]) -> list[dict]:
+def build_messages(question: str, history: list[dict], sources: list[Source], scoped: bool = False) -> list[dict]:
+    """`scoped`: the question is limited to documents or folders chosen by the user."""
     s = get_settings()
     extracts = "\n\n".join(f"[{src.n}] {src.label}\n{src.text}" for src in sources)
     messages = [
         {
             "role": "system",
-            "content": t("system_prompt", company=s.company_name or t("default_company"), not_found=t("not_found")),
+            "content": t(
+                "system_prompt",
+                company=s.company_name or t("default_company"),
+                not_found=t("not_found_scope" if scoped else "not_found"),
+            ),
         }
     ]
     messages += [{"role": m["role"], "content": m["content"][:1500]} for m in history[-6:]]
@@ -225,18 +230,35 @@ def cited_numbers(answer: str) -> list[int]:
     return sorted({int(n) for n in re.findall(r"\[(\d{1,2})\]", answer)})
 
 
+# A small local model often says "not found" in its own words ("… are not mentioned in the documents provided"):
+# a negation right before a word about the information missing, in an answer of one short sentence.
+PARAPHRASED_REFUSAL = re.compile(
+    r"\b(pas|aucunement|nulle part|not|no)\s+(\w+\s+){0,2}"
+    r"(mentionn|précis|indiqu|fourni|trouv|spécifi|détaill|évoqu|abord|mention|specif|indicat|provid|found|detail)"
+    r"|\baucune? (information|mention|précision|indication|donnée)"
+    r"|\b(does|do) ?(not|n't) (mention|specify|say|contain|provide)",
+)
+SHORT_REFUSAL = 220  # characters, citations left out: a longer answer gives information besides what is missing
+
+
 def is_refusal(answer: str) -> bool:
-    """The answer is the "not found" sentence: it opens the answer. A partial answer that says what is missing
-    with the same words further on is still an answer (its sources are kept)."""
+    """The answer is the "not found" sentence: it opens the answer, or says it in other words in a short answer.
+    A partial answer that says what is missing further on is still an answer (its sources are kept)."""
     text = answer.replace("\u2019", "'").lower().lstrip(" \n\t«\"'*_>")
     refusals = all_translations("not_found") + all_translations("not_found_scope")
     # Compare on the beginning of the sentence, which the model may follow with punctuation or a quote.
-    return any(text.startswith(r.replace("\u2019", "'").lower()[:35]) for r in refusals)
+    if any(text.startswith(r.replace("\u2019", "'").lower()[:35]) for r in refusals):
+        return True
+    bare = re.sub(r"\s*\[\d{1,2}\]", "", text).strip()
+    one_sentence = len(re.split(r"(?<=[.!?])\s+", bare)) == 1
+    return one_sentence and len(bare) <= SHORT_REFUSAL and bool(PARAPHRASED_REFUSAL.search(bare))
 
 
-async def answer_stream(question: str, history: list[dict], sources: list[Source], usage: dict) -> AsyncIterator[str]:
+async def answer_stream(
+    question: str, history: list[dict], sources: list[Source], usage: dict, scoped: bool = False
+) -> AsyncIterator[str]:
     if not get_settings().llm_enabled:
         yield extractive_answer(sources, question)
         return
-    async for delta in llm.stream(build_messages(question, history, sources), usage):
+    async for delta in llm.stream(build_messages(question, history, sources, scoped), usage):
         yield delta

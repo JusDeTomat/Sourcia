@@ -99,13 +99,49 @@ async def protect(request: Request, call_next):
     # A header only the interface sets, on every change (against CSRF).
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-requested-with") != "sourcia":
         return _refused()
-    length = request.headers.get("content-length", "")
-    if length.isdigit() and int(length) > MAX_BODY and not path.startswith(LARGE_BODIES):
-        return _refused(413, "too_large")
     response = await call_next(request)
     for name, value in SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
     return response
+
+
+class BodyLimit:
+    """Refuses a request body over MAX_BODY, counting the bytes that really arrive: a request sent in parts
+    (chunked) has no Content-Length and would otherwise be read into memory whatever its size."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope["path"].startswith(LARGE_BODIES):
+            return await self.app(scope, receive, send)
+        length = dict(scope["headers"]).get(b"content-length", b"")
+        if length.isdigit() and int(length) > MAX_BODY:
+            return await _refused(413, "too_large")(scope, receive, send)
+        chunks, size = [], 0
+        while True:
+            message = await receive()
+            if message["type"] != "http.request":
+                return  # the client left
+            size += len(message.get("body", b""))
+            if size > MAX_BODY:
+                return await _refused(413, "too_large")(scope, receive, send)
+            chunks.append(message.get("body", b""))
+            if not message.get("more_body"):
+                break
+        body, given = b"".join(chunks), False
+
+        async def replay():
+            nonlocal given
+            if given:
+                return await receive()
+            given = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        await self.app(scope, replay, send)
+
+
+app.add_middleware(BodyLimit)
 
 
 @app.exception_handler(RequestValidationError)

@@ -40,3 +40,9 @@ def test_protective_headers_and_size(admin):
     assert r.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in r.headers["content-security-policy"]
     big = b"x" * (3 * 1024 * 1024)
     assert admin.put("/api/settings", content=big, headers=H | {"Content-Type": "application/json"}).status_code == 413
+    # Sent in parts, without Content-Length: still counted.
+    parts = (b"x" * 1024 for _ in range(3 * 1024))
+    assert (
+        admin.put("/api/settings", content=parts, headers=H | {"Content-Type": "application/json"}).status_code == 413
+    )
+    assert admin.get("/api/settings").status_code == 200  # an ordinary request goes through

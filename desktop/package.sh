@@ -21,7 +21,7 @@ fi
 if [ "$github" = 1 ] && ! gh auth status >/dev/null 2>&1; then
   if [ -t 0 ]; then
     echo "→ Sign in to GitHub (once): it builds the Windows and Linux versions"
-    gh auth login --hostname github.com --git-protocol ssh --web || github=0
+    gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web || github=0
   else
     github=0
   fi

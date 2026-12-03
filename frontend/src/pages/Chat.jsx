@@ -38,8 +38,8 @@ function Sources({ sources, active, onOpen }) {
             >
               <span className="flex size-5 shrink-0 items-center justify-center rounded bg-brand-50 text-[0.7rem] font-semibold text-brand-700 dark:bg-brand-700/40 dark:text-brand-100">{s.n}</span>
               <FileText className="size-3.5 shrink-0 text-zinc-400" aria-hidden />
-              <span className="min-w-0 truncate">{s.document}</span>
-              {location(s) && <span className="shrink-0 text-xs text-zinc-500">{location(s)}</span>}
+              <span className="min-w-0 shrink-0 truncate" style={{ maxWidth: location(s) ? '65%' : undefined }}>{s.document}</span>
+              {location(s) && <span className="min-w-0 truncate text-xs text-zinc-500">{location(s)}</span>}
             </button>
           </li>
         ))}
@@ -177,7 +177,7 @@ function AssistantMessage({ message, onRated, onAsk }) {
 function ExportMenu({ conversationId, title }) {
   const [open, setOpen] = useState(false)
   const toast = useToast()
-  const safe = (title || 'conversation').replace(/[\\/:*?"<>|]/g, '').slice(0, 60)
+  const safe = (title || 'conversation').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60).trim() || 'conversation'
 
   const exportAs = async (kind) => {
     setOpen(false)

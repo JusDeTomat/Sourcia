@@ -7,6 +7,13 @@ import { t } from '../i18n'
 import { Card, Empty, go, Status, statusOf, UnansweredList } from './parts'
 import { DayChart, pct, Tile, TopDocuments } from '../components/stats'
 
+// "Darwin 25.6.0" → "macOS": the system's usual name, as people know it.
+function systemName(platform) {
+  const [name, ...rest] = (platform || '').split(' ')
+  const known = { Darwin: 'macOS', Windows: 'Windows', Linux: 'Linux' }[name]
+  return known ? (name === 'Windows' ? [known, ...rest].join(' ') : known) : platform
+}
+
 const FILTERS = ['all', 'online', 'offline', 'outdated', 'revoked']
 
 function matches(d, filter) {
@@ -72,7 +79,7 @@ export default function Apps() {
                   <tr key={d.id} onClick={() => go(`/admin/apps/${d.id}`)} className={cx('cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50', d.revoked && 'opacity-60')}>
                     <td className="px-4 py-3">
                       <div className="font-medium">{d.user || d.name}</div>
-                      <div className="text-xs text-zinc-500">{[d.user && d.name, d.platform].filter(Boolean).join(' · ')}</div>
+                      <div className="text-xs text-zinc-500">{[d.user && d.name, systemName(d.platform)].filter(Boolean).join(' · ')}</div>
                     </td>
                     <td className="px-4 py-3">
                       <Status device={d} />
@@ -133,7 +140,7 @@ export function AppDetail({ id, onChanged }) {
   return (
     <>
       {back}
-      <PageHeader title={d.user || d.name} subtitle={[d.user && d.name, d.platform, d.version && `Sourcia ${d.version}`].filter(Boolean).join(' · ')}>
+      <PageHeader title={d.user || d.name} subtitle={[d.user && d.name, systemName(d.platform), d.version && `Sourcia ${d.version}`].filter(Boolean).join(' · ')}>
         <Status device={d} />
         {!d.revoked ? (
           <Button
@@ -150,7 +157,7 @@ export function AppDetail({ id, onChanged }) {
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile icon={MessageSquare} label={t('admin.tile_questions')} value={d.stats.questions} hint={t('admin.tile_30_days')} />
+        <Tile icon={MessageSquare} label={t('admin.tile_questions')} value={d.stats.questions} hint={t('admin.tile_30_days_one')} />
         <Tile icon={Target} label={t('stats.answered')} value={pct(d.stats.answered_rate)} />
         <Tile icon={Smile} label={t('stats.useful')} value={pct(d.stats.satisfaction)} />
         <Tile icon={FileText} label={t('nav.documents')} value={`${d.documents.ready ?? '—'} / ${d.documents.all ?? '—'}`} hint={d.documents.folders != null ? t('admin.folders', { count: d.documents.folders }) : null} />

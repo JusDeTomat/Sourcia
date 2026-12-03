@@ -5,6 +5,7 @@ import {
 import { api } from '../api'
 import { DocLink, pickPaths, platform } from '../native'
 import CloudsSection from '../components/CloudsSection'
+import { usePreview } from '../components/Preview'
 import { pending } from '../commands'
 import { Button, cx, formatDate, formatSize, inputClass, Modal, Page, PageHeader, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
@@ -131,6 +132,7 @@ function FolderRow({ folder, onRemove }) {
 }
 
 export default function DocumentsPage() {
+  const preview = usePreview()
   const [data, setData] = useState(null)
   const [folders, setFolders] = useState([])
   const [clouds, setClouds] = useState([])
@@ -427,7 +429,14 @@ export default function DocumentsPage() {
                       <td className="max-w-0 px-4 py-3">
                         <div className="flex items-center gap-1.5">
                           {d.synced && <FolderSync className="size-3.5 shrink-0 text-brand-500" aria-label={t('documents.synced')} />}
-                          <span className="truncate font-medium">{d.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => preview.open({ documentId: d.id, name: d.name })}
+                            title={t('documents.preview')}
+                            className="truncate text-left font-medium hover:text-brand-700 hover:underline dark:hover:text-brand-100"
+                          >
+                            {d.name}
+                          </button>
                         </div>
                         {d.folder && <div className="truncate text-xs text-zinc-400">{d.folder}</div>}
                         {d.error && <div className="mt-0.5 text-xs text-red-600">{d.error}</div>}

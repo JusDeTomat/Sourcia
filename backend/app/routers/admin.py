@@ -236,7 +236,13 @@ def overview(db: Session = Depends(get_db)):
             "outdated": sum(1 for d in active if d["outdated"]),
             "policy_applied": sum(1 for d in active if d["policy_applied"]),
         },
-        "policy": {"enabled": p["enabled"], "lock": p["lock"], "model": p["llm_model"], "updated_at": p["updated_at"]},
+        "policy": {
+            "enabled": p["enabled"],
+            "lock": p["lock"],
+            "model": p["llm_model"],
+            "updated_at": p["updated_at"],
+            "company_name": p["company_name"],
+        },
         "alerts": alerts,
         "recent": sorted(active, key=lambda d: str(d["last_seen"] or ""), reverse=True)[:5],
     }

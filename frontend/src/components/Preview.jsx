@@ -488,7 +488,8 @@ function PreviewPanel({ target, onClose }) {
     <aside
       aria-label={t('preview.title')}
       style={{ width: wide ? '75vw' : width }}
-      className="relative flex max-w-[85vw] shrink-0 flex-col border-l border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900"
+      // The conversation or the list beside it keeps room to be read (sidebar + 22rem).
+      className="relative flex max-w-[max(50vw,calc(100vw-37rem))] shrink-0 flex-col border-l border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900"
     >
       <div
         role="separator"

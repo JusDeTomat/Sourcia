@@ -85,7 +85,7 @@ export default function ConsoleApp({ route, config }) {
           </div>
           <div className="min-w-0 leading-tight">
             <div className="font-semibold">{t('console.product')}</div>
-            <div className="truncate text-xs text-white/60">{config.company_name || t('console.company')}</div>
+            <div className="truncate text-xs text-white/60">{overview?.policy.company_name || config.company_name || t('console.company')}</div>
           </div>
         </div>
         <div className="mx-4 mb-3 flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-1 text-xs text-white/80">

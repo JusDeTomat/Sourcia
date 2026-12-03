@@ -5,6 +5,10 @@ import { api } from '../api'
 import { Button, cx, ErrorText, Field, formatDate, Input, inputClass, PageHeader, Spinner, useToast } from '../components/ui'
 import { t } from '../i18n'
 import { Card } from './parts'
+import { PRESETS } from '../components/aiPresets'
+
+// The services an IT department picks from in one click (the fields stay editable).
+const QUICK = ['ollama', 'mistral', 'scaleway']
 
 export default function Policy({ overview, onChanged }) {
   const [form, setForm] = useState(null)
@@ -66,6 +70,26 @@ export default function Policy({ overview, onChanged }) {
             </Card>
             <Card title={t('console.policy_ai')} help={t('admin.url_hint')}>
               <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-wrap gap-2 sm:col-span-2">
+                  {QUICK.map((id) => {
+                    const p = PRESETS[id]
+                    const on = form.llm_base_url === p.url
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setForm({ ...form, llm_base_url: p.url, llm_model: p.model, embedding_model: p.embedding })}
+                        className={cx(
+                          'rounded-full border px-3 py-1 text-xs font-medium',
+                          on ? 'border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-700/30 dark:text-brand-100' : 'border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800',
+                        )}
+                      >
+                        {t(p.label)}
+                      </button>
+                    )
+                  })}
+                </div>
                 <div className="sm:col-span-2">
                   <Field label={t('settings.api_url')}>
                     <Input value={form.llm_base_url} onChange={set('llm_base_url')} placeholder="http://localhost:11434/v1" />

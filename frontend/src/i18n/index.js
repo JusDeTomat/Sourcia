@@ -4,7 +4,8 @@ import fr from './fr'
 
 const DICTIONARIES = { en, fr }
 const LOCALES = { en: 'en-GB', fr: 'fr-FR' }
-let current = 'en'
+// Until the settings arrive (or when they cannot: an expired session), the computer's language.
+let current = (typeof navigator !== 'undefined' && navigator.language?.slice(0, 2)) in DICTIONARIES ? navigator.language.slice(0, 2) : 'en'
 
 export function setLanguage(language) {
   current = DICTIONARIES[language] ? language : 'en'

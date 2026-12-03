@@ -49,6 +49,7 @@ function ConversationItem({ conv, active, onChanged }) {
       <li>
         <input
           autoFocus
+          onFocus={(e) => e.target.select()}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={save}

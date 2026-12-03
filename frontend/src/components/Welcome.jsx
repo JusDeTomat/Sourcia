@@ -9,11 +9,14 @@ import { Button, cx, Field, Input, inputClass, useToast } from './ui'
 
 const STEPS = ['company', 'documents', 'ai', 'done']
 
+/** The three steps announced on the first screen (the last screen, "ready", fills them all). */
 function Steps({ step }) {
+  const steps = STEPS.slice(0, -1)
+  const current = step === 'done' ? steps.length : steps.indexOf(step)
   return (
     <ol className="mb-6 flex items-center gap-2" aria-label={t('welcome.progress')}>
-      {STEPS.map((s, i) => (
-        <li key={s} className={cx('h-1.5 flex-1 rounded-full', i <= STEPS.indexOf(step) ? 'bg-brand-600' : 'bg-zinc-200 dark:bg-zinc-800')}>
+      {steps.map((s, i) => (
+        <li key={s} className={cx('h-1.5 flex-1 rounded-full', i <= current ? 'bg-brand-600' : 'bg-zinc-200 dark:bg-zinc-800')}>
           <span className="sr-only">{t(`welcome.step_${s}`)}</span>
         </li>
       ))}

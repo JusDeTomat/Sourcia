@@ -1,16 +1,19 @@
 """Company console (server mode, administrator link): the fleet of desktop apps, imposed settings,
 accounts, deployment and the statistics of the whole company."""
 
+import os
+import secrets
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import __version__, backup, console, installers, tls
+from ..config import get_settings
 from ..db import get_db
 from ..i18n import t
 from ..models import Account, AuditLog, Device
@@ -42,6 +45,33 @@ def open_console(token: str, request: Request):
     response = RedirectResponse("/#/admin", status_code=303)
     set_session_cookie(request, response, ADMIN_COOKIE, admin_session())
     set_session_cookie(request, response, COOKIE_NAME, SESSION_ID)
+    return response
+
+
+@router.post("/link", dependencies=admin)
+def renew_admin_link(request: Request, db: Session = Depends(get_db)):
+    """A new administrator link: every browser that opened the console with the old one is signed out, this one
+    stays signed in. Kept in the data folder (.admin_token) and printed at the next start."""
+    s = get_settings()
+    token = secrets.token_urlsafe(24)
+    path = s.data_dir / ".admin_token"
+    path.write_text(token)
+    path.chmod(0o600)
+    s.admin_token = token
+    os.environ["SOURCIA_ADMIN_TOKEN"] = token
+    audit(db, "admin_link_renewed")
+    link = f"{str(request.base_url).rstrip('/')}/api/admin/open?token={token}"
+    response = JSONResponse({"link": link})
+    set_session_cookie(request, response, ADMIN_COOKIE, admin_session())
+    return response
+
+
+@router.post("/logout")
+def sign_out():
+    """Leaves the console on this browser (the administrator link opens it again)."""
+    response = JSONResponse({"ok": True})
+    for name in (ADMIN_COOKIE, COOKIE_NAME):
+        response.delete_cookie(name, path="/")
     return response
 
 
@@ -244,6 +274,7 @@ CONSOLE_ACTIONS = {
     "account_disabled",
     "account_enabled",
     "account_reset",
+    "admin_link_renewed",
     "deployment_updated",
     "deployment_key_renewed",
     "installer_uploaded",

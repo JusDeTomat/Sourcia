@@ -141,6 +141,24 @@ def test_console_is_for_the_administrator_only(company, monkeypatch):
     assert company.get("/api/fleet/company?key=x").status_code == 404  # only a console answers the apps
 
 
+def test_admin_link_renewed_and_sign_out(company, monkeypatch):
+    """A link that may have been seen is renewed: the old one and the browsers it opened no longer get in."""
+    monkeypatch.setenv("SOURCIA_ADMIN_TOKEN", "admin-secret")
+    old_cookie = company.cookies.get("sourcia_admin")
+    link = company.post("/api/admin/link", headers=H).json()["link"]
+    token = link.split("token=")[1]
+    assert token != "admin-secret" and (get_settings().data_dir / ".admin_token").read_text() == token
+    assert company.get("/api/admin/overview").status_code == 200  # this browser stays signed in
+    other = {"sourcia_admin": old_cookie}
+    assert company.get("/api/admin/overview", cookies=other).status_code == 403
+    assert company.get("/api/admin/open?token=admin-secret", follow_redirects=False).status_code == 401
+    assert company.get(f"/api/admin/open?token={token}", follow_redirects=False).status_code == 303
+
+    assert company.post("/api/admin/logout", headers=H).json() == {"ok": True}
+    assert company.get("/api/admin/overview").status_code == 403
+    (get_settings().data_dir / ".admin_token").unlink()
+
+
 def test_company_accounts(company):
     """IT sets up the deployment and distributes the configuration file; employees create their account in
     the software with their company e-mail, and get the company settings at once."""

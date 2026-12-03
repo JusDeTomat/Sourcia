@@ -166,6 +166,9 @@ activité), les **personnes**, le **déploiement**, les **réglages imposés**, 
 - **Statistiques de toute l'entreprise** : questions, taux de réponse, réponses utiles, questions sans bonne
   réponse (avec qui les a posées) et documents les plus cités, sur 30 jours.
 - **Révoquer une application** (ordinateur perdu, départ) : elle ne reçoit plus les réglages ni la clé API.
+- **Renouveler le lien administrateur** (page Déploiement, options avancées) s'il a pu être vu : l'ancien lien
+  et tous les navigateurs qu'il a ouverts n'entrent plus. **Se déconnecter** de la console depuis sa barre
+  latérale.
 - **Réinitialiser un mot de passe** (page Personnes) : la personne recrée le compte depuis le logiciel, avec le
   même e-mail, et le retrouve tel quel. Cela libère aussi un e-mail pris par quelqu'un d'autre.
 - **L'ordinateur de la console change d'adresse** : les applications connaissent aussi son nom sur le réseau

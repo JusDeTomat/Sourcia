@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  ArrowLeft, BarChart3, Building2, DatabaseBackup, LayoutDashboard, Monitor, Rocket, ScrollText, ShieldCheck, SlidersHorizontal, Users,
+  ArrowLeft, BarChart3, Building2, DatabaseBackup, LayoutDashboard, LogOut, Monitor, Rocket, ScrollText, ShieldCheck, SlidersHorizontal, Users,
 } from 'lucide-react'
 import { api } from '../api'
 import { cx, Spinner } from '../components/ui'
@@ -71,6 +71,10 @@ export default function ConsoleApp({ route, config }) {
   else if (route === '/admin/backups') page = <Backups />
   else page = <Dashboard overview={overview} />
 
+  const signOut = async () => {
+    await api.post('/api/admin/logout')
+    window.location.replace('/')
+  }
   const current = NAV.slice().reverse().find((n) => route === n.path || route.startsWith(`${n.path}/`))?.path || '/admin'
   return (
     <div className="flex h-full bg-zinc-50 dark:bg-zinc-950">
@@ -102,6 +106,9 @@ export default function ConsoleApp({ route, config }) {
           <a href="#/" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-300 hover:bg-white/5 hover:text-white">
             <ArrowLeft className="size-4" aria-hidden /> {t('console.open_sourcia')}
           </a>
+          <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-300 hover:bg-white/5 hover:text-white">
+            <LogOut className="size-4" aria-hidden /> {t('console.sign_out')}
+          </button>
           <div className="px-3 text-[0.7rem] text-white/40">Sourcia {overview?.version}</div>
         </div>
       </aside>

@@ -162,6 +162,8 @@ settings**, **statistics**, a **journal** of every action and the **backups**:
 - **Statistics of the whole company**: questions, answer rate, useful answers, questions without a good answer
   (with who asked them) and most cited documents, over 30 days.
 - **Revoke an app** (lost computer, departure): it no longer receives the settings nor the API key.
+- **Renew the administrator link** (Deployment page, advanced options) if it may have been seen: the old link
+  and every browser it opened are shut out. **Sign out** of the console from its sidebar.
 - **Reset a password** (People page): the person creates the account again from the software, with the same
   e-mail, and finds it as it was. This also frees an e-mail someone else took.
 - **The console's computer changes address**: the apps also know its name on the network (`name.local`) and

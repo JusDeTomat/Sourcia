@@ -1,7 +1,7 @@
 /** Deployment in three steps: the company, the software, the link to send. The employees open the link,
  *  download Sourcia already configured, and create their account. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Apple, Check, ChevronDown, Copy, Download, ExternalLink, FileJson, Monitor, RefreshCw, Save, Trash2, Upload } from 'lucide-react'
+import { Apple, Check, ChevronDown, Copy, Download, ExternalLink, FileJson, KeyRound, Monitor, RefreshCw, Save, Trash2, Upload } from 'lucide-react'
 import { api } from '../api'
 import { Button, cx, ErrorText, Field, formatDate, formatSize, Input, PageHeader, useToast } from '../components/ui'
 import { t } from '../i18n'
@@ -131,6 +131,7 @@ export default function Deployment() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [advanced, setAdvanced] = useState(false)
+  const [adminLink, setAdminLink] = useState('')
   const toast = useToast()
 
   const loadInstallers = useCallback(() => api.get('/api/admin/installers').then(setInst), [])
@@ -163,6 +164,14 @@ export default function Deployment() {
     setD({ ...d, ...(await api.post('/api/admin/deployment/key')) })
     loadInstallers()
     toast(t('deploy.renewed'))
+  }
+  const renewAdmin = async () => {
+    if (!window.confirm(t('deploy.admin_link_confirm'))) return
+    try {
+      setAdminLink((await api.post('/api/admin/link')).link)
+    } catch (e) {
+      toast(e.message, 'error')
+    }
   }
   const copy = (text, message) => navigator.clipboard?.writeText(text).then(() => toast(message))
 
@@ -253,6 +262,19 @@ export default function Deployment() {
                 <button onClick={renew} className="mt-4 inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-red-600">
                   <RefreshCw className="size-3.5" /> {t('deploy.renew_link')}
                 </button>
+              )}
+            </Card>
+            <Card title={t('deploy.admin_link_title')} help={t('deploy.admin_link_help')}>
+              {adminLink ? (
+                <div className="space-y-2">
+                  <p className="text-sm text-zinc-600 dark:text-zinc-300">{t('deploy.admin_link_new')}</p>
+                  <div className="flex gap-2">
+                    <code className="min-w-0 flex-1 truncate rounded-lg bg-zinc-100 px-3 py-2.5 font-mono text-sm dark:bg-zinc-800">{adminLink}</code>
+                    <Button onClick={() => copy(adminLink, t('admin.copied'))}><Copy className="size-4" /> {t('deploy.copy_link')}</Button>
+                  </div>
+                </div>
+              ) : (
+                <Button variant="secondary" onClick={renewAdmin}><KeyRound className="size-4" /> {t('deploy.admin_link_renew')}</Button>
               )}
             </Card>
           </div>

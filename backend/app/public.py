@@ -83,3 +83,10 @@ def _start_funnel(cli: str, port: int) -> None:
         timer.cancel()
     if proc.returncode != 0:
         raise PublicError(f"Tailscale Funnel could not start:\n{''.join(lines).strip()}")
+
+
+def stop() -> None:
+    """Turns Funnel off: this computer is no longer reachable from the internet."""
+    cli = _cli()
+    if cli:
+        _run(cli, "funnel", "--https=443", "off")

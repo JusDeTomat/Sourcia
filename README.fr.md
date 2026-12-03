@@ -139,7 +139,8 @@ et connectez-vous, puis lancez la commande ; l'adresse de déploiement se met à
 d'installation et les applications utilisent l'adresse publique. Seuls la page d'installation, les applications
 des salariés et la console y répondent ; les documents partagés restent sur le réseau. Rien à installer sur les
 ordinateurs des salariés. `make console-start` la lance en arrière-plan (elle continue quand le terminal se
-ferme ; `make console-stop` l'arrête).
+ferme ; `make console-stop` l'arrête). Une fois arrêtée, la console n'est plus sur Internet et les liens
+retrouvent l'adresse d'avant.
 
 ## Console d'entreprise
 

@@ -11,7 +11,9 @@ app). The token is kept in the data folder; set SOURCIA_DESKTOP_TOKEN to choose 
 import argparse
 import os
 import secrets
+import signal
 import socket
+import sys
 from pathlib import Path
 
 
@@ -76,12 +78,23 @@ def main() -> None:
 
     import uvicorn
 
-    if public_url:
-        _use_public_address(public_url)
+    _deployment_address(public_url)
     _print_links(int(os.environ.get("SOURCIA_PUBLIC_PORT", args.port)), token, admin_token, public_url)
     # Behind Tailscale Funnel the requests come from this computer with the original scheme (https) in
     # X-Forwarded-Proto: trusted then, so that the addresses the console builds are right.
-    uvicorn.run("app.main:app", host=args.host, port=args.port, proxy_headers=bool(public_url), log_level="warning")
+    # Uvicorn stops on Ctrl+C or a kill (make console-stop), then sends the signal again to itself: as an exit
+    # (not the default end of the process), so that the cleanup below runs.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        uvicorn.run("app.main:app", host=args.host, port=args.port, proxy_headers=bool(public_url), log_level="warning")
+    finally:
+        if public_url:
+            # Stopped (Ctrl+C, make console-stop): off the internet, and the earlier address back.
+            from .public import stop
+
+            stop()
+            _deployment_address(None)
+            print("Public address turned off.", flush=True)
 
 
 def _check_port(host: str, port: int) -> None:
@@ -116,16 +129,19 @@ def _print_links(port: int, token: str, admin_token: str, public_url: str | None
         print("  The install links and the apps now use this address; the shared documents stay inside.", flush=True)
 
 
-def _use_public_address(url: str) -> None:
-    """The deployment (install links, configuration files, apps) uses the public address from now on."""
+def _deployment_address(public_url: str | None) -> None:
+    """With a public address, the deployment (install links, configuration files, apps) uses it; without, it
+    gets back the address used before (a console earlier stopped without it)."""
     from . import console
     from .db import init_db
 
     init_db()
-    d = console.deployment()
-    if d["console_url"] != url:
-        console.save_deployment(url, d["domains"])
-        print(f"Deployment address: {d['console_url'] or '(none)'} -> {url}", flush=True)
+    before = console.deployment()["console_url"]
+    changed = console.use_public_address(public_url) is not None if public_url else console.leave_public_address()
+    if changed:
+        print(
+            f"Deployment address: {before or '(none)'} -> {console.deployment()['console_url'] or '(none)'}", flush=True
+        )
 
 
 if __name__ == "__main__":

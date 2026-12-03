@@ -6,6 +6,27 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+others() { echo "  The other ZIPs: $1"; echo "  This computer's ZIP is ready; run make package again once it's fixed."; exit 0; }
+
+# GitHub first, before the long build: installed and signed in once (the sign-in opens in the browser).
+github=1
+if ! command -v gh >/dev/null; then
+  if command -v brew >/dev/null; then
+    echo "→ Installing the GitHub command (once)"
+    brew install --quiet gh || github=0
+  else
+    github=0
+  fi
+fi
+if [ "$github" = 1 ] && ! gh auth status >/dev/null 2>&1; then
+  if [ -t 0 ]; then
+    echo "→ Sign in to GitHub (once): it builds the Windows and Linux versions"
+    gh auth login --hostname github.com --git-protocol ssh --web || github=0
+  else
+    github=0
+  fi
+fi
+
 ./desktop/build.sh
 case "$(uname)" in
   Darwin) here=macOS; rm -f dist/Sourcia-macOS.zip
@@ -14,9 +35,7 @@ case "$(uname)" in
 esac
 echo "✓ dist/Sourcia-$here.zip (built here)"
 
-others() { echo "  The other ZIPs: $1"; echo "  This computer's ZIP is ready; run make package again once it's fixed."; exit 0; }
-command -v gh >/dev/null || others "install the GitHub command (brew install gh), then: gh auth login"
-gh auth status >/dev/null 2>&1 || others "sign in to GitHub first: gh auth login"
+[ "$github" = 1 ] || others "they are built by GitHub: install its command (https://cli.github.com) and sign in (gh auth login)"
 
 commit=$(git rev-parse HEAD)
 git fetch --quiet origin

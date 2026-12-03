@@ -51,6 +51,8 @@ def main() -> None:
     # A port already taken (often a console started earlier and still running): say it plainly, before
     # printing links that would not work.
     with socket.socket() as probe:
+        # Like the server itself: connections of a server stopped a moment ago (TIME_WAIT) do not hold the port.
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind((args.host, args.port))
         except OSError:

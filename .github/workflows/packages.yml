@@ -1,0 +1,60 @@
+name: Packages
+
+# The desktop app for each system, as the ZIPs to upload in the company console (Deployment page).
+# PyInstaller only builds for the system it runs on: each ZIP is built on its own system.
+# Started by `make package` (or by hand from the Actions tab); the ZIPs are kept as the run's artifacts.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: macOS
+            runner: macos-latest
+          - system: Windows
+            runner: windows-latest
+          - system: Linux
+            runner: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.6"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: |
+          ./desktop/build.sh
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ditto -c -k --sequesterRsrc --keepParent dist/Sourcia.app dist/Sourcia-macOS.zip
+          else
+            (cd dist && zip -qry Sourcia-Linux.zip Sourcia)
+          fi
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./desktop/build.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sourcia-${{ matrix.system }}
+          path: dist/Sourcia-${{ matrix.system }}.zip
+          if-no-files-found: error
+          retention-days: 30

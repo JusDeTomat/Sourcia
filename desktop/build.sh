@@ -10,6 +10,10 @@ frontend/deps.sh
 echo "→ Python environment"
 command -v uv >/dev/null || { echo "uv is required: https://docs.astral.sh/uv/getting-started/installation/"; exit 1; }
 uv sync --frozen
+if [ "$(uname)" = "Linux" ]; then
+  # The window of the app on Linux: Qt, bundled in the app (nothing to install on the computers).
+  uv pip install --quiet "pywebview[qt]"
+fi
 
 if [ "$(uname)" = "Darwin" ]; then
   echo "→ Icon"

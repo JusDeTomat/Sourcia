@@ -9,6 +9,7 @@ to install on the employees' computers. Tailscale has to be installed and signed
 import json
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 
@@ -50,14 +51,38 @@ def address(port: int) -> str:
     if not name:
         raise PublicError("Tailscale gives no name to this computer: check MagicDNS in the Tailscale admin console.")
 
-    funnel = _run(cli, "funnel", "--bg", str(port), timeout=60)
-    output = f"{funnel.stdout}\n{funnel.stderr}"
-    if funnel.returncode != 0:
-        # The first time, Funnel must be allowed for the tailnet: Tailscale prints the page that does it.
-        link = next((w for w in output.split() if w.startswith("https://login.tailscale.com")), None)
-        hint = f" Allow it on this page, then run this command again: {link}" if link else ""
-        raise PublicError(f"Tailscale Funnel could not start.{hint}\n{output.strip()}")
+    _start_funnel(cli, port)
     return f"https://{name}"
+
+
+FUNNEL_WAIT = 10 * 60  # seconds left to allow Funnel in the browser, the first time
+
+
+def _start_funnel(cli: str, port: int) -> None:
+    """Turns Funnel on. The first time, Tailscale prints a page to allow Funnel for the tailnet and waits until
+    it is done: its messages are shown as they come, so that the page can be opened."""
+    proc = subprocess.Popen(
+        [cli, "funnel", "--bg", str(port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    )
+    timer = threading.Timer(FUNNEL_WAIT, proc.kill)
+    timer.start()
+    lines = []
+    try:
+        for line in proc.stdout:
+            lines.append(line)
+            if "https://login.tailscale.com" in line:
+                link = next(w for w in line.split() if w.startswith("https://login.tailscale.com"))
+                print(
+                    f"\nTailscale asks to allow Funnel (once). Open this page, allow it, and the console starts:\n  {link}\n",
+                    flush=True,
+                )
+            elif line.strip():
+                print(f"  tailscale: {line.rstrip()}", flush=True)
+        proc.wait()
+    finally:
+        timer.cancel()
+    if proc.returncode != 0:
+        raise PublicError(f"Tailscale Funnel could not start:\n{''.join(lines).strip()}")
 
 
 def stop(port: int) -> None:

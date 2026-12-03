@@ -10,17 +10,14 @@ import { Card } from './parts'
 
 const ICONS = { macos: Apple, windows: Monitor, linux: Monitor }
 
-/** An address that only this computer, or only the local network, can reach. */
-function localOnly(url) {
-  let host
+/** An address only this computer reaches (the other computers of the network would not find the console). */
+function thisComputerOnly(url) {
   try {
-    host = new URL(url).hostname
+    const host = new URL(url).hostname
+    return host === 'localhost' || host.startsWith('127.')
   } catch {
-    return null
+    return false
   }
-  if (host === 'localhost' || host.startsWith('127.')) return 'computer'
-  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host.endsWith('.local') || !host.includes('.')) return 'network'
-  return null
 }
 
 function Step({ n, done, title, help, children }) {
@@ -190,9 +187,9 @@ export default function Deployment() {
               </Field>
             </div>
             {configured && !d.domains.length && <p className="text-xs text-amber-700 dark:text-amber-400">{t('deploy.no_domain')}</p>}
-            {localOnly(url) && (
+            {thisComputerOnly(url) && (
               <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                {t(localOnly(url) === 'computer' ? 'deploy.only_this_computer' : 'deploy.only_this_network')} {t('deploy.go_public')}
+                {t('deploy.only_this_computer')}
               </p>
             )}
             <ErrorText>{error}</ErrorText>

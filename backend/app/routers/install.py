@@ -54,7 +54,7 @@ open "$dest/Sourcia.app"
 
 
 def _base(request: Request) -> str:
-    """This console's address as the employee reached it (https behind Tailscale Funnel)."""
+    """This console's address as the employee reached it."""
     return str(request.base_url).rstrip("/")
 
 

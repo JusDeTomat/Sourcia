@@ -267,22 +267,3 @@ def test_install_link(company):
     assert company.get(link).status_code == 404
     for system in ("macos", "windows"):
         company.delete(f"/api/admin/installers/{system}", headers=H)
-
-
-def test_public_address_is_given_back(company):
-    """A console started with a public address hands it out while it runs, then the local one again."""
-    from app import console
-
-    console.save_deployment("http://localhost:8000", ["durand.fr"])
-    assert console.use_public_address("https://mac.tail1.ts.net") == "http://localhost:8000"
-    assert console.use_public_address("https://mac.tail1.ts.net") is None  # started again: nothing to change
-    assert console.deployment()["console_url"] == "https://mac.tail1.ts.net"
-    assert console.leave_public_address() == "http://localhost:8000"
-    assert console.leave_public_address() is None
-    assert console.deployment()["console_url"] == "http://localhost:8000"
-
-    # An address the administrator sets meanwhile is theirs: kept when the public address goes.
-    console.use_public_address("https://mac.tail1.ts.net")
-    console.save_deployment("http://console.durand.fr", ["durand.fr"])
-    assert console.leave_public_address() is None
-    assert console.deployment()["console_url"] == "http://console.durand.fr"

@@ -158,40 +158,11 @@ def deployment(with_key: bool = False) -> dict:
 def save_deployment(console_url: str, domains: list[str]) -> dict:
     data = jsonfile.read(_deployment_file())
     data["console_url"] = console_url.strip().rstrip("/")
-    data.pop(BEFORE_PUBLIC, None)  # an address chosen by the administrator is kept, public access or not
     data["domains"] = sorted({d.strip().lower().lstrip("@") for d in domains if d.strip()})
     if not data.get("key"):
         data |= _new_key()
     jsonfile.write(_deployment_file(), data)
     return deployment()
-
-
-# The console started with a public address (Tailscale Funnel) uses it while it runs, then gives back the one
-# it replaced: a console started on the company network alone never hands out a dead address.
-BEFORE_PUBLIC = "console_url_before_public"
-
-
-def use_public_address(url: str) -> str | None:
-    """The public address for the install links, the configuration files and the apps. Returns the address it
-    replaces, None when it was already in use."""
-    data = jsonfile.read(_deployment_file())
-    current = data.get("console_url", "")
-    if current == url:
-        return None
-    data.setdefault(BEFORE_PUBLIC, current)
-    data["console_url"] = url
-    jsonfile.write(_deployment_file(), data)
-    return current
-
-
-def leave_public_address() -> str | None:
-    """Back to the address used before the public one. Returns it, None when there was nothing to give back."""
-    data = jsonfile.read(_deployment_file())
-    if BEFORE_PUBLIC not in data:
-        return None
-    data["console_url"] = data.pop(BEFORE_PUBLIC)
-    jsonfile.write(_deployment_file(), data)
-    return data["console_url"]
 
 
 def _new_key() -> dict:

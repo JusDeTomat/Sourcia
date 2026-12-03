@@ -11,7 +11,7 @@ AI_MODEL ?= qwen2.5:7b
 AI_EMBED ?= bge-m3
 
 .DEFAULT_GOAL := help
-.PHONY: help install frontend dev run test lint format eval eval-holdout eval-typos eval-ai build package open console console-public console-start console-stop docker clean
+.PHONY: help install frontend dev run test lint format eval eval-holdout eval-typos eval-ai build package open console docker clean
 
 help: ## List the available tasks
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  \033[1m%-13s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -63,27 +63,6 @@ package: ## The ZIPs of every system to upload in the company console (dist/Sour
 
 console: frontend ## Start the company console on this computer, reachable from the network
 	SOURCIA_DATA_DIR=./console-data $(RUN) python -m app.serve --host 0.0.0.0 --port $(PORT)
-
-console-public: frontend ## The company console, also reachable from outside the network (Tailscale Funnel)
-	SOURCIA_DATA_DIR=./console-data $(RUN) python -m app.serve --host 0.0.0.0 --port $(PORT) --public
-
-CONSOLE_LOG := $(BACKEND)/console-data/console.log
-
-console-start: frontend ## The public console in the background: keeps running when the terminal closes (stop: make console-stop)
-	@if lsof -ti tcp:$(PORT) >/dev/null; then echo "A console is already running on port $(PORT): make console-stop, then again."; exit 1; fi
-	@mkdir -p $(BACKEND)/console-data
-	@SOURCIA_DATA_DIR=./console-data nohup $(RUN) python -m app.serve --host 0.0.0.0 --port $(PORT) --public \
-		> $(CONSOLE_LOG) 2>&1 & pid=$$!; \
-	until grep -q "Public address" $(CONSOLE_LOG); do \
-		kill -0 $$pid 2>/dev/null || { cat $(CONSOLE_LOG); exit 1; }; \
-		grep -q "login.tailscale.com" $(CONSOLE_LOG) && [ ! -e $(CONSOLE_LOG).asked ] && grep -A1 "allow Funnel" $(CONSOLE_LOG) && touch $(CONSOLE_LOG).asked; \
-		sleep 1; \
-	done; rm -f $(CONSOLE_LOG).asked
-	@sed -n '/^Sourcia is running/,$$p' $(CONSOLE_LOG) | grep -v '"lvl"'
-	@echo "\nThe console runs in the background (log: $(CONSOLE_LOG)). Stop it: make console-stop"
-
-console-stop: ## Stop the console started with make console-start
-	@lsof -ti tcp:$(PORT) | xargs kill 2>/dev/null && echo "Console stopped." || echo "No console running on port $(PORT)."
 
 open: ## Open the built app (macOS)
 	open dist/Sourcia.app

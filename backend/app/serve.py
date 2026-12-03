@@ -11,9 +11,7 @@ app). The token is kept in the data folder; set SOURCIA_DESKTOP_TOKEN to choose 
 import argparse
 import os
 import secrets
-import signal
 import socket
-import sys
 from pathlib import Path
 
 
@@ -45,9 +43,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Sourcia as a server, for a browser.")
     parser.add_argument("--host", default="127.0.0.1", help="address to listen on (0.0.0.0 in a container)")
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument(
-        "--public", action="store_true", help="also reachable from outside the company network (Tailscale Funnel)"
-    )
     args = parser.parse_args()
 
     _check_port(args.host, args.port)
@@ -56,19 +51,6 @@ def main() -> None:
     if args.host == "0.0.0.0" and not os.environ.get("SOURCIA_ALLOWED_HOSTS"):
         # Open to the network without a list of names: this computer's own names and address are enough.
         os.environ["SOURCIA_ALLOWED_HOSTS"] = ",".join(network_names())
-    public_url = None
-    if args.public:
-        from .public import PublicError, address
-
-        try:
-            public_url = address(args.port)
-        except PublicError as exc:
-            raise SystemExit(str(exc)) from None
-        public_host = public_url.removeprefix("https://")
-        os.environ["SOURCIA_PUBLIC_HOST"] = public_host
-        os.environ["SOURCIA_ALLOWED_HOSTS"] = ",".join(
-            filter(None, [os.environ.get("SOURCIA_ALLOWED_HOSTS"), public_host])
-        )
     data_dir = Path(os.environ.setdefault("SOURCIA_DATA_DIR", "./data"))
     token = _token(data_dir)
     os.environ["SOURCIA_DESKTOP_TOKEN"] = token
@@ -78,23 +60,8 @@ def main() -> None:
 
     import uvicorn
 
-    _deployment_address(public_url)
-    _print_links(int(os.environ.get("SOURCIA_PUBLIC_PORT", args.port)), token, admin_token, public_url)
-    # Behind Tailscale Funnel the requests come from this computer with the original scheme (https) in
-    # X-Forwarded-Proto: trusted then, so that the addresses the console builds are right.
-    # Uvicorn stops on Ctrl+C or a kill (make console-stop), then sends the signal again to itself: as an exit
-    # (not the default end of the process), so that the cleanup below runs.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    try:
-        uvicorn.run("app.main:app", host=args.host, port=args.port, proxy_headers=bool(public_url), log_level="warning")
-    finally:
-        if public_url:
-            # Stopped (Ctrl+C, make console-stop): off the internet, and the earlier address back.
-            from .public import stop
-
-            stop()
-            _deployment_address(None)
-            print("Public address turned off.", flush=True)
+    _print_links(int(os.environ.get("SOURCIA_PUBLIC_PORT", args.port)), token, admin_token)
+    uvicorn.run("app.main:app", host=args.host, port=args.port, proxy_headers=False, log_level="warning")
 
 
 def _check_port(host: str, port: int) -> None:
@@ -112,36 +79,16 @@ def _check_port(host: str, port: int) -> None:
             ) from None
 
 
-def _print_links(port: int, token: str, admin_token: str, public_url: str | None) -> None:
+def _print_links(port: int, token: str, admin_token: str) -> None:
     from .config import get_settings
 
-    s = get_settings()
-    hosts = sorted(s.hosts - {"127.0.0.1", s.public_host})  # the public address has its own lines, without port
+    hosts = sorted(get_settings().hosts - {"127.0.0.1"})
     print("Sourcia is running. Open it with:", flush=True)
     for host in hosts:
         print(f"  http://{host}:{port}/api/open?token={token}", flush=True)
     print("Company console (administrator only):", flush=True)
     for host in hosts:
         print(f"  http://{host}:{port}/api/admin/open?token={admin_token}", flush=True)
-    if public_url:
-        print(f"\nPublic address (from anywhere): {public_url}", flush=True)
-        print(f"  Company console: {public_url}/api/admin/open?token={admin_token}", flush=True)
-        print("  The install links and the apps now use this address; the shared documents stay inside.", flush=True)
-
-
-def _deployment_address(public_url: str | None) -> None:
-    """With a public address, the deployment (install links, configuration files, apps) uses it; without, it
-    gets back the address used before (a console earlier stopped without it)."""
-    from . import console
-    from .db import init_db
-
-    init_db()
-    before = console.deployment()["console_url"]
-    changed = console.use_public_address(public_url) is not None if public_url else console.leave_public_address()
-    if changed:
-        print(
-            f"Deployment address: {before or '(none)'} -> {console.deployment()['console_url'] or '(none)'}", flush=True
-        )
 
 
 if __name__ == "__main__":

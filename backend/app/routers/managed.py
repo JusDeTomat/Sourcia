@@ -1,4 +1,4 @@
-"""The desktop app's side of the company console: enroll, see the state, sync now, leave."""
+"""The desktop app's side of the company console: account, state, sync now, leave."""
 
 from pathlib import Path
 
@@ -16,24 +16,6 @@ router = APIRouter(prefix="/api/managed", tags=["managed"], dependencies=[Depend
 @router.get("")
 def read():
     return managed.public_state()
-
-
-class EnrollIn(BaseModel):
-    console: str = Field(min_length=3, max_length=300)
-    code: str = Field(min_length=4, max_length=40)
-    user: str = Field(default="", max_length=120)
-
-
-@router.post("/enroll")
-def enroll(body: EnrollIn):
-    if get_settings().server:
-        raise HTTPException(400, t("server_only_desktop"))
-    if managed.state():
-        raise HTTPException(409, t("already_managed"))
-    try:
-        return managed.enroll(body.console, body.code, body.user)
-    except managed.ManagedError as exc:
-        raise HTTPException(400, str(exc)) from exc
 
 
 class SignupIn(BaseModel):

@@ -1,5 +1,5 @@
 """Company console (server mode, administrator link): the fleet of desktop apps, imposed settings,
-enrollment codes and the statistics of the whole company."""
+accounts, deployment and the statistics of the whole company."""
 
 import json
 from collections import Counter
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from .. import __version__, console, installers
 from ..db import get_db
 from ..i18n import t
-from ..models import Account, AuditLog, Device, EnrollmentCode
+from ..models import Account, AuditLog, Device
 from ..security import (
     ADMIN_COOKIE,
     COOKIE_NAME,
@@ -127,47 +127,6 @@ def update_policy(body: PolicyIn, db: Session = Depends(get_db)):
     return p
 
 
-class CodeIn(BaseModel):
-    label: str = Field(default="", max_length=120)
-    days: int = Field(default=7, ge=1, le=90)
-
-
-@router.get("/codes", dependencies=admin)
-def codes(db: Session = Depends(get_db)):
-    out = []
-    for c in db.query(EnrollmentCode).order_by(EnrollmentCode.created_at.desc()):
-        expired = aware(c.expires_at) < datetime.now(UTC)
-        out.append(
-            {
-                "id": c.id,
-                "hint": c.hint,
-                "label": c.label,
-                "expires_at": c.expires_at,
-                "uses": c.uses,
-                "active": not (c.revoked or expired),
-            }
-        )
-    return out
-
-
-@router.post("/codes", dependencies=admin)
-def create_code(body: CodeIn, request: Request, db: Session = Depends(get_db)):
-    code = console.new_code(db, body.label, body.days)
-    audit(db, "enrollment_code_created", body.label)
-    # The address to type in the apps: the one the administrator uses to reach the console.
-    return {"code": code, "console_url": str(request.base_url).rstrip("/"), "days": body.days}
-
-
-@router.delete("/codes/{code_id}", dependencies=admin)
-def revoke_code(code_id: int, db: Session = Depends(get_db)):
-    c = db.get(EnrollmentCode, code_id)
-    if c:
-        c.revoked = True
-        db.commit()
-        audit(db, "enrollment_code_revoked", c.label or c.hint)
-    return {"ok": True}
-
-
 def _active(db: Session):
     return db.query(Device).filter(Device.revoked_at.is_(None))
 
@@ -217,7 +176,7 @@ def stats(db: Session = Depends(get_db)):
 
 @router.get("/overview", dependencies=admin)
 def overview(db: Session = Depends(get_db)):
-    """The console's home: state of the fleet, of the imposed settings and of the codes, and what needs a look."""
+    """The console's home: state of the fleet and of the imposed settings, and what needs a look."""
     devices = [_device_out(d) for d in db.query(Device)]
     active = [d for d in devices if not d["revoked"]]
     p = console.policy()
@@ -238,7 +197,6 @@ def overview(db: Session = Depends(get_db)):
             )
         if p["enabled"] and d["online"] and not d["policy_applied"]:
             alerts.append({"kind": "policy", "device": d["id"], "name": d["name"], "user": d["user"]})
-    codes = db.query(EnrollmentCode).filter(EnrollmentCode.revoked.is_(False)).all()
     return {
         "version": __version__,
         "devices": {
@@ -249,7 +207,6 @@ def overview(db: Session = Depends(get_db)):
             "policy_applied": sum(1 for d in active if d["policy_applied"]),
         },
         "policy": {"enabled": p["enabled"], "lock": p["lock"], "model": p["llm_model"], "updated_at": p["updated_at"]},
-        "codes": sum(1 for c in codes if aware(c.expires_at) > now_),
         "alerts": alerts,
         "recent": sorted(active, key=lambda d: str(d["last_seen"] or ""), reverse=True)[:5],
     }
@@ -282,7 +239,6 @@ CONSOLE_ACTIONS = {
     "device_revoked",
     "device_left",
     "device_removed",
-    "enrollment_code_revoked",
     "account_created",
     "account_signed_in",
     "account_disabled",
@@ -292,13 +248,12 @@ CONSOLE_ACTIONS = {
     "installer_uploaded",
     "installer_removed",
     "policy_updated",
-    "enrollment_code_created",
 }
 
 
 @router.get("/journal", dependencies=admin)
 def journal(limit: int = 200, everything: bool = False, db: Session = Depends(get_db)):
-    """What happened: enrollments, revocations, imposed settings, codes (or every action with `everything`)."""
+    """What happened: accounts, computers, imposed settings, deployment (or every action with `everything`)."""
     query = db.query(AuditLog).order_by(AuditLog.created_at.desc())
     if not everything:
         query = query.filter(AuditLog.action.in_(sorted(CONSOLE_ACTIONS)))

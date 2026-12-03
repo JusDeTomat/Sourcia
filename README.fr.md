@@ -155,9 +155,8 @@ les actions :
   parc, les options avancées donnent aussi le fichier de configuration (`sourcia-entreprise.json`) à déposer
   dans `/Library/Application Support/Sourcia/` (macOS), `%ProgramData%\Sourcia\` (Windows) ou
   `/etc/sourcia/` (Linux).
-- **Inscrire une application sans compte** : créez un code (valable 1 à 90 jours, pour autant
-  d'applications que nécessaire) et donnez l'adresse de la console et le code. Dans l'application :
-  Réglages → Entreprise.
+- **Une application déjà installée** rejoint l'entreprise de la même façon : Réglages → Entreprise → ouvrir
+  le fichier de configuration, puis créer le compte.
 - **Imposer des réglages** : nom de l'entreprise, langue, service d'IA, modèles et clé API, appliqués par
   chaque application sous 5 minutes. **Verrouillés**, les salariés ne peuvent plus les changer ; sinon ils
   sont seulement proposés. Un champ vide est laissé au choix de chaque application.

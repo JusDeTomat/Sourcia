@@ -19,7 +19,6 @@ import time
 from pathlib import Path
 
 APP_NAME = "Sourcia"
-LEGACY_NAME = "DocPME"  # former name of the app
 
 
 def data_dir() -> Path:
@@ -29,11 +28,7 @@ def data_dir() -> Path:
         base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    folder = base / APP_NAME
-    legacy = base / LEGACY_NAME
-    if legacy.is_dir() and not folder.exists():
-        legacy.rename(folder)  # the app was called DocPME: keep the user's documents and history
-    return folder
+    return base / APP_NAME
 
 
 def system_language() -> str:

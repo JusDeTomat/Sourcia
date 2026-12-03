@@ -97,46 +97,6 @@ def _url(console: str, path: str) -> str:
     return console.rstrip("/") + path
 
 
-def enroll(console: str, code: str, user: str) -> dict:
-    console = console.strip().rstrip("/")
-    if not console.startswith(("http://", "https://")):
-        console = "http://" + console
-    try:
-        r = httpx.post(
-            _url(console, "/api/fleet/enroll"),
-            headers=HEADERS,
-            json={
-                "code": code,
-                "name": socket.gethostname().removesuffix(".local"),
-                "user": user,
-                "platform": f"{platform.system()} {platform.release()}",
-                "version": __version__,
-            },
-            timeout=15,
-        )
-    except httpx.HTTPError as exc:
-        raise ManagedError(t("console_unreachable", url=console)) from exc
-    if r.status_code != 200:
-        raise ManagedError(_detail(r) or t("console_refused", code=r.status_code))
-    answer = r.json()
-    _save(
-        {
-            "console": console,
-            "device_id": answer["device_id"],
-            "token": encrypt(answer["token"].encode()).decode(),
-            "user": user,
-            "enrolled_at": datetime.now(UTC).isoformat(),
-            "last_report": None,
-            "last_error": None,
-            "revoked": False,
-            "policy": None,
-        }
-    )
-    _apply(answer)
-    trigger()
-    return public_state()
-
-
 def _detail(r: httpx.Response) -> str:
     try:
         return str(r.json().get("detail") or "")

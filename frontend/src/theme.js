@@ -4,7 +4,7 @@ const media = window.matchMedia('(prefers-color-scheme: dark)')
 
 export function getTheme() {
   try {
-    return localStorage.getItem(KEY) || localStorage.getItem('docpme-theme') || 'system' // former app name
+    return localStorage.getItem(KEY) || 'system'
   } catch {
     return 'system'
   }

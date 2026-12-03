@@ -152,8 +152,8 @@ what needs a look: an app silent for 3 days, unreadable documents, an update, se
   changes the link. For a fleet management tool, the advanced options also give the configuration file
   (`sourcia-entreprise.json`) to place in `/Library/Application Support/Sourcia/` (macOS),
   `%ProgramData%\Sourcia\` (Windows) or `/etc/sourcia/` (Linux).
-- **Enroll an app without an account**: create a code (valid 1 to 90 days, for any number of apps) and give
-  the console address and the code. In the app: Settings → Company.
+- **An app already installed** joins the same way: Settings → Company → open the configuration file, then
+  create the account.
 - **Impose settings**: company name, language, AI service, models and API key, applied by every app within
   5 minutes. **Locked**, employees can no longer change them; otherwise they are only suggested. An empty
   field is left to each app.
@@ -262,7 +262,7 @@ backend/app
 ├── cloud.py                cloud drives on the computer
 ├── remote.py               online clouds through rclone (read-only copies)
 ├── serve.py                server mode (Docker, NAS)
-├── console.py              company console: imposed settings, enrollment codes, devices
+├── console.py              company console: imposed settings, devices, accounts, deployment
 ├── managed.py              a desktop app managed by the console (enrollment, reports)
 ├── storage.py              reading documents (encrypted copy or original file)
 ├── ingest/                 extraction (PyMuPDF, python-docx, openpyxl), OCR, chunking, background indexing

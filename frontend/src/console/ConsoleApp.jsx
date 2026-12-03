@@ -62,7 +62,7 @@ export default function ConsoleApp({ route, config }) {
   else if (detail) page = <AppDetail id={Number(detail[1])} onChanged={refresh} />
   else if (route.startsWith('/admin/apps')) page = <Apps onChanged={refresh} />
   else if (route === '/admin/people') page = <People />
-  else if (route === '/admin/deployment' || route === '/admin/enroll') page = <Deployment />
+  else if (route === '/admin/deployment') page = <Deployment />
   else if (route === '/admin/policy') page = <Policy overview={overview} onChanged={refresh} />
   else if (route === '/admin/stats') page = <Stats />
   else if (route === '/admin/journal') page = <Journal />

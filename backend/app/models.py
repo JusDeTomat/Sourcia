@@ -144,18 +144,3 @@ class Device(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     report: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # last state sent by the app
     account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
-
-
-class EnrollmentCode(Base):
-    """A code given to employees to enroll their app (only its hash is stored)."""
-
-    __tablename__ = "enrollment_codes"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    hint: Mapped[str] = mapped_column(String(8))  # last characters, to recognise it in the list
-    label: Mapped[str] = mapped_column(String(120), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    uses: Mapped[int] = mapped_column(Integer, default=0)
-    revoked: Mapped[bool] = mapped_column(Boolean, default=False)

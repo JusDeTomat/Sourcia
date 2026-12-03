@@ -1,4 +1,4 @@
-"""Company console: settings imposed on the enrolled desktop apps, enrollment codes, devices.
+"""Company console: settings imposed on the desktop apps, devices, accounts and deployment.
 
 The console is a Sourcia running in server mode (Docker, NAS). Each employee's desktop app is enrolled once
 with a code; it then reports its state every few minutes (managed.py) and receives the imposed settings.
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from . import jsonfile
 from .config import get_settings
-from .models import Account, Device, EnrollmentCode
+from .models import Account, Device
 from .security import aware, decrypt, encrypt
 
 ONLINE_MINUTES = 15  # an app that reported within this delay is shown online (it reports every 5 minutes)
@@ -61,32 +61,6 @@ def save_policy(values: dict, api_key: str | None) -> dict:
         data["llm_api_key"] = encrypt(api_key.strip().encode()).decode() if api_key.strip() else ""
     jsonfile.write(_policy_file(), data)
     return policy()
-
-
-# --- Enrollment codes ------------------------------------------------------------------------------------
-
-
-def new_code(db: Session, label: str, days: int) -> str:
-    """A code to give to employees, valid `days` days for any number of apps. Shown once."""
-    code = "-".join(secrets.token_hex(2).upper() for _ in range(3))  # e.g. 4F2A-9C1B-07DE
-    db.add(
-        EnrollmentCode(
-            code_hash=digest(code),
-            hint=code[-4:],
-            label=label.strip()[:120],
-            expires_at=datetime.now(UTC) + timedelta(days=days),
-        )
-    )
-    db.commit()
-    return code
-
-
-def use_code(db: Session, code: str) -> EnrollmentCode | None:
-    entry = db.query(EnrollmentCode).filter_by(code_hash=digest(code.strip().upper())).first()
-    if not entry or entry.revoked or aware(entry.expires_at) < datetime.now(UTC):
-        return None
-    entry.uses += 1
-    return entry
 
 
 # --- Devices ---------------------------------------------------------------------------------------------

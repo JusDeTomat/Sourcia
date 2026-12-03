@@ -1,6 +1,6 @@
-/** What happened in the console: enrollments, revocations, imposed settings, codes. */
+/** What happened in the console: accounts, computers, imposed settings, deployment. */
 import { useEffect, useState } from 'react'
-import { Ban, KeyRound, LogIn, LogOut, Monitor, Rocket, ScrollText, SlidersHorizontal, Trash2, Upload, UserCheck, UserPlus, UserX } from 'lucide-react'
+import { Ban, LogIn, LogOut, Monitor, Rocket, ScrollText, SlidersHorizontal, Trash2, Upload, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { api } from '../api'
 import { formatDate, PageHeader, Spinner } from '../components/ui'
 import { t } from '../i18n'
@@ -12,8 +12,6 @@ const ICONS = {
   device_left: LogOut,
   device_removed: Trash2,
   policy_updated: SlidersHorizontal,
-  enrollment_code_created: KeyRound,
-  enrollment_code_revoked: KeyRound,
   account_created: UserPlus,
   account_signed_in: LogIn,
   account_disabled: UserX,

@@ -1,4 +1,4 @@
-"""What the enrolled desktop apps call on the company console: enroll, report, leave."""
+"""What the company's desktop apps call on the console: create an account, sign in, report, leave."""
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -32,25 +32,6 @@ def _answer(device: Device, db: Session | None = None) -> dict:
         return {"revoked": True, "policy": None}
     p = console.policy(with_key=True)
     return {"revoked": False, "policy": p if p["enabled"] else None, "console_version": __version__}
-
-
-class EnrollIn(BaseModel):
-    code: str = Field(max_length=40)
-    name: str = Field(max_length=120)
-    user: str = Field(default="", max_length=120)
-    platform: str = Field(default="", max_length=40)
-    version: str = Field(default="", max_length=20)
-
-
-@router.post("/enroll", dependencies=[Depends(_server_only)])
-def enroll(body: EnrollIn, request: Request, db: Session = Depends(get_db)):
-    guesses.check(request)
-    if not console.use_code(db, body.code):
-        guesses.failed(request)
-        raise HTTPException(403, t("enrollment_code_invalid"))
-    device, token = console.enroll(db, body.name, body.user, body.platform, body.version)
-    audit(db, "device_enrolled", f"{device.name} ({device.user})" if device.user else device.name)
-    return {"device_id": device.id, "token": token} | _answer(device, db)
 
 
 @router.post("/report", dependencies=[Depends(_server_only)])

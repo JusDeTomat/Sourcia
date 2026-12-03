@@ -60,18 +60,6 @@ class Settings(BaseSettings):
         return self.data_dir / "sourcia.db"
 
 
-def _migrate_legacy_files(data_dir: Path) -> None:
-    """The app was called DocPME: rename its database and log so existing data is kept."""
-    for old, new in (
-        ("docpme.db", "sourcia.db"),
-        ("docpme.db-wal", "sourcia.db-wal"),
-        ("docpme.db-shm", "sourcia.db-shm"),
-        ("docpme.log", "sourcia.log"),
-    ):
-        if (data_dir / old).exists() and not (data_dir / new).exists():
-            (data_dir / old).rename(data_dir / new)
-
-
 @lru_cache
 def get_settings() -> Settings:
     s = Settings()
@@ -79,7 +67,6 @@ def get_settings() -> Settings:
     # Documents, database and keys: for this account only (a mounted volume owned by someone else keeps its own).
     with suppress(OSError):
         s.data_dir.chmod(0o700)
-    _migrate_legacy_files(s.data_dir)
     s.files_dir.mkdir(parents=True, exist_ok=True)
     if not s.encryption_key:
         key_file = s.data_dir / ".encryption_key"

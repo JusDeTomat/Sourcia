@@ -5,7 +5,6 @@ import { Apple, Check, ChevronDown, Copy, Download, ExternalLink, FileJson, Moni
 import { api } from '../api'
 import { Button, cx, ErrorText, Field, formatDate, formatSize, Input, PageHeader, useToast } from '../components/ui'
 import { t } from '../i18n'
-import Enroll from './Enroll'
 import { Card } from './parts'
 
 const ICONS = { macos: Apple, windows: Monitor, linux: Monitor }
@@ -255,7 +254,6 @@ export default function Deployment() {
                 </button>
               )}
             </Card>
-            <Enroll embedded />
           </div>
         )}
       </div>

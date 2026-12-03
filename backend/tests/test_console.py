@@ -1,4 +1,5 @@
-"""Company console: a desktop app enrolls, receives the imposed settings, reports, and can be revoked.
+"""Company console: a desktop app joins with an account, receives the imposed settings, reports, and can be
+revoked.
 
 One test client plays both parts: the console (server mode, administrator link) and the desktop app, whose
 calls to the console are routed to the same client.
@@ -53,15 +54,16 @@ def company(admin, monkeypatch):
     yield admin
     s.server = False
     managed._file().unlink(missing_ok=True)
+    (s.data_dir / managed.PROVISIONING).unlink(missing_ok=True)
     if saved is None:
         settings_file.unlink(missing_ok=True)
     else:
         settings_file.write_text(saved)
 
 
-def test_enroll_impose_report_revoke(company):
+def test_impose_report_revoke(company):
     s = get_settings()
-    # The administrator imposes the AI and the company name, locked, and creates a code.
+    # The administrator imposes the AI and the company name, locked, and sets up the deployment.
     policy = {
         "enabled": True,
         "lock": True,
@@ -74,13 +76,15 @@ def test_enroll_impose_report_revoke(company):
     }
     p = company.put("/api/admin/policy", json=policy, headers=H).json()
     assert p["lock"] and p["has_api_key"] and "llm_api_key" not in p
-    code = company.post("/api/admin/codes", json={"label": "Sales team", "days": 7}, headers=H).json()["code"]
+    company.put(
+        "/api/admin/deployment", json={"console_url": "http://console.example", "domains": ["imposed.fr"]}, headers=H
+    )
+    file = company.get("/api/admin/deployment/file").text
 
-    # On an employee's computer.
+    # On an employee's computer: the configuration file, then an account.
     s.server = False
-    with pytest.raises(managed.ManagedError):
-        managed.enroll("console.example", "AAAA-BBBB-CCCC", "Anne")
-    state = managed.enroll("console.example", code, "Anne")
+    managed.import_provisioning(file)
+    state = managed.signup("Anne", "anne@imposed.fr", "secret-123")
     assert state["managed"] and state["locked"] and not state["revoked"]
     assert (s.company_name, s.llm_model, s.llm_api_key) == ("Durand Industries", "qwen2.5:7b", "imposed-key")
     assert company.get("/api/settings").json()["locked"] is True
@@ -98,12 +102,11 @@ def test_enroll_impose_report_revoke(company):
     assert detail["user"] == "Anne" and len(detail["stats"]["timeline"]) == 30
     assert len(company.get("/api/admin/stats").json()["timeline"]) == 30
     actions = [e["action"] for e in company.get("/api/admin/journal").json()]
-    assert {"device_enrolled", "policy_updated", "enrollment_code_created"} <= set(actions)
+    assert {"account_created", "policy_updated", "deployment_updated"} <= set(actions)
     device = company.get("/api/admin/devices").json()[0]
     assert device["user"] == "Anne" and device["online"] and device["policy_applied"]
     assert {"all", "ready", "error", "folders"} <= set(device["documents"])
     assert company.get("/api/admin/stats").json()["devices"] == 1
-    assert company.get("/api/admin/codes").json()[0]["uses"] == 1
 
     # Revoked: the app no longer receives anything, and its settings are no longer locked.
     company.post(f"/api/admin/devices/{device['id']}/revoke", headers=H)
@@ -112,7 +115,7 @@ def test_enroll_impose_report_revoke(company):
     assert state["revoked"] and not state["locked"]
     assert s.llm_api_key == ""  # the company's key does not stay on a revoked computer
     managed.leave()
-    assert managed.public_state() == {"managed": False, "provisioning": None}
+    assert managed.public_state()["managed"] is False  # the configuration file stays: the account screen is back
     s.server = True
     assert company.delete(f"/api/admin/devices/{device['id']}", headers=H).json() == {"ok": True}
 
@@ -122,7 +125,7 @@ def test_console_is_for_the_administrator_only(company, monkeypatch):
     assert company.get("/api/admin/devices").status_code == 403
     assert company.get("/api/app").json()["admin"] is False
     monkeypatch.setattr(get_settings(), "server", False)
-    assert company.post("/api/fleet/enroll", json={"code": "x", "name": "y"}, headers=H).status_code == 404
+    assert company.get("/api/fleet/company?key=x").status_code == 404  # only a console answers the apps
 
 
 def test_company_accounts(company):
@@ -187,7 +190,7 @@ def test_company_accounts(company):
 
     # Anne leaves the company: her account is deactivated, her computers revoked.
     s.server = True
-    account = company.get("/api/admin/accounts").json()[0]
+    account = next(a for a in company.get("/api/admin/accounts").json() if a["email"] == "anne@durand.fr")
     assert account["email"] == "anne@durand.fr" and len(account["devices"]) == 2
     company.post(f"/api/admin/accounts/{account['id']}/disable", headers=H)
     s.server = False

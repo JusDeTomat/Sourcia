@@ -4,13 +4,14 @@ enrollment codes and the statistics of the whole company."""
 import json
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import __version__, console
+from .. import __version__, console, installers
 from ..db import get_db
 from ..i18n import t
 from ..models import Account, AuditLog, Device, EnrollmentCode
@@ -284,6 +285,8 @@ CONSOLE_ACTIONS = {
     "account_enabled",
     "deployment_updated",
     "deployment_key_renewed",
+    "installer_uploaded",
+    "installer_removed",
     "policy_updated",
     "enrollment_code_created",
 }
@@ -362,8 +365,16 @@ class DeploymentIn(BaseModel):
 @router.get("/deployment", dependencies=admin)
 def read_deployment(request: Request):
     d = console.deployment()
-    # The address the administrator uses is a good first guess for the one the computers will use.
-    return d | {"suggested_url": str(request.base_url).rstrip("/")}
+    # The address the administrator uses, unless it is this computer only ("localhost"): then its address on
+    # the local network, that the other computers can reach.
+    suggested = str(request.base_url).rstrip("/")
+    if request.url.hostname in ("localhost", "127.0.0.1"):
+        from ..serve import network_names
+
+        ip = next((n for n in network_names() if n[0].isdigit()), None)
+        if ip:
+            suggested = f"{request.url.scheme}://{ip}:{request.url.port or 80}"
+    return d | {"suggested_url": suggested}
 
 
 @router.put("/deployment", dependencies=admin)
@@ -400,3 +411,49 @@ def deployment_file():
         media_type="application/json",
         headers={"Content-Disposition": 'attachment; filename="sourcia-entreprise.json"'},
     )
+
+
+# --- Installers hosted for the install page ----------------------------------------------------------------
+
+
+@router.get("/installers", dependencies=admin)
+def list_installers():
+    code = installers.install_code()
+    d = console.deployment()
+    return {
+        "systems": installers.SYSTEMS,
+        "available": installers.available(),
+        "install_url": f"{d['console_url']}/install/{code}" if code and d["console_url"] else None,
+    }
+
+
+@router.put("/installers/{system}", dependencies=admin)
+async def upload_installer(system: str, request: Request, db: Session = Depends(get_db)):
+    """The software for one system, as a ZIP (written to disk as it arrives: about 100 MB)."""
+    if system not in installers.SYSTEMS:
+        raise HTTPException(404, t("doc_not_found"))
+    partial = installers.partial_path(system)
+    size = 0
+    with partial.open("wb") as out:
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > installers.MAX_SIZE:
+                out.close()
+                partial.unlink(missing_ok=True)
+                raise HTTPException(413, t("installer_too_large"))
+            out.write(chunk)
+    name = unquote(request.headers.get("x-file-name", "")) or f"sourcia-{system}.zip"
+    try:
+        info = installers.finish(system, name[:200])
+    except ValueError as exc:
+        raise HTTPException(400, t(str(exc))) from exc
+    audit(db, "installer_uploaded", f"{installers.SYSTEMS[system]}: {name}")
+    return info
+
+
+@router.delete("/installers/{system}", dependencies=admin)
+def delete_installer(system: str, db: Session = Depends(get_db)):
+    if system in installers.SYSTEMS:
+        installers.remove(system)
+        audit(db, "installer_removed", installers.SYSTEMS[system])
+    return {"ok": True}

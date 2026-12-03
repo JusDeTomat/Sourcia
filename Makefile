@@ -11,7 +11,7 @@ AI_MODEL ?= qwen2.5:7b
 AI_EMBED ?= bge-m3
 
 .DEFAULT_GOAL := help
-.PHONY: help install frontend dev run test lint format eval eval-holdout eval-typos eval-ai build open docker clean
+.PHONY: help install frontend dev run test lint format eval eval-holdout eval-typos eval-ai build package open console docker clean
 
 help: ## List the available tasks
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  \033[1m%-13s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -57,6 +57,19 @@ eval-ai: ## Answer quality with an AI service (default: Ollama qwen2.5:7b + bge-
 
 build: ## Build the app to distribute (macOS: dist/Sourcia.app, Linux: dist/Sourcia/)
 	./desktop/build.sh
+
+package: build ## Build the app and its ZIP to upload in the company console (Deployment page)
+ifeq ($(shell uname),Darwin)
+	rm -f dist/Sourcia-macOS.zip
+	ditto -c -k --sequesterRsrc --keepParent dist/Sourcia.app dist/Sourcia-macOS.zip
+	@echo "✓ dist/Sourcia-macOS.zip"
+else
+	cd dist && rm -f Sourcia-Linux.zip && zip -qry Sourcia-Linux.zip Sourcia
+	@echo "✓ dist/Sourcia-Linux.zip"
+endif
+
+console: frontend ## Start the company console on this computer, reachable from the network
+	SOURCIA_DATA_DIR=./console-data $(RUN) python -m app.serve --host 0.0.0.0 --port $(PORT)
 
 open: ## Open the built app (macOS)
 	open dist/Sourcia.app

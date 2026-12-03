@@ -131,7 +131,8 @@ docker compose logs sourcia     # prints the access link: http://localhost:8000/
   instructions), or copy a configuration made on a computer:
   `docker compose exec -T sourcia sh -c 'cat > /data/rclone.conf' < ~/.config/rclone/rclone.conf`.
 
-Without Docker: `uv run --directory backend python -m app.serve --host 0.0.0.0`.
+Without Docker: `make console` (data in `backend/console-data`; open to the network, it answers to this
+computer's own name and address).
 
 ## Company console
 
@@ -142,16 +143,16 @@ what needs a look: an app silent for 3 days, unreadable documents, an update, se
 **apps** (search, filters, and a page per app with its activity), **enrollment**, **imposed settings**,
 **statistics** and a **journal** of every action:
 
-- **Deploy with accounts** (the usual way): on the Deployment page, enter the console address as the
-  computers reach it and the company's e-mail domains (e.g. `@durand.fr`), then download
-  `sourcia-entreprise.json`. Distribute Sourcia with this file next to it (next to `Sourcia.app` or
-  `Sourcia.exe`), or let a fleet management tool place it in `/Library/Application Support/Sourcia/`
-  (macOS), `%ProgramData%\Sourcia\` (Windows) or `/etc/sourcia/` (Linux). At first launch the software
-  shows the account screen: each person creates an account with their company e-mail and a password (or
-  signs in on another computer), and gets the company settings at once. Without the file next to the app,
-  it can be opened from the first screen. The People page lists the accounts and their computers;
-  deactivating someone who left revokes all their computers. Renewing the key stops the files already
-  distributed from creating accounts.
+- **Deploy** (Deployment page, three steps, once): (1) the console address on the network and the company's
+  e-mail domains (e.g. `@durand.fr`); (2) the software, as a ZIP per system (`make package` makes
+  `dist/Sourcia-macOS.zip`; on Windows `desktop\build.ps1` makes `dist\Sourcia-Windows.zip`), dropped on
+  the page; (3) the link to send, with a ready-to-send message. Employees open the link, download Sourcia
+  already configured for the company, open it and create their account with their company e-mail and a
+  password: the company settings are applied at once. The People page lists the accounts and their
+  computers; deactivating someone who left revokes all their computers. Renewing the key (advanced options)
+  changes the link. For a fleet management tool, the advanced options also give the configuration file
+  (`sourcia-entreprise.json`) to place in `/Library/Application Support/Sourcia/` (macOS),
+  `%ProgramData%\Sourcia\` (Windows) or `/etc/sourcia/` (Linux).
 - **Enroll an app without an account**: create a code (valid 1 to 90 days, for any number of apps) and give
   the console address and the code. In the app: Settings → Company.
 - **Impose settings**: company name, language, AI service, models and API key, applied by every app within

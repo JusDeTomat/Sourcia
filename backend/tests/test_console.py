@@ -199,3 +199,61 @@ def test_company_accounts(company):
     )
     (s.data_dir / managed.PROVISIONING).unlink()
     s.server = True
+
+
+def _zip(entries: dict[str, tuple[bytes, int]]) -> bytes:
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, (data, mode) in entries.items():
+            info = zipfile.ZipInfo(name)
+            info.external_attr = mode << 16
+            z.writestr(info, data)
+    return buf.getvalue()
+
+
+def test_install_link(company):
+    """IT uploads the software once; employees download it already configured from one link."""
+    import io
+    import json as jsonlib
+    import zipfile
+
+    company.put(
+        "/api/admin/deployment", json={"console_url": "http://console.example", "domains": ["durand.fr"]}, headers=H
+    )
+    mac = _zip(
+        {
+            "Sourcia.app/Contents/MacOS/Sourcia": (b"binary", 0o100755),
+            "Sourcia.app/Contents/Frameworks/static": (b"../Resources/static", 0o120755),  # a symbolic link
+        }
+    )
+    win = _zip({"Sourcia/Sourcia.exe": (b"exe", 0o100644), "Sourcia/_internal/x.dll": (b"dll", 0o100644)})
+    assert (
+        company.put("/api/admin/installers/macos", content=mac, headers=H | {"X-File-Name": "Sourcia.zip"}).status_code
+        == 200
+    )
+    assert company.put("/api/admin/installers/windows", content=win, headers=H).status_code == 200
+    assert company.put("/api/admin/installers/linux", content=b"not a zip", headers=H).status_code == 400
+
+    info = company.get("/api/admin/installers").json()
+    assert set(info["available"]) == {"macos", "windows"}
+    link = info["install_url"].removeprefix("http://console.example")
+    page = company.get(link)
+    assert page.status_code == 200 and f"{link}/macos" in page.text and f"{link}/linux" not in page.text
+    assert company.get("/install/wrong-code").status_code == 404
+
+    with zipfile.ZipFile(io.BytesIO(company.get(f"{link}/macos").content)) as z:
+        config = jsonlib.loads(z.read("sourcia-entreprise.json"))  # next to Sourcia.app
+        assert config["console"] == "http://console.example" and config["key"] and config["domains"] == ["durand.fr"]
+        assert z.getinfo("Sourcia.app/Contents/MacOS/Sourcia").external_attr >> 16 == 0o100755
+        assert z.getinfo("Sourcia.app/Contents/Frameworks/static").external_attr >> 16 == 0o120755
+    with zipfile.ZipFile(io.BytesIO(company.get(f"{link}/windows").content)) as z:
+        assert "Sourcia/sourcia-entreprise.json" in z.namelist()  # next to Sourcia.exe
+
+    # A new key (a file leaked): the old link stops working.
+    company.post("/api/admin/deployment/key", headers=H)
+    assert company.get(link).status_code == 404
+    for system in ("macos", "windows"):
+        company.delete(f"/api/admin/installers/{system}", headers=H)

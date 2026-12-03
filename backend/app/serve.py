@@ -11,6 +11,7 @@ app). The token is kept in the data folder; set SOURCIA_DESKTOP_TOKEN to choose 
 import argparse
 import os
 import secrets
+import socket
 from pathlib import Path
 
 
@@ -25,6 +26,19 @@ def _token(data_dir: Path, env: str = "SOURCIA_DESKTOP_TOKEN", name: str = ".acc
     return path.read_text().strip()
 
 
+def network_names() -> list[str]:
+    """The names and the address of this computer on the local network (to answer the other computers)."""
+    names = {socket.gethostname(), socket.gethostname().split(".")[0]}
+    names.add(socket.gethostname().split(".")[0] + ".local")
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))  # no packet is sent: only picks the interface of the local network
+            names.add(s.getsockname()[0])
+    except OSError:
+        pass
+    return sorted(n.lower() for n in names if n and not n.startswith("127."))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Sourcia as a server, for a browser.")
     parser.add_argument("--host", default="127.0.0.1", help="address to listen on (0.0.0.0 in a container)")
@@ -32,6 +46,9 @@ def main() -> None:
     args = parser.parse_args()
 
     os.environ["SOURCIA_SERVER"] = "1"
+    if args.host == "0.0.0.0" and not os.environ.get("SOURCIA_ALLOWED_HOSTS"):
+        # Open to the network without a list of names: this computer's own names and address are enough.
+        os.environ["SOURCIA_ALLOWED_HOSTS"] = ",".join(network_names())
     data_dir = Path(os.environ.setdefault("SOURCIA_DATA_DIR", "./data"))
     token = _token(data_dir)
     os.environ["SOURCIA_DESKTOP_TOKEN"] = token

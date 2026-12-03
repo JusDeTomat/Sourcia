@@ -131,7 +131,8 @@ docker compose logs sourcia     # affiche le lien d'accès : http://localhost:80
   rclone), ou copiez une configuration faite sur un ordinateur :
   `docker compose exec -T sourcia sh -c 'cat > /data/rclone.conf' < ~/.config/rclone/rclone.conf`.
 
-Sans Docker : `uv run --directory backend python -m app.serve --host 0.0.0.0`.
+Sans Docker : `make console` (données dans `backend/console-data` ; ouverte au réseau, elle répond au nom et à
+l'adresse de cet ordinateur).
 
 ## Console d'entreprise
 
@@ -143,16 +144,17 @@ réglages non appliqués), les **applications** (recherche, filtres, et une page
 activité), les **inscriptions**, les **réglages imposés**, les **statistiques** et un **journal** de toutes
 les actions :
 
-- **Déployer avec des comptes** (le cas courant) : sur la page Déploiement, indiquez l'adresse de la
-  console telle que les ordinateurs l'atteignent et les domaines e-mail de l'entreprise (par exemple
-  `@durand.fr`), puis téléchargez `sourcia-entreprise.json`. Distribuez Sourcia avec ce fichier à côté (à
-  côté de `Sourcia.app` ou de `Sourcia.exe`), ou laissez votre outil de gestion de parc le déposer dans
-  `/Library/Application Support/Sourcia/` (macOS), `%ProgramData%\Sourcia\` (Windows) ou `/etc/sourcia/`
-  (Linux). Au premier lancement, le logiciel affiche l'écran de compte : chacun crée son compte avec son
-  e-mail professionnel et un mot de passe (ou se connecte sur un autre ordinateur), et reçoit aussitôt les
-  réglages de l'entreprise. Sans le fichier à côté de l'application, on l'ouvre depuis le premier écran. La
-  page Personnes liste les comptes et leurs ordinateurs ; désactiver une personne partie révoque tous ses
-  ordinateurs. Renouveler la clé empêche les fichiers déjà distribués de créer des comptes.
+- **Déployer** (page Déploiement, trois étapes, une seule fois) : (1) l'adresse de la console sur le
+  réseau et les domaines e-mail de l'entreprise (par exemple `@durand.fr`) ; (2) le logiciel, en ZIP par
+  système (`make package` produit `dist/Sourcia-macOS.zip` ; sous Windows, `desktop\build.ps1` produit
+  `dist\Sourcia-Windows.zip`), déposé sur la page ; (3) le lien à envoyer, avec un message prêt à envoyer.
+  Les salariés ouvrent le lien, téléchargent Sourcia déjà configuré pour l'entreprise, l'ouvrent et créent
+  leur compte avec leur e-mail professionnel et un mot de passe : les réglages de l'entreprise s'appliquent
+  aussitôt. La page Personnes liste les comptes et leurs ordinateurs ; désactiver une personne partie révoque
+  tous ses ordinateurs. Renouveler la clé (options avancées) change le lien. Pour un outil de gestion de
+  parc, les options avancées donnent aussi le fichier de configuration (`sourcia-entreprise.json`) à déposer
+  dans `/Library/Application Support/Sourcia/` (macOS), `%ProgramData%\Sourcia\` (Windows) ou
+  `/etc/sourcia/` (Linux).
 - **Inscrire une application sans compte** : créez un code (valable 1 à 90 jours, pour autant
   d'applications que nécessaire) et donnez l'adresse de la console et le code. Dans l'application :
   Réglages → Entreprise.

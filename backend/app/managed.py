@@ -166,6 +166,8 @@ def _provisioning_places() -> list[Path]:
         if sys.platform == "darwin" and len(exe.parents) > 3:
             app = exe.parents[2]  # Sourcia.app
             places += [app / "Contents" / "Resources" / PROVISIONING, app.parent / PROVISIONING]
+    # Downloaded from the install page and unzipped: the file may stay in Downloads when the app is moved.
+    places += [Path.home() / "Downloads" / PROVISIONING, Path.home() / "Desktop" / PROVISIONING]
     if sys.platform == "darwin":
         places.append(Path("/Library/Application Support/Sourcia") / PROVISIONING)
     elif os.name == "nt":
@@ -187,6 +189,11 @@ def provisioning() -> dict | None:
         except (OSError, ValueError):
             continue
         if _valid(data):
+            kept = get_settings().data_dir / PROVISIONING
+            if place != kept and not kept.exists():
+                # Kept with the app's data: the app can be moved and the downloaded file deleted.
+                kept.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+                kept.chmod(0o600)
             return data
     return None
 

@@ -14,7 +14,7 @@ from .config import get_settings
 from .db import SessionLocal, init_db
 from .i18n import t
 from .ingest import worker
-from .routers import admin, chat, documents, fleet, folders, preview, search, settings, stats, system
+from .routers import admin, chat, documents, fleet, folders, install, preview, search, settings, stats, system
 from .routers import managed as managed_router
 from .routers import remote as remote_router
 from .search import index
@@ -95,6 +95,7 @@ for r in (
     stats.router,
     remote_router.router,
     admin.router,
+    install.router,
     fleet.router,
     managed_router.router,
 ):

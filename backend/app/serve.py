@@ -48,18 +48,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    # A port already taken (often a console started earlier and still running): say it plainly, before
-    # printing links that would not work.
-    with socket.socket() as probe:
-        # Like the server itself: connections of a server stopped a moment ago (TIME_WAIT) do not hold the port.
-        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try:
-            probe.bind((args.host, args.port))
-        except OSError:
-            raise SystemExit(
-                f"Port {args.port} is already in use, probably by a Sourcia started earlier: stop it (Ctrl+C in its "
-                f"terminal, or: lsof -ti tcp:{args.port} | xargs kill), or start on another port (make console PORT=8001)."
-            ) from None
+    _check_port(args.host, args.port)
 
     os.environ["SOURCIA_SERVER"] = "1"
     if args.host == "0.0.0.0" and not os.environ.get("SOURCIA_ALLOWED_HOSTS"):
@@ -74,6 +63,7 @@ def main() -> None:
         except PublicError as exc:
             raise SystemExit(str(exc)) from None
         public_host = public_url.removeprefix("https://")
+        os.environ["SOURCIA_PUBLIC_HOST"] = public_host
         os.environ["SOURCIA_ALLOWED_HOSTS"] = ",".join(
             filter(None, [os.environ.get("SOURCIA_ALLOWED_HOSTS"), public_host])
         )
@@ -86,13 +76,35 @@ def main() -> None:
 
     import uvicorn
 
-    from .config import get_settings
-
     if public_url:
         _use_public_address(public_url)
-    port = int(os.environ.get("SOURCIA_PUBLIC_PORT", args.port))
+    _print_links(int(os.environ.get("SOURCIA_PUBLIC_PORT", args.port)), token, admin_token, public_url)
+    # Behind Tailscale Funnel the requests come from this computer with the original scheme (https) in
+    # X-Forwarded-Proto: trusted then, so that the addresses the console builds are right.
+    uvicorn.run("app.main:app", host=args.host, port=args.port, proxy_headers=bool(public_url), log_level="warning")
+
+
+def _check_port(host: str, port: int) -> None:
+    """A port already taken (often a console started earlier and still running): said plainly, before
+    printing links that would not work."""
+    with socket.socket() as probe:
+        # Like the server itself: connections of a server stopped a moment ago (TIME_WAIT) do not hold the port.
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((host, port))
+        except OSError:
+            raise SystemExit(
+                f"Port {port} is already in use, probably by a Sourcia started earlier: stop it (Ctrl+C in its "
+                f"terminal, or: lsof -ti tcp:{port} | xargs kill), or start on another port (make console PORT=8001)."
+            ) from None
+
+
+def _print_links(port: int, token: str, admin_token: str, public_url: str | None) -> None:
+    from .config import get_settings
+
+    s = get_settings()
+    hosts = sorted(s.hosts - {"127.0.0.1", s.public_host})  # the public address has its own lines, without port
     print("Sourcia is running. Open it with:", flush=True)
-    hosts = sorted(get_settings().hosts - {"127.0.0.1"})
     for host in hosts:
         print(f"  http://{host}:{port}/api/open?token={token}", flush=True)
     print("Company console (administrator only):", flush=True)
@@ -101,10 +113,7 @@ def main() -> None:
     if public_url:
         print(f"\nPublic address (from anywhere): {public_url}", flush=True)
         print(f"  Company console: {public_url}/api/admin/open?token={admin_token}", flush=True)
-        print("  The install links and the apps now use this address.", flush=True)
-    # Behind Tailscale Funnel the requests come from this computer with the original scheme (https) in
-    # X-Forwarded-Proto: trusted then, so that the addresses the console builds are right.
-    uvicorn.run("app.main:app", host=args.host, port=args.port, proxy_headers=bool(public_url), log_level="warning")
+        print("  The install links and the apps now use this address; the shared documents stay inside.", flush=True)
 
 
 def _use_public_address(url: str) -> None:

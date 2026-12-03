@@ -4,6 +4,8 @@ One test client plays both parts: the console (server mode, administrator link) 
 calls to the console are routed to the same client.
 """
 
+import subprocess
+
 import httpx
 import pytest
 
@@ -243,6 +245,14 @@ def test_install_link(company):
     page = company.get(link)
     assert page.status_code == 200 and f"{link}/macos" in page.text and f"{link}/linux" not in page.text
     assert company.get("/install/wrong-code").status_code == 404
+
+    # On a Mac: one Terminal command, which macOS lets open the app (no browser download mark).
+    command = f"curl -fsSL http://127.0.0.1:8765{link}/macos.sh | sh"
+    assert command in page.text
+    script = company.get(f"{link}/macos.sh")
+    assert script.status_code == 200 and f"'http://127.0.0.1:8765{link}/macos'" in script.text
+    assert subprocess.run(["sh", "-n"], input=script.text, text=True).returncode == 0  # valid shell
+    assert company.get("/install/wrong-code/macos.sh").status_code == 404
 
     with zipfile.ZipFile(io.BytesIO(company.get(f"{link}/macos").content)) as z:
         config = jsonlib.loads(z.read("sourcia-entreprise.json"))  # next to Sourcia.app

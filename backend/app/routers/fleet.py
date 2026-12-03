@@ -1,8 +1,6 @@
 """What the enrolled desktop apps call on the company console: enroll, report, leave."""
 
-import time
-
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -11,7 +9,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..i18n import t
 from ..models import Account, Device, now
-from ..security import audit
+from ..security import audit, guesses
 
 router = APIRouter(prefix="/api/fleet", tags=["fleet"])
 
@@ -45,9 +43,10 @@ class EnrollIn(BaseModel):
 
 
 @router.post("/enroll", dependencies=[Depends(_server_only)])
-def enroll(body: EnrollIn, db: Session = Depends(get_db)):
+def enroll(body: EnrollIn, request: Request, db: Session = Depends(get_db)):
+    guesses.check(request)
     if not console.use_code(db, body.code):
-        time.sleep(1)  # slows down guessing
+        guesses.failed(request)
         raise HTTPException(403, t("enrollment_code_invalid"))
     device, token = console.enroll(db, body.name, body.user, body.platform, body.version)
     audit(db, "device_enrolled", f"{device.name} ({device.user})" if device.user else device.name)
@@ -87,12 +86,18 @@ class LoginIn(BaseModel):
     device: DeviceIn
 
 
-@router.get("/company", dependencies=[Depends(_server_only)])
-def company(key: str):
-    """What the account screen of a company app shows (it holds the deployment key of the configuration file)."""
+def _check_key(key: str, request: Request) -> None:
+    """The deployment key of the configuration file, given by every call of an app not signed in yet."""
+    guesses.check(request)
     if not console.key_ok(key):
-        time.sleep(1)
+        guesses.failed(request)
         raise HTTPException(403, t("deployment_key_invalid"))
+
+
+@router.get("/company", dependencies=[Depends(_server_only)])
+def company(key: str, request: Request):
+    """What the account screen of a company app shows (it holds the deployment key of the configuration file)."""
+    _check_key(key, request)
     p = console.policy()
     return {"company": p["company_name"], "domains": console.deployment()["domains"]}
 
@@ -108,11 +113,9 @@ def _new_device(db: Session, account: Account, device: DeviceIn) -> dict:
 
 
 @router.post("/signup", dependencies=[Depends(_server_only)])
-def signup(body: SignupIn, db: Session = Depends(get_db)):
+def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
     """An employee creates their account from the software: company e-mail, password."""
-    if not console.key_ok(body.key):
-        time.sleep(1)
-        raise HTTPException(403, t("deployment_key_invalid"))
+    _check_key(body.key, request)
     email = body.email.strip().lower()
     if not console.email_allowed(email):
         raise HTTPException(
@@ -130,11 +133,12 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
 
 
 @router.post("/login", dependencies=[Depends(_server_only)])
-def login(body: LoginIn, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     """Signing in on a computer (a new one, or after reinstalling)."""
+    guesses.check(request)
     account = console.account_for(db, body.email)
     if not account or not console.check_password(body.password, account.password_hash):
-        time.sleep(1)  # slows down guessing
+        guesses.failed(request)
         raise HTTPException(401, t("login_failed"))
     if account.disabled_at:
         raise HTTPException(403, t("account_disabled"))

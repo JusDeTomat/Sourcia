@@ -149,8 +149,7 @@ what needs a look: an app silent for 3 days, unreadable documents, an update, se
 
 - **Deploy** (Deployment page, three steps, once): (1) the console address on the network and the company's
   e-mail domains (e.g. `@durand.fr`); (2) the software, as a ZIP per system (`make package` makes
-  `dist/Sourcia-macOS.zip`; on Windows `desktop\build.ps1` makes `dist\Sourcia-Windows.zip`), dropped on
-  the page; (3) the link to send, with a ready-to-send message. Employees open the link, download Sourcia
+  `dist/Sourcia-{macOS,Windows,Linux}.zip`, the other systems built by GitHub Actions), dropped on the page; (3) the link to send, with a ready-to-send message. Employees open the link, download Sourcia
   already configured for the company, open it and create their account with their company e-mail and a
   password: the company settings are applied at once. The People page lists the accounts and their
   computers; deactivating someone who left revokes all their computers. Renewing the key (advanced options)
@@ -181,7 +180,9 @@ Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12) and Nod
 ```
 
 On Windows: `powershell desktop\build.ps1` → `dist\Sourcia\Sourcia.exe`. Each system builds its own version.
-The app is not signed: on macOS, the first time, right-click the app → Open.
+On macOS the app is signed locally; with an Apple Developer ID it is also notarized by Apple and opens with
+a double click anywhere (see `desktop/sign.sh`). Without one, the install page gives Mac users a one-line
+Terminal command: downloaded that way, macOS opens the app without asking.
 
 Data location:
 

@@ -30,6 +30,7 @@ echo "→ Packaging"
 uv run --frozen pyinstaller --noconfirm --clean --distpath dist --workpath build desktop/Sourcia.spec
 
 if [ "$(uname)" = "Darwin" ]; then
+  ./desktop/sign.sh dist/Sourcia.app
   # Rebuilt at the same place, the app would keep the icon macOS cached for the previous build.
   touch dist/Sourcia.app
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f dist/Sourcia.app || true

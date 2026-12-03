@@ -151,8 +151,8 @@ les actions :
 
 - **Déployer** (page Déploiement, trois étapes, une seule fois) : (1) l'adresse de la console sur le
   réseau et les domaines e-mail de l'entreprise (par exemple `@durand.fr`) ; (2) le logiciel, en ZIP par
-  système (`make package` produit `dist/Sourcia-macOS.zip` ; sous Windows, `desktop\build.ps1` produit
-  `dist\Sourcia-Windows.zip`), déposé sur la page ; (3) le lien à envoyer, avec un message prêt à envoyer.
+  système (`make package` produit `dist/Sourcia-{macOS,Windows,Linux}.zip`, les autres systèmes construits
+  par GitHub Actions), déposé sur la page ; (3) le lien à envoyer, avec un message prêt à envoyer.
   Les salariés ouvrent le lien, téléchargent Sourcia déjà configuré pour l'entreprise, l'ouvrent et créent
   leur compte avec leur e-mail professionnel et un mot de passe : les réglages de l'entreprise s'appliquent
   aussitôt. La page Personnes liste les comptes et leurs ordinateurs ; désactiver une personne partie révoque
@@ -186,7 +186,10 @@ Prérequis : [uv](https://docs.astral.sh/uv/) (il installe Python 3.12) et Node 
 ```
 
 Sous Windows : `powershell desktop\build.ps1` → `dist\Sourcia\Sourcia.exe`. Chaque système construit sa propre
-version. L'application n'est pas signée : au premier lancement sur macOS, faites clic droit → Ouvrir.
+version. Sur macOS l'application est signée localement ; avec un identifiant Apple Developer, elle est aussi
+notarisée par Apple et s'ouvre d'un double-clic partout (voir `desktop/sign.sh`). Sans cela, la page
+d'installation donne aux utilisateurs Mac une commande Terminal d'une ligne : téléchargée ainsi, macOS ouvre
+l'application sans rien demander.
 
 Emplacement des données :
 

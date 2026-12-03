@@ -23,7 +23,9 @@ from ..security import (
     audit,
     aware,
     check_admin_token,
+    guesses,
     require_admin,
+    set_session_cookie,
 )
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -31,13 +33,15 @@ admin = [Depends(require_admin)]
 
 
 @router.get("/open")
-def open_console(token: str):
+def open_console(token: str, request: Request):
     """The administrator link: opens the console (and Sourcia itself)."""
+    guesses.check(request)
     if not check_admin_token(token):
+        guesses.failed(request)
         raise HTTPException(401, t("invalid_token"))
     response = RedirectResponse("/#/admin", status_code=303)
-    response.set_cookie(ADMIN_COOKIE, admin_session(), httponly=True, samesite="strict", path="/")
-    response.set_cookie(COOKIE_NAME, SESSION_ID, httponly=True, samesite="strict", path="/")
+    set_session_cookie(request, response, ADMIN_COOKIE, admin_session())
+    set_session_cookie(request, response, COOKIE_NAME, SESSION_ID)
     return response
 
 
@@ -247,7 +251,7 @@ def overview(db: Session = Depends(get_db)):
         "policy": {"enabled": p["enabled"], "lock": p["lock"], "model": p["llm_model"], "updated_at": p["updated_at"]},
         "codes": sum(1 for c in codes if aware(c.expires_at) > now_),
         "alerts": alerts,
-        "recent": [d for d in sorted(active, key=lambda d: str(d["last_seen"] or ""), reverse=True)][:5],
+        "recent": sorted(active, key=lambda d: str(d["last_seen"] or ""), reverse=True)[:5],
     }
 
 

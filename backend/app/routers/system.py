@@ -6,18 +6,28 @@ from fastapi.responses import RedirectResponse
 from .. import __version__
 from ..config import get_settings
 from ..i18n import t
-from ..security import COOKIE_NAME, SESSION_ID, check_launch_token, is_admin, require_session
+from ..security import (
+    COOKIE_NAME,
+    SESSION_ID,
+    check_launch_token,
+    guesses,
+    is_admin,
+    require_session,
+    set_session_cookie,
+)
 
 router = APIRouter(prefix="/api", tags=["system"])
 
 
 @router.get("/open")
-def open_window(token: str):
+def open_window(token: str, request: Request):
     """The app window opens this address with the launch token."""
+    guesses.check(request)
     if not check_launch_token(token):
+        guesses.failed(request)
         raise HTTPException(401, t("invalid_token"))
     response = RedirectResponse("/", status_code=303)
-    response.set_cookie(COOKIE_NAME, SESSION_ID, httponly=True, samesite="strict", path="/")
+    set_session_cookie(request, response, COOKIE_NAME, SESSION_ID)
     return response
 
 

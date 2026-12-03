@@ -4,6 +4,7 @@ The launcher (desktop/sourcia_desktop.py) sets the data folder and the launch to
 everything else is edited on the Settings page (see routers/settings.py).
 """
 
+from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
 
@@ -19,6 +20,7 @@ class Settings(BaseSettings):
     # Server mode (Docker, NAS): the interface opens in a browser instead of the desktop window.
     server: bool = False
     allowed_hosts: str = ""  # names or addresses the server answers to besides localhost, comma-separated
+    public_host: str = ""  # the address on the internet (Tailscale Funnel): only the console's services answer there
     admin_token: str = ""  # opens the company console (server mode); set by app.serve
     encryption_key: str = ""  # generated and kept in data_dir when not provided
 
@@ -75,6 +77,9 @@ def _migrate_legacy_files(data_dir: Path) -> None:
 def get_settings() -> Settings:
     s = Settings()
     s.data_dir.mkdir(parents=True, exist_ok=True)
+    # Documents, database and keys: for this account only (a mounted volume owned by someone else keeps its own).
+    with suppress(OSError):
+        s.data_dir.chmod(0o700)
     _migrate_legacy_files(s.data_dir)
     s.files_dir.mkdir(parents=True, exist_ok=True)
     if not s.encryption_key:

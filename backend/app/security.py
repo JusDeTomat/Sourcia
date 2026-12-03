@@ -1,11 +1,14 @@
-"""Window access (launch token -> session cookie), file encryption, audit log."""
+"""Window access (launch token -> session cookie), limits on guessing, file encryption, audit log."""
 
 import hmac
 import secrets
+import threading
+import time
+from collections import defaultdict, deque
 from datetime import UTC, datetime
 
 from cryptography.fernet import Fernet
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from .config import get_settings
@@ -60,6 +63,54 @@ def aware(dt: datetime) -> datetime:
 def check_launch_token(token: str) -> bool:
     expected = get_settings().desktop_token
     return bool(expected) and hmac.compare_digest(token, expected)
+
+
+def set_session_cookie(request: Request, response: Response, name: str, value: str) -> None:
+    """A cookie the page's scripts cannot read, sent only to this site, and only over HTTPS when the site is."""
+    secure = request.url.scheme == "https"
+    response.set_cookie(name, value, httponly=True, samesite="strict", secure=secure, path="/")
+
+
+class Guesses:
+    """Limits the wrong attempts (links, passwords, codes, keys) of an address: after MAX of them within
+    WINDOW seconds, the next ones are refused until the oldest expires. Each wrong attempt also waits a
+    second, which slows down guessing even below the limit."""
+
+    MAX = 10
+    WINDOW = 15 * 60
+    DELAY = 1.0
+
+    def __init__(self) -> None:
+        self._failures: dict[str, deque] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def _recent(self, who: str) -> deque:
+        failures = self._failures[who]
+        while failures and failures[0] < time.monotonic() - self.WINDOW:
+            failures.popleft()
+        return failures
+
+    def check(self, request: Request) -> None:
+        """Before checking a secret: refuses an address that already failed too often."""
+        with self._lock:
+            if len(self._recent(_client(request))) >= self.MAX:
+                raise HTTPException(429, t("too_many_attempts"))
+
+    def failed(self, request: Request) -> None:
+        with self._lock:
+            self._recent(_client(request)).append(time.monotonic())
+        time.sleep(self.DELAY)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._failures.clear()
+
+
+def _client(request: Request) -> str:
+    return request.client.host if request.client else "?"
+
+
+guesses = Guesses()
 
 
 def require_session(request: Request) -> None:

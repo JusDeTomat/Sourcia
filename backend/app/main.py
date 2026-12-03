@@ -63,17 +63,44 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Sourcia", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+# What the address on the internet answers (console started with --public): the install page, the employees'
+# apps and the console. The shared space of the server, its documents, stays on the company network.
+PUBLIC_PATHS = ("/api/fleet/", "/api/admin/", "/api/health")
+PUBLIC_API = {"/api/app"}  # read by the console's page
+MAX_BODY = 2 * 1024 * 1024  # bytes: larger requests are only uploads (documents, installers), sent in parts
+LARGE_BODIES = ("/api/documents/upload", "/api/admin/installers/")
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",  # never shown inside another site's page (clickjacking)
+    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+}
+
+
+def _refused(status: int = 403, key: str = "request_refused") -> JSONResponse:
+    return JSONResponse({"detail": t(key)}, status_code=status)
+
+
 @app.middleware("http")
 async def protect(request: Request, call_next):
-    # The server only answers the app window: local address (against DNS rebinding)
-    # and an interface-specific header on every change (against CSRF).
-    if request.headers.get("host", "").rsplit(":", 1)[0].strip("[]").lower() not in get_settings().hosts:
-        return JSONResponse({"detail": t("request_refused")}, status_code=403)
+    s = get_settings()
+    host = request.headers.get("host", "").rsplit(":", 1)[0].strip("[]").lower()
+    path = request.url.path
+    # Only the addresses of this computer (against DNS rebinding)…
+    if host not in s.hosts:
+        return _refused()
+    # …and on the internet, only the services the console offers there.
+    if host == s.public_host and path.startswith("/api/") and not (path.startswith(PUBLIC_PATHS) or path in PUBLIC_API):
+        return _refused(404)
+    # A header only the interface sets, on every change (against CSRF).
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-requested-with") != "sourcia":
-        return JSONResponse({"detail": t("request_refused")}, status_code=403)
+        return _refused()
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > MAX_BODY and not path.startswith(LARGE_BODIES):
+        return _refused(413, "too_large")
     response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
     return response
 
 

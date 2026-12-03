@@ -17,6 +17,15 @@ H = {"X-Requested-With": "sourcia"}
 BASE = "http://127.0.0.1:8765"
 
 
+@pytest.fixture(autouse=True)
+def _forget_wrong_attempts(monkeypatch):
+    """Each test starts with no wrong attempt counted, and without the second of waiting after each."""
+    from app.security import guesses
+
+    guesses.reset()
+    monkeypatch.setattr(guesses, "DELAY", 0)
+
+
 @pytest.fixture(scope="session")
 def client():
     import time
